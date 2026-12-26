@@ -13,11 +13,9 @@
   <a href="https://github.com/jhupri/antibuddy/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License: Apache-2.0" /></a>
   <a href="https://github.com/jhupri/antibuddy/stargazers"><img src="https://img.shields.io/github/stars/jhupri/antibuddy.svg" alt="GitHub stars" /></a>
   <a href="https://www.npmjs.com/package/antibuddy"><img src="https://img.shields.io/npm/v/antibuddy.svg" alt="npm version" /></a>
-  <a href="https://pypi.org/project/antibuddy/"><img src="https://img.shields.io/pypi/v/antibuddy.svg" alt="PyPI version" /></a>
   <a href="https://github.com/jhupri/antibuddy/blob/main/Cargo.toml"><img src="https://img.shields.io/badge/Rust-2024%20%7C%20forbid%28unsafe__code%29-orange.svg" alt="Rust 2024 forbid(unsafe_code)" /></a>
   <img src="https://img.shields.io/badge/binary-one%20static%20native%20executable-orange.svg" alt="One static native executable" />
-  <img src="https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey.svg" alt="Platforms: macOS, Linux, Windows" />
-  <a href="https://github.com/jhupri/antibuddy/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush"><img src="https://github.com/jhupri/antibuddy/actions/workflows/ci.yml/badge.svg?branch=main&amp;event=push" alt="CI status on main" /></a>
+  <img src="https://img.shields.io/badge/platform-Windows%20x64-lightgrey.svg" alt="Platform: Windows x64" /><img src="https://github.com/jhupri/antibuddy/actions/workflows/ci.yml/badge.svg?branch=main&amp;event=push" alt="CI status on main" /></a>
   <a href="https://github.com/jhupri/antibuddy/blob/main/CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg" alt="PRs Welcome" /></a>
 </p>
 
@@ -131,16 +129,15 @@ npx -y antibuddy@latest install
 # 或通过 npm 全局安装
 npm i -g antibuddy && antibuddy install
 
-# 或通过 uv 安装
-uvx --refresh antibuddy install
 ```
 
-> **发布渠道：** 每个 `v*.*.*` tag 都会自动构建 macOS（`arm64`/`x64`）、Linux（`x64`/`arm64`）和 Windows（`x64`）的预编译二进制，发布到 [GitHub Releases](https://github.com/jhupri/antibuddy/releases)、[npm](https://www.npmjs.com/package/antibuddy) 和 [PyPI](https://pypi.org/project/antibuddy/)（详见 [`docs/design/release-pipeline.md`](https://github.com/jhupri/antibuddy/blob/main/docs/design/release-pipeline.md)）。如果想自己从源码编译，参考 [Build from Source](https://github.com/jhupri/antibuddy/blob/main/CONTRIBUTING.md#build-from-source)。
+> **支持平台：**仅 Windows x64。支持 Windows 11；Windows 10 22H2 为尽力兼容且不受支持。可从 GitHub Releases 下载 Windows x64 ZIP，或运行 `npx -y antibuddy@latest install`。
+
 
 <details>
 <summary>升级、卸载、彻底清理与排查</summary>
 
-- **升级：** AntiBuddy 运行期间每小时自动检查一次更新（笔记本休眠唤醒后也会触发），有新版本时面板顶部会提示 **Update Available**，`npx`/`uvx` 安装可直接一键升级。点击 **Check for updates**（或版本号标签）可随时手动检查；在 **Settings → Advanced → Auto-check for updates** 可关闭后台定时检查（保留手动检查）；设置 `ANTIBUDDY_NO_UPDATE_CHECK=1` 则完全禁用更新检查。也可以直接在终端重新跑 `npx -y antibuddy@latest install` 或 `uvx --refresh antibuddy install` 升级。
+- **升级：** AntiBuddy 运行期间每小时自动检查一次更新（笔记本休眠唤醒后也会触发），有新版本时面板顶部会提示 **Update Available**，`npx` 安装可直接一键升级。点击 **Check for updates**（或版本号标签）可随时手动检查；在 **Settings → Advanced → Auto-check for updates** 可关闭后台定时检查（保留手动检查）；设置 `ANTIBUDDY_NO_UPDATE_CHECK=1` 则完全禁用更新检查。也可以直接在终端重新跑 `npx -y antibuddy@latest install` 升级。
 - **卸载（保留配置和用量记录）：**
   ```bash
   npx -y antibuddy@latest uninstall
@@ -162,7 +159,7 @@ uvx --refresh antibuddy install
 
 ## 使用方法
 
-1. **打开 Antigravity** — 从 Dock、Spotlight 或应用启动器打开*（如果本来就在运行，请先彻底退出——macOS 按 `Cmd+Q`——再重开；Windows 请从开始菜单打开 **Antigravity (AntiBuddy)**）*。
+1. **打开 Antigravity** — 从 Windows 开始菜单打开 **Antigravity (AntiBuddy)**；更新后请关闭并重新打开 Antigravity。
 2. **打开插件面板** — 点击**页面按钮**打开页面菜单，选 **Plugins → AntiBuddy**（或者在左侧边栏点 **Plugins** 打开全屏视图）。也可以直接在对话框里让 Antigravity 帮你打开：*"Open the AntiBuddy settings panel"*。
 
    <p align="center">
@@ -194,7 +191,7 @@ AntiBuddy 完全在本地运行：插件本地服务只绑定 `127.0.0.1`，并�
 
 ### 如何把自己的模型或第三方 AI 订阅接入 Google Antigravity？
 
-AntiBuddy 将外部**第三方 AI 订阅与 API Key** 直接接入 Google Antigravity 原生模型选择器，放在内置模型旁边。它独立于 Google 官方的 Google AI Pro / Ultra 套餐，也不会替代原有套餐——你可以在每次对话中自由切换内置模型或第三方服务商。通过 `npx -y antibuddy@latest install`（或 `uvx --refresh antibuddy install`）约 10 秒即可完成安装，随后重启 Antigravity 即可。
+AntiBuddy 将外部**第三方 AI 订阅与 API Key** 直接接入 Google Antigravity 原生模型选择器，放在内置模型旁边。它独立于 Google 官方的 Google AI Pro / Ultra 套餐，也不会替代原有套餐——你可以在每次对话中自由切换内置模型或第三方服务商。通过 `npx -y antibuddy@latest install`约 10 秒即可完成安装，随后重启 Antigravity 即可。
 
 ### 可以把 ChatGPT Plus 或 Pro（OpenAI Codex）订阅接入 Google Antigravity 吗？
 

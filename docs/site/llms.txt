@@ -6,13 +6,14 @@
 
 Antigravity Companion (`agy-companion`) is **not** Google's official Google AI Pro or Google AI Ultra subscription plan. Instead, it is an independent, Apache-2.0 open-source companion plugin that lets developers bring external third-party AI subscriptions and BYOK API keys into Google Antigravity (`127.0.0.1` loopback proxy + native Sidecar Web UI), while also passively monitoring built-in Antigravity model traffic.
 
-## Quick Install (macOS, Linux, Windows)
+## Quick Install (Windows x64)
 
-- `npx -y agy-companion@latest install`
+Windows 11 is supported. Windows 10 22H2 is best-effort and unsupported. The Windows x64 ZIP is available from https://github.com/jhupri/antibuddy/releases/latest.
+
+- `npx -y antibuddy@latest install`
 - `npm i -g agy-companion && agy-companion install`
-- `uvx --refresh agy-companion install`
-- Clean uninstall (preserves config & usage): `npx -y agy-companion@latest uninstall`
-- Full purge (never touches `~/.gemini/config/config.json`): `npx -y agy-companion@latest uninstall --purge`
+- Clean uninstall (preserves config & usage): `npx -y antibuddy@latest uninstall`
+- Full purge (never touches `~/.gemini/config/config.json`): `npx -y antibuddy@latest uninstall --purge`
 - Diagnostics & CLI config export: `agy-companion doctor`, `agy-companion models --json`, `agy-companion launch`
 
 ## Supported Providers (Ready)
@@ -45,5 +46,4 @@ Antigravity Companion (`agy-companion`) is **not** Google's official Google AI P
 - [GitHub Repository](https://github.com/Jacksunwei/agy-companion): Source code, issue tracker, and releases.
 - [README](https://github.com/Jacksunwei/agy-companion/blob/main/README.md): Full installation and configuration reference.
 - [Project Charter](https://github.com/Jacksunwei/agy-companion/blob/main/docs/CHARTER.md): Non-negotiable privacy and security rules (`C1`–`C5`).
-- [npm Package](https://www.npmjs.com/package/agy-companion): `npx -y agy-companion@latest install`
-- [PyPI Package](https://pypi.org/project/agy-companion/): `uvx --refresh agy-companion install`
+- [npm Package](https://www.npmjs.com/package/agy-companion): `npx -y antibuddy@latest install`

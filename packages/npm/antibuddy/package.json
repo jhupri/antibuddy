@@ -45,10 +45,6 @@
     "bin/"
   ],
   "optionalDependencies": {
-    "@antibuddy/darwin-arm64": "0.1.4-dev.0",
-    "@antibuddy/darwin-x64": "0.1.4-dev.0",
-    "@antibuddy/linux-x64": "0.1.4-dev.0",
-    "@antibuddy/linux-arm64": "0.1.4-dev.0",
     "@antibuddy/win32-x64": "0.1.4-dev.0"
   },
   "publishConfig": {

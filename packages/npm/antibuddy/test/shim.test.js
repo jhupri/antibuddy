@@ -8,7 +8,7 @@ const test = require('node:test');
 
 const shim = require('../bin/antibuddy.js');
 
-const TARGET = shim.SUPPORTED_TARGETS.get('darwin:arm64');
+const TARGET = shim.SUPPORTED_TARGETS.get('win32:x64');
 
 function silentLog() {
   return { write() {} };
@@ -27,7 +27,7 @@ function writeInstalledBinary(prefix, version) {
     JSON.stringify({ name: TARGET.pkg, version }),
     'utf8'
   );
-  const bin = path.join(pkgDir, 'bin', 'antibuddy');
+  const bin = path.join(pkgDir, 'bin', 'antibuddy.exe');
   fs.writeFileSync(bin, '#!/bin/sh\nexit 0\n', 'utf8');
   fs.chmodSync(bin, 0o755);
   return bin;
@@ -56,15 +56,15 @@ test('repair installs the platform package into a private prefix and returns its
   const out = shim.repairMissingBinary({
     target: TARGET,
     version: '1.2.3',
-    platform: 'darwin',
-    arch: 'arm64',
+    platform: 'win32',
+    arch: 'x64',
     env: {},
     spawn,
     log: silentLog(),
   });
 
   assert.equal(out.failure, null);
-  assert.ok(out.binaryPath.endsWith(path.join('bin', 'antibuddy')));
+  assert.ok(out.binaryPath.endsWith(path.join('bin', 'antibuddy.exe')));
   assert.ok(seenCommand, 'must spawn something');
   assert.ok(seenArgs.includes('--ignore-scripts'));
   assert.ok(seenArgs.includes('--fetch-retries=0'));
@@ -192,7 +192,7 @@ test('opt-out and dev versions skip the repair entirely', () => {
 });
 
 test('a candidate resolved outside the temp prefix is rejected', () => {
-  const evil = path.join(os.tmpdir(), 'node_modules', '@antibuddy', 'darwin-arm64', 'bin', 'antibuddy');
+  const evil = path.join(os.tmpdir(), 'node_modules', '@antibuddy', 'win32-x64', 'bin', 'antibuddy.exe');
   const out = shim.repairMissingBinary({
     target: TARGET,
     version: '1.2.3',
@@ -204,4 +204,11 @@ test('a candidate resolved outside the temp prefix is rejected', () => {
   assert.equal(out.binaryPath, null);
   assert.equal(out.failure, 'outside prefix');
   assert.ok(!String(out.binaryPath).includes('node_modules'), 'must never return an outside path');
+});
+
+test('npm distribution supports only Windows x64', () => {
+  assert.deepEqual([...shim.SUPPORTED_TARGETS.keys()], ['win32:x64']);
+  assert.equal(shim.resolveTarget('win32', 'x64').pkg, '@antibuddy/win32-x64');
+  assert.equal(shim.resolveTarget('darwin', 'arm64'), null);
+  assert.equal(shim.resolveTarget('linux', 'x64'), null);
 });

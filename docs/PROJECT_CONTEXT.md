@@ -2,7 +2,7 @@
 
 ## Current State
 - **Repo:** `https://github.com/jhupri/antibuddy` (standalone non-fork `main`, `v0.1.3` public GitHub Release)
-- **Active Local Branch:** `feat/custom-providers-monitor-dark` (local only — **not** pushed or released yet)
+- **Active Branch:** `feat/custom-providers-monitor-dark` (PR [#2](https://github.com/jhupri/antibuddy/pull/2), Windows x64 cutover applied; release `v0.1.4` pending green CI)
 - **Version:** `0.1.4-dev.0` (local development; no release published)
 - **Isolation:** Strictly in-repo development — **not** installed or connected to the user's live Antigravity installation.
 
@@ -22,4 +22,5 @@
 - `cargo fmt --all -- --check`: **passed**.
 - `npm --prefix ui run typecheck && npm --prefix ui test && npm --prefix ui run build`: **306/306 passed** (54 suites), `ui/dist/index.html` (`354,484` B < `512,000` B, LF-only).
 - Chrome CDP `e2e/run_e2e.py --suite ui-smoke --binary target/debug/antibuddy.exe --repo-root . -v`: **9/9 passed** (6.44s).
-- **Remaining:** Local branch `feat/custom-providers-monitor-dark` not yet pushed/released; `cli_integration::install_and_uninstall_respect_explicit_config_flag_and_fail_closed_on_invalid_or_symlink` hits Windows file lock on `LocalAppData\antibuddy` while live `antibuddy.exe` runs; optional future fix for reviewer minor items (4: `test_connection_with_args` clear-key fallback, 5: preserve custom model input on validation failure).
+ Local branch `feat/custom-providers-monitor-dark` not yet pushed/released; `cli_integration::install_and_uninstall_respect_explicit_config_flag_and_fail_closed_on_invalid_or_symlink` hits Windows file lock on `LocalAppData\antibuddy` while live `antibuddy.exe` runs; optional future fix for reviewer minor items (4: `test_connection_with_args` clear-key fallback, 5: preserve custom model input on validation failure).
+- **Platform & Packaging Cutover:** Windows x64 only (Windows 11 supported; Windows 10 22H2 best-effort and unsupported). GitHub Releases ZIP + npm/npx (@antibuddy/win32-x64) retained; PyPI/uvx and macOS/Linux release/CI requirements retired.

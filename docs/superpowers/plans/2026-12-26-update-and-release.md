@@ -1,49 +1,18 @@
-# AntiBuddy Update and Release Plan
+# AntiBuddy Windows Product Documentation Cutover
 
-> **For agentic workers:** Execute the steps in order and retain all existing project security and test invariants.
+## Goal
+Document the approved Windows-only product position without changing implementation, workflows, packaging scripts, manifests, or publishing a release.
 
-**Goal:** Deliver AntiBuddy `0.1.4` and enable installed users to find it via the existing updater.
+## Product contract
+- Windows x64 only. Windows 11 supported; Windows 10 22H2 best-effort and unsupported.
+- Keep the Windows x64 GitHub Release ZIP and npm/npx installation paths; retire PyPI/uvx claims.
+- Remove macOS/Linux support and installation claims from user-facing docs/site.
+- Update checks may run hourly when enabled but never install automatically. One-click installation remains user initiated and includes restart/reopen guidance.
+- Remove stale left-sidebar full-screen dashboard copy.
+- Do not claim a release has shipped.
 
-**Architecture:** Keep hourly release checks and click-to-install behavior. Update product docs, then use the feature PR and stable release pipeline.
+## Documentation scope
+`README.md`, `README.zh-CN.md`, `plugin/README.md`, `plugin/skills/antibuddy/SKILL.md`, `docs/site/**` (including version display script), `docs/design/release-pipeline.md`, `docs/design/update-and-release.md`, and this plan. Update `docs/README.md` links/descriptions. Historical changelog entries remain untouched.
 
-**Tech Stack:** Existing Rust updater, TypeScript UI, GitHub Actions release pipeline.
-
-**Spec:** `docs/design/update-and-release.md`
-
-## Global Constraints
-- No automatic installation without a user click.
-- Do not publish until PR/CI is green.
-- No prompt/response retention, no unsafe Rust, and no UI unsafe DOM sinks.
-
-## Review Focus
-- Ensure docs distinguish update checks from installation.
-- Ensure the stable version is `0.1.4`, not `0.1.4-dev.0`.
-- Confirm one-click update uses the currently recorded install channel and restart guidance remains.
-- Confirm no live release/tag is published before successful CI.
-
----
-
-### Task 1: Update docs and release notes
-
-**Files:** `README.md`, `plugin/README.md`, `CHANGELOG.md`, `docs/PROJECT_CONTEXT.md`
-
-- [ ] Remove stale mentions of the left-sidebar full-screen dashboard.
-- [ ] State that Advanced auto-check checks hourly but does not install; manual Update performs the installation.
-- [ ] Add concise 0.1.4 unreleased highlights and restart/reopen guidance.
-- [ ] Verify links and wording against current updater behavior.
-
-### Task 2: Verify and deliver PR
-
-**Files:** All changes on `feat/custom-providers-monitor-dark`
-
-- [ ] Run Rust formatting, Clippy, library tests, UI typecheck/tests/build, repo gate, and Chrome CDP UI smoke.
-- [ ] Record known Windows gate limitations accurately; do not weaken tests.
-- [ ] Push branch and open PR against `main` with the verification evidence.
-- [ ] Wait for CI and fix genuine failures.
-
-### Task 3: Merge and publish stable update
-
-- [ ] After CI passes, squash-merge according to repository policy.
-- [ ] Prepare release `v0.1.4` from merged `main`, update changelog links and release notes, and run release validation.
-- [ ] Publish only after required release checks pass.
-- [ ] Give installed-user instructions for Settings > Advanced > Auto-check for updates, manual Check for updates, Update, and app restart/reopen.
+## Verification
+Check scoped docs/site for remaining PyPI/uvx and macOS/Linux product claims, verify update language and install paths, and check changed local links. No CI, release, commit, push, or publish actions are part of this documentation task.

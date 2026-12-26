@@ -15,34 +15,6 @@ const VERSION_LINE_RE = /^\s*version\s*=\s*"([^"]+)"\s*(?:#.*)?$/;
 
 export const PLATFORMS = Object.freeze([
   Object.freeze({
-    dir: 'darwin-arm64',
-    name: '@antibuddy/darwin-arm64',
-    os: ['darwin'],
-    cpu: ['arm64'],
-    label: 'macOS arm64 (Apple Silicon)',
-  }),
-  Object.freeze({
-    dir: 'darwin-x64',
-    name: '@antibuddy/darwin-x64',
-    os: ['darwin'],
-    cpu: ['x64'],
-    label: 'macOS x64 (Intel)',
-  }),
-  Object.freeze({
-    dir: 'linux-x64',
-    name: '@antibuddy/linux-x64',
-    os: ['linux'],
-    cpu: ['x64'],
-    label: 'Linux x64',
-  }),
-  Object.freeze({
-    dir: 'linux-arm64',
-    name: '@antibuddy/linux-arm64',
-    os: ['linux'],
-    cpu: ['arm64'],
-    label: 'Linux arm64',
-  }),
-  Object.freeze({
     dir: 'win32-x64',
     name: '@antibuddy/win32-x64',
     os: ['win32'],

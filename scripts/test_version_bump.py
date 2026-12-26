@@ -193,7 +193,6 @@ class TestBumpVersion(unittest.TestCase):
                     "Cargo.lock",
                     "plugin/plugin.json",
                     "packages/npm/antibuddy/package.json",
-                    "packages/python/pyproject.toml",
                 ],
             )
             self.assertIn('version = "0.0.13-dev.0"', (root / "Cargo.toml").read_text(encoding="utf-8"))
@@ -211,7 +210,7 @@ class TestBumpVersion(unittest.TestCase):
             for dep_ver in npm_data["optionalDependencies"].values():
                 self.assertEqual(dep_ver, "0.0.13-dev.0")
             self.assertIn(
-                'version = "0.0.13-dev.0"',
+                'version = "0.0.12"',
                 (root / "packages" / "python" / "pyproject.toml").read_text(encoding="utf-8"),
             )
 
@@ -244,7 +243,7 @@ class TestBumpVersion(unittest.TestCase):
 
             old, new, updated = bump_version.bump_repo_version(root, part="patch")
             self.assertEqual((old, new), ("0.0.3", "0.0.4"))
-            self.assertEqual(len(updated), 5)
+            self.assertEqual(len(updated), 4)
 
             _, minor_ver, _ = bump_version.bump_repo_version(root, part="minor")
             self.assertEqual(minor_ver, "0.1.0")
@@ -645,6 +644,23 @@ class TestCheckPrVersionBump(unittest.TestCase):
                 any("invalid SemVer" in e for e in errors),
                 f"expected invalid SemVer error, got {errors!r}",
             )
+
+
+    def test_manifest_check_does_not_require_retired_python_package(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            _write_minimal_repo(root, version="0.1.4-dev.0")
+            (root / "packages" / "python" / "pyproject.toml").unlink()
+            npm_pkg = root / "packages" / "npm" / "antibuddy" / "package.json"
+            npm_data = json.loads(npm_pkg.read_text(encoding="utf-8"))
+            npm_data["optionalDependencies"] = {"@antibuddy/win32-x64": "0.1.4-dev.0"}
+            npm_data["publishConfig"] = {"registry": "https://registry.npmjs.org/", "access": "public"}
+            npm_data["bin"] = {"antibuddy": "bin/antibuddy.js"}
+            npm_pkg.write_text(json.dumps(npm_data), encoding="utf-8")
+
+            version, errors = check._validate_manifests_and_py_compile(root)
+            self.assertEqual(version, "0.1.4-dev.0")
+            self.assertEqual(errors, [])
 
 
 if __name__ == "__main__":

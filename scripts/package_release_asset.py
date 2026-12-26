@@ -4,10 +4,8 @@
 Subcommands:
   resolve-release  Resolve workspace version from Cargo.toml and enforce release
                    trigger policy (refusing live publish on -dev.N versions).
-  package-wheel    Extract the native binary from a maturin-built wheel, smoke-test
-                   `--version`, build the deterministic GitHub Release archive
-                   (`.tar.gz` on Unix, `.zip` on Windows), and write `<archive>.sha256`.
-  checksums        Assemble and strictly validate `checksums.txt` across all 5 targets.
+  package-binary   Stage an already-built native binary and create its Windows release ZIP.
+  checksums        Assemble and strictly validate `checksums.txt` for the Windows x64 target.
 """
 
 from __future__ import annotations
@@ -16,11 +14,9 @@ import argparse
 import gzip
 import hashlib
 import io
-import os
 import pathlib
 import re
 import stat
-import subprocess
 import sys
 import tarfile
 import tomllib
@@ -37,10 +33,6 @@ import versioning  # noqa: E402
 BINARY_NAME = "antibuddy"
 
 SUPPORTED_TARGETS: dict[str, tuple[str, str]] = {
-    "darwin-arm64": ("antibuddy", "tar.gz"),
-    "darwin-x64": ("antibuddy", "tar.gz"),
-    "linux-x64": ("antibuddy", "tar.gz"),
-    "linux-arm64": ("antibuddy", "tar.gz"),
     "win32-x64": ("antibuddy.exe", "zip"),
 }
 
@@ -117,72 +109,6 @@ def sha256_file(path: pathlib.Path) -> str:
     return h.hexdigest()
 
 
-def extract_binary_from_wheel(
-    wheel_path: pathlib.Path,
-    dest_path: pathlib.Path,
-    expected_exe_name: str,
-    *,
-    expected_version: str | None = None,
-) -> pathlib.Path:
-    """Extract `*.data/scripts/<expected_exe_name>` from a maturin bin wheel."""
-    if expected_version is not None:
-        _validate_semver(expected_version)
-
-    entry_re = re.compile(r"^[^/\\]+\.data/scripts/" + re.escape(expected_exe_name) + r"$")
-    with zipfile.ZipFile(wheel_path, "r") as zf:
-        matches = [info for info in zf.infolist() if entry_re.fullmatch(info.filename)]
-        if len(matches) != 1:
-            found = [info.filename for info in matches]
-            raise ValueError(
-                f"expected exactly 1 binary entry matching *.data/scripts/{expected_exe_name} in "
-                f"{wheel_path.name}, found {found!r}"
-            )
-        entry = matches[0]
-        if stat.S_ISLNK(entry.external_attr >> 16):
-            raise ValueError(
-                f"refusing symlink entry {entry.filename!r} inside wheel {wheel_path.name}"
-            )
-        if expected_version is not None:
-            pep440_version = versioning.to_pep440(expected_version)
-            expected_entry = f"antibuddy-{pep440_version}.data/scripts/{expected_exe_name}"
-            if entry.filename != expected_entry:
-                raise ValueError(
-                    f"unexpected wheel binary path {entry.filename!r} in {wheel_path.name} "
-                    f"(expected {expected_entry!r})"
-                )
-        raw_bytes = zf.read(entry)
-
-    if not raw_bytes:
-        raise ValueError(f"extracted binary {entry.filename!r} from {wheel_path.name} is empty")
-
-    dest_path.parent.mkdir(parents=True, exist_ok=True)
-    dest_path.write_bytes(raw_bytes)
-    if os.name != "nt":
-        dest_path.chmod(0o755)
-    return dest_path
-
-
-def smoke_test_binary(binary_path: pathlib.Path, expected_version: str) -> str:
-    """Run `<binary> --version` and assert it reports `antibuddy <expected_version>`."""
-    proc = subprocess.run(
-        [str(binary_path), "--version"],
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        check=False,
-    )
-    if proc.returncode != 0:
-        raise RuntimeError(
-            f"{binary_path} --version failed (exit {proc.returncode}): {proc.stderr.strip()}"
-        )
-    actual = proc.stdout.strip()
-    expected = f"{BINARY_NAME} {expected_version}"
-    if actual != expected:
-        raise RuntimeError(f"unexpected --version output: got {actual!r}, expected {expected!r}")
-    return actual
-
-
 def create_release_archive(
     binary_path: pathlib.Path,
     archive_path: pathlib.Path,
@@ -221,49 +147,39 @@ def create_release_archive(
     return archive_path
 
 
-def package_wheel(
+def package_binary(
     *,
-    wheels_dir: pathlib.Path,
+    binary_path: pathlib.Path,
     target: str,
     version: str,
     bin_out_dir: pathlib.Path,
     release_out_dir: pathlib.Path,
-    skip_smoke_test: bool = False,
 ) -> tuple[pathlib.Path, pathlib.Path, pathlib.Path]:
+    """Stage an already-built native binary and emit its deterministic release archive."""
     _validate_semver(version)
     if target not in SUPPORTED_TARGETS:
         raise ValueError(
             f"unsupported target {target!r} (expected one of {sorted(SUPPORTED_TARGETS)})"
         )
+    if binary_path.is_symlink() or not binary_path.is_file():
+        raise ValueError(f"binary must be a regular, non-symlink file: {binary_path}")
     exe_name, archive_ext = SUPPORTED_TARGETS[target]
+    payload = binary_path.read_bytes()
+    if not payload:
+        raise ValueError(f"binary is empty: {binary_path}")
 
-    wheels = sorted(wheels_dir.glob("*.whl"))
-    if len(wheels) != 1:
-        raise ValueError(
-            f"expected exactly 1 .whl file in {wheels_dir}, found {[w.name for w in wheels]}"
-        )
-    wheel_path = wheels[0]
-
-    binary_path = extract_binary_from_wheel(
-        wheel_path,
-        bin_out_dir / target / exe_name,
-        exe_name,
-        expected_version=version,
-    )
-    if not skip_smoke_test:
-        smoke_test_binary(binary_path, version)
+    staged_binary = bin_out_dir / target / exe_name
+    staged_binary.parent.mkdir(parents=True, exist_ok=True)
+    staged_binary.write_bytes(payload)
 
     archive_name = f"{BINARY_NAME}-v{version}-{target}.{archive_ext}"
     archive_path = create_release_archive(
-        binary_path,
-        release_out_dir / archive_name,
-        exe_name,
-        archive_ext,
+        staged_binary, release_out_dir / archive_name, exe_name, archive_ext
     )
     digest = sha256_file(archive_path)
     sha_path = release_out_dir / f"{archive_name}.sha256"
     sha_path.write_text(f"{digest}  {archive_name}\n", encoding="utf-8")
-    return binary_path, archive_path, sha_path
+    return staged_binary, archive_path, sha_path
 
 
 def assemble_checksums(
@@ -353,15 +269,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p_rel.add_argument("--dry-run", default="true")
     p_rel.add_argument("--github-output", type=pathlib.Path, default=None)
 
-    p_pkg = sub.add_parser("package-wheel", help="Extract binary from wheel and build release archive.")
-    p_pkg.add_argument("--wheels-dir", type=pathlib.Path, required=True)
-    p_pkg.add_argument("--target", choices=sorted(SUPPORTED_TARGETS), required=True)
-    p_pkg.add_argument("--version", required=True)
-    p_pkg.add_argument("--bin-out-dir", type=pathlib.Path, required=True)
-    p_pkg.add_argument("--release-out-dir", type=pathlib.Path, required=True)
-    p_pkg.add_argument("--skip-smoke-test", action="store_true")
+    p_bin = sub.add_parser("package-binary", help="Package an already-built native binary.")
+    p_bin.add_argument("--binary", type=pathlib.Path, required=True)
+    p_bin.add_argument("--target", choices=sorted(SUPPORTED_TARGETS), required=True)
+    p_bin.add_argument("--version", required=True)
+    p_bin.add_argument("--bin-out-dir", type=pathlib.Path, required=True)
+    p_bin.add_argument("--release-out-dir", type=pathlib.Path, required=True)
 
-    p_cs = sub.add_parser("checksums", help="Assemble and verify checksums.txt across all 5 targets.")
+    p_cs = sub.add_parser("checksums", help="Assemble and verify checksums.txt for the Windows x64 target.")
     p_cs.add_argument("--release-dir", type=pathlib.Path, required=True)
     p_cs.add_argument("--version", required=True)
     p_cs.add_argument("--out-file", type=pathlib.Path, required=True)
@@ -391,14 +306,13 @@ def main(argv: list[str] | None = None) -> int:
                 out.write(f"publish={'true' if publish else 'false'}\n")
         print(f"Resolved version={resolved_version} publish={publish} ref={args.full_ref}")
         return 0
-    if args.command == "package-wheel":
-        binary_path, archive_path, sha_path = package_wheel(
-            wheels_dir=args.wheels_dir,
+    if args.command == "package-binary":
+        binary_path, archive_path, sha_path = package_binary(
+            binary_path=args.binary,
             target=args.target,
             version=args.version,
             bin_out_dir=args.bin_out_dir,
             release_out_dir=args.release_out_dir,
-            skip_smoke_test=args.skip_smoke_test,
         )
         print(
             f"Packaged {args.target}: binary={binary_path} archive={archive_path} sha256={sha_path}"
