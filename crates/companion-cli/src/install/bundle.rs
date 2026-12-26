@@ -17,13 +17,13 @@ use super::windows::render_windows_sidecar_config;
 use crate::process::FRESH_PORT_PROBE_TIMEOUT;
 use crate::{BINARY_NAME, CliError, normalized_metadata_path};
 
-pub const PLUGIN_DIR_NAME: &str = "agy-companion";
+pub const PLUGIN_DIR_NAME: &str = "antibuddy";
 const MAX_PLUGIN_MANIFEST_BYTES: u64 = 1024 * 1024;
 
 #[cfg(windows)]
-pub(crate) const STABLE_BIN_NAME: &str = "agy-companion.exe";
+pub(crate) const STABLE_BIN_NAME: &str = "antibuddy.exe";
 #[cfg(not(windows))]
-pub(crate) const STABLE_BIN_NAME: &str = "agy-companion";
+pub(crate) const STABLE_BIN_NAME: &str = "antibuddy";
 
 pub struct EmbeddedPluginFile {
     pub rel_path: &'static str,
@@ -65,8 +65,8 @@ pub const EMBEDDED_PLUGIN_FILES: &[EmbeddedPluginFile] = &[
         executable: false,
     },
     EmbeddedPluginFile {
-        rel_path: "scripts/run-companion.sh",
-        content: include_str!("../../../../plugin/scripts/run-companion.sh"),
+        rel_path: "scripts/run-antibuddy.sh",
+        content: include_str!("../../../../plugin/scripts/run-antibuddy.sh"),
         executable: true,
     },
     EmbeddedPluginFile {
@@ -77,7 +77,7 @@ pub const EMBEDDED_PLUGIN_FILES: &[EmbeddedPluginFile] = &[
 ];
 
 /// Checks whether `plugin_dir/plugin.json` is a regular non-symlink JSON file declaring
-/// `"name": "agy-companion"`.
+/// `"name": "antibuddy"`.
 pub(crate) fn is_companion_plugin_dir(plugin_dir: &Path) -> Result<bool, CliError> {
     let manifest_path = plugin_dir.join("plugin.json");
     let bytes = match read_regular_file_bounded(
@@ -106,7 +106,7 @@ pub(crate) fn is_companion_plugin_dir(plugin_dir: &Path) -> Result<bool, CliErro
 
 /// Probes `start_port..=end_port` on `127.0.0.1` for a fresh install when no `config.json` exists.
 ///
-/// If `check_companion_on_first` is true and `start_port` already hosts a healthy `agy-companion`
+/// If `check_companion_on_first` is true and `start_port` already hosts a healthy `antibuddy`
 /// proxy, `start_port` is selected so `install` can reuse or upgrade it. Otherwise the first
 /// bindable port in the inclusive range is returned along with `port_auto_selected`.
 pub(crate) async fn select_fresh_install_port(

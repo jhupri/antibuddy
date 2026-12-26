@@ -33,7 +33,7 @@ pub fn format_doctor_human(report: &DoctorReport) -> String {
     let mut out = String::new();
     let _ = writeln!(
         out,
-        "agy-companion doctor (v{}, protocol v{})",
+        "antibuddy doctor (v{}, protocol v{})",
         report.binary_version, report.expected_protocol_version
     );
     let _ = writeln!(out, "Config path: {}", report.config_path);

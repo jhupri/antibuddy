@@ -43,16 +43,16 @@ use runner::compute_can_one_click;
 use scheduler::TRIGGER_NONE;
 use upgrade::reconcile_startup_upgrade;
 
-pub const NO_UPDATE_CHECK_ENV: &str = "AGY_COMPANION_NO_UPDATE_CHECK";
+pub const NO_UPDATE_CHECK_ENV: &str = "ANTIBUDDY_NO_UPDATE_CHECK";
 
 #[cfg(debug_assertions)]
-pub const TEST_NPM_REGISTRY_URL_ENV: &str = "AGY_COMPANION_TEST_NPM_REGISTRY_URL";
+pub const TEST_NPM_REGISTRY_URL_ENV: &str = "ANTIBUDDY_TEST_NPM_REGISTRY_URL";
 #[cfg(debug_assertions)]
-pub const TEST_PYPI_REGISTRY_URL_ENV: &str = "AGY_COMPANION_TEST_PYPI_REGISTRY_URL";
+pub const TEST_PYPI_REGISTRY_URL_ENV: &str = "ANTIBUDDY_TEST_PYPI_REGISTRY_URL";
 #[cfg(debug_assertions)]
-pub const TEST_GITHUB_API_URL_ENV: &str = "AGY_COMPANION_TEST_GITHUB_API_URL";
+pub const TEST_GITHUB_API_URL_ENV: &str = "ANTIBUDDY_TEST_GITHUB_API_URL";
 #[cfg(debug_assertions)]
-pub const TEST_GITHUB_WEB_URL_ENV: &str = "AGY_COMPANION_TEST_GITHUB_WEB_URL";
+pub const TEST_GITHUB_WEB_URL_ENV: &str = "ANTIBUDDY_TEST_GITHUB_WEB_URL";
 
 pub const DEFAULT_STARTUP_DELAY: Duration = Duration::from_secs(5);
 pub const HEARTBEAT_INTERVAL: Duration = DEFAULT_HEARTBEAT_INTERVAL;
@@ -299,7 +299,7 @@ impl UpdateManager {
         let fetcher: Arc<dyn VersionFetcher> = match options.fetcher.clone() {
             Some(f) => f,
             None => Arc::new(HttpVersionFetcher::new(
-                &format!("agy-companion/{}", options.current_version),
+                &format!("antibuddy/{}", options.current_version),
                 options.npm_registry_url.clone(),
                 options.pypi_registry_url.clone(),
                 options.github_api_url.clone(),
@@ -387,7 +387,7 @@ impl UpdateManager {
         self.options.runtime_data_dir.join(UPGRADE_LOG_FILENAME)
     }
 
-    /// Returns `true` when `AGY_COMPANION_NO_UPDATE_CHECK` or `CI` hard kill-switch is active.
+    /// Returns `true` when `ANTIBUDDY_NO_UPDATE_CHECK` or `CI` hard kill-switch is active.
     pub fn auto_check_disabled_by_env(&self) -> bool {
         self.options
             .disabled_by_env

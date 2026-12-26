@@ -25,7 +25,7 @@ use companion_proxy::ProxyError;
 use companion_ui::UiError;
 use thiserror::Error;
 
-pub const BINARY_NAME: &str = "agy-companion";
+pub const BINARY_NAME: &str = "antibuddy";
 pub use companion_core::MAX_CONFIG_FILE_BYTES;
 pub use serve::{
     ADOPT_RUNNING_POLL_INTERVAL, ServeOptions, run_serve, run_serve_configured,

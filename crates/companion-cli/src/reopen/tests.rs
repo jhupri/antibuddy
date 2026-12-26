@@ -42,13 +42,7 @@ fn find_antigravity_main_walks_past_language_server_and_electron_children() {
             r"C:\ag\language_server.exe",
             "language_server.exe --standalone",
         ),
-        row(
-            400,
-            300,
-            "agy-companion.exe",
-            r"C:\bin\agy-companion.exe",
-            "serve",
-        ),
+        row(400, 300, "antibuddy.exe", r"C:\bin\antibuddy.exe", "serve"),
         // A renderer between the sidecar and main must be skipped, not returned.
         row(
             500,
@@ -57,13 +51,7 @@ fn find_antigravity_main_walks_past_language_server_and_electron_children() {
             AG_EXE,
             &format!("\"{AG_EXE}\" --type=renderer --lang=en-US"),
         ),
-        row(
-            600,
-            500,
-            "agy-companion.exe",
-            r"C:\bin\agy-companion.exe",
-            "serve",
-        ),
+        row(600, 500, "antibuddy.exe", r"C:\bin\antibuddy.exe", "serve"),
     ];
     let expected = Some(AntigravityMain {
         pid: 200,
@@ -84,13 +72,7 @@ fn find_antigravity_main_walks_past_language_server_and_electron_children() {
     // A main row without an absolute executable path cannot be relaunched.
     let no_exe = vec![
         row(200, 100, "Antigravity.exe", "", "Antigravity.exe"),
-        row(
-            400,
-            200,
-            "agy-companion.exe",
-            r"C:\bin\agy-companion.exe",
-            "serve",
-        ),
+        row(400, 200, "antibuddy.exe", r"C:\bin\antibuddy.exe", "serve"),
     ];
     assert_eq!(find_antigravity_main_in(&no_exe, 400), None);
 }
@@ -140,13 +122,7 @@ fn find_antigravity_main_excludes_electron_script_runners_and_preserves_reuse_wi
             AG_EXE,
             &format!("\"{AG_EXE}\" -e \"1+1\""),
         ),
-        row(
-            400,
-            304,
-            "agy-companion.exe",
-            r"C:\bin\agy-companion.exe",
-            "serve",
-        ),
+        row(400, 304, "antibuddy.exe", r"C:\bin\antibuddy.exe", "serve"),
     ];
     assert_eq!(
         find_antigravity_main_in(&rows, 400),
@@ -163,14 +139,14 @@ fn helper_command_line_quotes_validated_absolute_paths_only() {
         pid: 4242,
         exe: PathBuf::from(r"C:\Program Files\Antigravity\Antigravity.exe"),
     };
-    let exe = Path::new(r"C:\Users\O'Brien\AppData\Local\agy-companion\bin\agy-companion.exe");
-    let config = Path::new(r"C:\Users\O'Brien\AppData\Roaming\agy-companion\config.json");
+    let exe = Path::new(r"C:\Users\O'Brien\AppData\Local\antibuddy\bin\antibuddy.exe");
+    let config = Path::new(r"C:\Users\O'Brien\AppData\Roaming\antibuddy\config.json");
     assert_eq!(
         build_helper_command_line(exe, &ag, config).expect("valid paths"),
-        "\"C:\\Users\\O'Brien\\AppData\\Local\\agy-companion\\bin\\agy-companion.exe\" launch --after-exit 4242 --config \"C:\\Users\\O'Brien\\AppData\\Roaming\\agy-companion\\config.json\" --app \"C:\\Program Files\\Antigravity\\Antigravity.exe\""
+        "\"C:\\Users\\O'Brien\\AppData\\Local\\antibuddy\\bin\\antibuddy.exe\" launch --after-exit 4242 --config \"C:\\Users\\O'Brien\\AppData\\Roaming\\antibuddy\\config.json\" --app \"C:\\Program Files\\Antigravity\\Antigravity.exe\""
     );
     for bad in [
-        "relative\\agy-companion.exe",
+        "relative\\antibuddy.exe",
         "C:relative\\a.exe",
         "\\relative",
         "C:\\dir\\",
@@ -266,7 +242,7 @@ fn manager(tmp: &TempDir, fake: &FakePlatform) -> ReopenManager {
     ReopenManager::with_platform(
         tmp.path(),
         tmp.path().join("config.json"),
-        std::env::temp_dir().join("agy-companion.exe"),
+        std::env::temp_dir().join("antibuddy.exe"),
         Arc::new(fake.clone()),
     )
 }
@@ -547,16 +523,13 @@ fn windows_run_powershell_round_trips_non_ascii_paths_through_convert_to_json() 
     let non_ascii_exe = r"C:\Users\O'Brien\Jöhn\测试\Antigravity.exe";
     let script = r#"$ErrorActionPreference = 'Stop'
 @(
-  [pscustomobject]@{ ProcessId = 200; ParentProcessId = 100; Name = 'Antigravity.exe'; ExecutablePath = $env:AGY_COMPANION_TEST_EXE; CommandLine = ('"' + $env:AGY_COMPANION_TEST_EXE + '"') },
-  [pscustomobject]@{ ProcessId = 400; ParentProcessId = 200; Name = 'agy-companion.exe'; ExecutablePath = 'C:\bin\agy-companion.exe'; CommandLine = 'serve' }
+  [pscustomobject]@{ ProcessId = 200; ParentProcessId = 100; Name = 'Antigravity.exe'; ExecutablePath = $env:ANTIBUDDY_TEST_EXE; CommandLine = ('"' + $env:ANTIBUDDY_TEST_EXE + '"') },
+  [pscustomobject]@{ ProcessId = 400; ParentProcessId = 200; Name = 'antibuddy.exe'; ExecutablePath = 'C:\bin\antibuddy.exe'; CommandLine = 'serve' }
 ) | ConvertTo-Json -Compress"#;
 
     let raw = windows::run_powershell(
         script,
-        &[(
-            "AGY_COMPANION_TEST_EXE",
-            std::ffi::OsStr::new(non_ascii_exe),
-        )],
+        &[("ANTIBUDDY_TEST_EXE", std::ffi::OsStr::new(non_ascii_exe))],
     )
     .expect("run_powershell");
     let rows: Vec<ProcessRow> = serde_json::from_str(&raw).expect("parse process rows json");

@@ -1,6 +1,6 @@
 """Local Ollama (`ollama-local`) provider end-to-end opaque-box CUJ (`--suite cuj`).
 
-Exercises the real compiled `agy-companion` binary (proxy, Sidecar Web UI,
+Exercises the real compiled `antibuddy` binary (proxy, Sidecar Web UI,
 `models`, and `doctor`) against hermetic loopback mock Local Ollama and mock
 CloudCode servers:
 1. Sidecar `/_api/save_settings` enables `providers.ollama_local` with zero auth

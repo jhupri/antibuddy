@@ -94,7 +94,7 @@ pub fn sanitize_opencode_go_error_json(status: u16, body: &[u8]) -> (u16, Value)
         | (_, "authentication_error" | "invalid_api_key" | "token_expired" | "unauthorized") => (
             401,
             "UNAUTHENTICATED",
-            "OpenCode Go API key was rejected — check your key in Antigravity Companion settings",
+            "OpenCode Go API key was rejected — check your key in AntiBuddy settings",
         ),
         (403, _)
         | (

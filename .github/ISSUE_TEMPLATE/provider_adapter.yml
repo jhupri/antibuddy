@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         New model backends plug directly into `crates/companion-providers/src/lib.rs` via the `ProviderAdapter` trait using a direct 1-hop architecture (no secondary local proxy).
-        See [CONTRIBUTING.md](https://github.com/Jacksunwei/agy-companion/blob/main/CONTRIBUTING.md) for adapter invariants (zero-compression `reqwest`, HTTPS/SSRF safety, `#![forbid(unsafe_code)]`).
+        See [CONTRIBUTING.md](https://github.com/jhupri/antibuddy/blob/main/CONTRIBUTING.md) for adapter invariants (zero-compression `reqwest`, HTTPS/SSRF safety, `#![forbid(unsafe_code)]`).
 
   - type: input
     id: provider_name

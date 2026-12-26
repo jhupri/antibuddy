@@ -4,7 +4,7 @@ use crate::fs_safe::{self, FsError};
 
 use super::CoreError;
 
-pub const CONFIG_PATH_ENV_VAR: &str = "AGY_COMPANION_CONFIG";
+pub const CONFIG_PATH_ENV_VAR: &str = "ANTIBUDDY_CONFIG";
 pub(crate) const XDG_CONFIG_HOME_ENV_VAR: &str = "XDG_CONFIG_HOME";
 pub(crate) const XDG_DATA_HOME_ENV_VAR: &str = "XDG_DATA_HOME";
 
@@ -163,14 +163,14 @@ pub(super) fn resolve_config_path_for_platform(
     }
 
     if let Some(xdg_base) = resolve_xdg_base(xdg_config_home, platform)? {
-        return Ok(xdg_base.join("agy-companion").join("config.json"));
+        return Ok(xdg_base.join("antibuddy").join("config.json"));
     }
 
     match platform {
         TargetPlatform::Windows => {
             if let Some(config_dir) = platform_config_dir.filter(|dir| is_non_empty_dir(dir)) {
                 validate_platform_dir(&config_dir, platform)?;
-                return Ok(config_dir.join("agy-companion").join("config.json"));
+                return Ok(config_dir.join("antibuddy").join("config.json"));
             }
         }
         TargetPlatform::Unix => {}
@@ -182,7 +182,7 @@ pub(super) fn resolve_config_path_for_platform(
     validate_platform_dir(&home_dir, platform)?;
     Ok(home_dir
         .join(".config")
-        .join("agy-companion")
+        .join("antibuddy")
         .join("config.json"))
 }
 
@@ -193,7 +193,7 @@ pub(super) fn resolve_data_dir_for_platform(
     platform: TargetPlatform,
 ) -> Result<PathBuf, CoreError> {
     if let Some(xdg_base) = resolve_xdg_base(xdg_data_home, platform)? {
-        return Ok(xdg_base.join("agy-companion"));
+        return Ok(xdg_base.join("antibuddy"));
     }
 
     match platform {
@@ -202,7 +202,7 @@ pub(super) fn resolve_data_dir_for_platform(
                 platform_data_local_dir.filter(|dir| is_non_empty_dir(dir))
             {
                 validate_platform_dir(&data_local_dir, platform)?;
-                return Ok(data_local_dir.join("agy-companion"));
+                return Ok(data_local_dir.join("antibuddy"));
             }
         }
         TargetPlatform::Unix => {}
@@ -212,7 +212,7 @@ pub(super) fn resolve_data_dir_for_platform(
         .filter(|dir| is_non_empty_dir(dir))
         .ok_or(CoreError::HomeDirUnavailable)?;
     validate_platform_dir(&home_dir, platform)?;
-    Ok(home_dir.join(".local").join("share").join("agy-companion"))
+    Ok(home_dir.join(".local").join("share").join("antibuddy"))
 }
 
 #[cfg(test)]

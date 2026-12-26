@@ -14,7 +14,7 @@ This repo uses **Antigravity customization conventions** (`AGENTS.md` + `.agents
 | `crates/` | 5 `#![forbid(unsafe_code)]` Rust crates (`companion-{core,providers,proxy,ui,cli}`). |
 | `ui/` | Vite + TS singlefile Aux Panel UI (`ui/src/app.ts` `mountApp()`, `tsconfig.tests.json`), built to `ui/dist/index.html` (`< 512,000` B). |
 | `plugin/` | 8-file Antigravity plugin bundle (manifest, logo, sidecar, launcher, 3 skills, README), embedded in `companion-cli`. |
-| `packages/` | npm (`packages/npm/agy-companion/` + 5-target generator) and Python (`packages/python/` `maturin` bin) shims. |
+| `packages/` | npm (`packages/npm/antibuddy/` + 5-target generator) and Python (`packages/python/` `maturin` bin) shims. |
 | `e2e/` | Stdlib-only opaque-box Python 3 E2E & Chrome CDP UI smoke suite (never read repo source/docs inside `e2e/`). |
 | `scripts/` | Checks (`check.py`, `agent_check.sh`), versioning/release, screenshots (`pr_screenshots.py`), dev install, unit tests. |
 | `.github/` | PR template, Dependabot, `ci.yml`, `release.yml`. |
@@ -31,7 +31,7 @@ python3 -B scripts/check.py --audit                             # Read-only budg
 cargo test --workspace                                          # Rust tests
 npm --prefix ui ci && npm --prefix ui run typecheck && npm --prefix ui test && npm --prefix ui run build
 agy plugin validate --strict ./plugin                           # Plugin validation
-cargo build -p companion-cli && python3 -B e2e/run_e2e.py --suite all --workers 4 --binary target/debug/agy-companion --repo-root . -v
+cargo build -p companion-cli && python3 -B e2e/run_e2e.py --suite all --workers 4 --binary target/debug/antibuddy --repo-root . -v
 ```
 
 ## Architecture & Security Invariants
@@ -45,9 +45,9 @@ All 5 Rust crates enforce `#![forbid(unsafe_code)]` (details: [`docs/design/arch
 | **S3** | Upstream auth & SSRF | Header auth only (`x-goog-api-key` / `Authorization`, never `?key=`); `https://` remotely (`http://` loopback only); reject creds, `\`, `..`, redirects (`Policy::none()`); retry read-only metadata RPCs only. |
 | **S4** | Canonical Gemini dialect & zero compression | Pin `reqwest` (`default-features = false`, `rustls`, `stream`, `json`, `http2`; never `gzip`/`brotli`/`deflate`/`zstd`); deterministic canonical Gemini normalization (`BTreeMap`), `agyc:aistudio:v1:` thought isolation, zero-copy non-signature SSE fast-path, incremental streaming, and `usageMetadata` tee. |
 | **S5** | UI zero-`innerHTML` & CSP | Safe DOM (`createElement`, `textContent`, `replaceChildren`); no `innerHTML`/`eval`/`localStorage`/external tags; `fetch(` only in `ui/src/transport.ts` to `/_api/`; `ui/dist/index.html` `< 512,000` B; tests in `ui/tests/`. |
-| **S6** | XDG + Windows & fail-closed I/O | Config: `--config` → `AGY_COMPANION_CONFIG` → `$XDG_CONFIG_HOME` → `~/.config` (`%APPDATA%`); Usage: `config.usage_dir` → `$XDG_DATA_HOME` → `~/.local/share` (`%LOCALAPPDATA%`); reject `..`, NUL, oversized files, symlinks/FIFOs via `fs_safe`. |
+| **S6** | XDG + Windows & fail-closed I/O | Config: `--config` → `ANTIBUDDY_CONFIG` → `$XDG_CONFIG_HOME` → `~/.config` (`%APPDATA%`); Usage: `config.usage_dir` → `$XDG_DATA_HOME` → `~/.local/share` (`%LOCALAPPDATA%`); reject `..`, NUL, oversized files, symlinks/FIFOs via `fs_safe`. |
 | **S7** | Minimal HTTP & body limits | `GET`/`POST` only (`405` otherwise); reject malformed/`> 64 MiB` `Content-Length` (`400`/`413`) + `64 MiB` stream cap; emit `nosniff`, `no-store`. |
-| **S8** | Launcher, child & packaging | `run-companion.sh` scrubs proxy envs, checks versioned cache before `$PATH`, uses `cd -P --`, HTTPS + SHA-256, traversal checks; helper spawns scrub secrets + set live `current_dir`; npm uses `execFileSync` + 5-target allowlist; 4 manifests version-synced. |
+| **S8** | Launcher, child & packaging | `run-antibuddy.sh` scrubs proxy envs, checks versioned cache before `$PATH`, uses `cd -P --`, HTTPS + SHA-256, traversal checks; helper spawns scrub secrets + set live `current_dir`; npm uses `execFileSync` + 5-target allowlist; 4 manifests version-synced. |
 | **S9** | Zero prompt/response retention | Never store, trace, cache, or log prompts, completions, tool payloads, or conversation summaries on disk, in memory past flight, or in default diagnostics ([`docs/CHARTER.md`](docs/CHARTER.md)). |
 
 ## Engineering Principles & Stop-and-Ask Triggers

@@ -33,7 +33,7 @@ pub fn port_startup_lock_path(runtime_data_dir: &Path, port: u16) -> PathBuf {
 ///
 /// When `config.usage_dir` is explicitly configured (for example in isolated tests
 /// setting `<tmp>/usage`), runtime files stay isolated alongside `usage_dir` rather
-/// than touching the user's real `$XDG_DATA_HOME/agy-companion` directory.
+/// than touching the user's real `$XDG_DATA_HOME/antibuddy` directory.
 pub fn resolve_runtime_data_dir(config: &Config) -> Result<PathBuf, CoreError> {
     resolve_runtime_data_dir_with_default(config, companion_core::default_data_dir)
 }
@@ -488,7 +488,7 @@ impl RotatingFileWriter {
     }
 }
 
-/// Late-binding `MakeWriter` target for `agy-companion serve`.
+/// Late-binding `MakeWriter` target for `antibuddy serve`.
 ///
 /// Writes to `stderr` immediately and tees to `proxy.log` only after the proxy
 /// binds its listener, so config validation errors and `--adopt-running` standbys
@@ -572,7 +572,7 @@ pub struct DetachedDaemonOptions {
     pub replace_stale: bool,
 }
 
-/// Spawns a detached Managed On-Demand `agy-companion serve` daemon.
+/// Spawns a detached Managed On-Demand `antibuddy serve` daemon.
 ///
 /// The child runs in its own process group (`process_group(0)` on Unix;
 /// `CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW` on Windows) with `stdin/stdout/stderr`
@@ -662,9 +662,9 @@ pub(crate) fn build_detached_proxy_daemon_command(
     // contend for LS collector locks, or inherit stale test versions.
     cmd.env_remove("CLOUD_CODE_URL")
         .env_remove("GOOGLE_GEMINI_BASE_URL")
-        .env_remove("AGY_COMPANION_HOOK_ACTIVE")
+        .env_remove("ANTIBUDDY_HOOK_ACTIVE")
         .env_remove(companion_core::integration::PARENT_HYBRID_ACTIVE_ENV)
-        .env_remove("AGY_COMPANION_INJECTED_URL")
+        .env_remove("ANTIBUDDY_INJECTED_URL")
         .env_remove("JETSKI_MCP_ENV_RESTORE_PREFIX")
         .env_remove("JETSKI_MCP_ENV_RESTORE_VARS")
         .env_remove(crate::sidecar_ui::SIDECAR_WEB_PORT_ENV)
@@ -945,14 +945,14 @@ mod tests {
             port: 31_415,
             version: "0.0.1-stale".to_string(),
             started_at_ms: 1_000,
-            binary_path: "/old/agy-companion".to_string(),
+            binary_path: "/old/antibuddy".to_string(),
         };
         let replacement = ProxyPidInfo {
             pid: 40_002,
             port: 31_415,
             version: env!("CARGO_PKG_VERSION").to_string(),
             started_at_ms: 2_000,
-            binary_path: "/new/agy-companion".to_string(),
+            binary_path: "/new/antibuddy".to_string(),
         };
 
         let stale_guard = write_proxy_pid(&pid_path, &stale).expect("write stale pid");
@@ -986,14 +986,14 @@ mod tests {
             port,
             version: "0.0.1-stale".to_string(),
             started_at_ms: 1_000,
-            binary_path: "/old/agy-companion".to_string(),
+            binary_path: "/old/antibuddy".to_string(),
         };
         let replacement = ProxyPidInfo {
             pid: 40_002,
             port,
             version: env!("CARGO_PKG_VERSION").to_string(),
             started_at_ms: 2_000,
-            binary_path: "/new/agy-companion".to_string(),
+            binary_path: "/new/antibuddy".to_string(),
         };
 
         let stale_guard = write_proxy_pid(&pid_path, &stale).expect("write stale pid");
@@ -1031,7 +1031,7 @@ mod tests {
         let tmp = tempfile::TempDir::new().expect("temp dir");
         let cfg_path = tmp.path().join("cfg.json");
         let cmd = build_detached_proxy_daemon_command(
-            Path::new("/usr/local/bin/agy-companion"),
+            Path::new("/usr/local/bin/antibuddy"),
             &cfg_path,
             DetachedDaemonOptions {
                 port: 31_415,
@@ -1079,7 +1079,7 @@ mod tests {
             crate::plugin_upgrade::PLUGIN_DIR_ENV,
             "CLOUD_CODE_URL",
             "GOOGLE_GEMINI_BASE_URL",
-            "AGY_COMPANION_HOOK_ACTIVE",
+            "ANTIBUDDY_HOOK_ACTIVE",
             companion_core::integration::PARENT_HYBRID_ACTIVE_ENV,
         ] {
             assert!(

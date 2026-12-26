@@ -1,6 +1,6 @@
 """OpenRouter provider end-to-end opaque-box CUJs (`--suite cuj`).
 
-Exercises the real compiled `agy-companion` binary (proxy, Sidecar Web UI, and
+Exercises the real compiled `antibuddy` binary (proxy, Sidecar Web UI, and
 `doctor`) against hermetic loopback mock OpenRouter and mock CloudCode servers:
 1. Dark/dormant unconfigured state (`/_api/get_settings` omits `openrouter` &
    `openrouter_key_status`, `/_api/get_openrouter_key` reports unconfigured
@@ -60,9 +60,9 @@ from mock_gemini import (
     SseStreamAction,
 )
 
-_PLACEHOLDER_KEY = "agy-companion-local"
-_EXPECTED_HTTP_REFERER = "https://github.com/Jacksunwei/agy-companion"
-_EXPECTED_X_TITLE = "Antigravity Companion"
+_PLACEHOLDER_KEY = "antibuddy-local"
+_EXPECTED_HTTP_REFERER = "https://github.com/jhupri/antibuddy"
+_EXPECTED_X_TITLE = "AntiBuddy"
 
 
 def _sample_catalog() -> dict[str, Any]:

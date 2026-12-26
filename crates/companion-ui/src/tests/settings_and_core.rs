@@ -143,7 +143,7 @@ async fn save_settings_persists_preserves_clears_and_rejects_invalid_or_placehol
             SaveSettingsArgs {
                 providers: Some(ProvidersSettingsPatch {
                     gemini: Some(GeminiSettingsPatch {
-                        api_key: Some(ApiKeyPatch::Set("agy-companion-local".to_string())),
+                        api_key: Some(ApiKeyPatch::Set("antibuddy-local".to_string())),
                         ..Default::default()
                     }),
                     ..Default::default()
@@ -484,7 +484,7 @@ async fn ui_html_override_handles_embedded_dynamic_missing_oversized_and_fifo() 
     let embedded_server = isolated_ui_server(&tmp, cfg_path.clone());
     let html = embedded_server.load_ui_html().await.expect("embedded");
     assert_eq!(html, EMBEDDED_UI_HTML);
-    assert!(html.contains("Antigravity Companion"));
+    assert!(html.contains("AntiBuddy"));
 
     // 2. Dynamic file reload works without recreating server.
     let override_file = tmp.path().join("override.html");
@@ -766,11 +766,9 @@ fn golden_wire_fixtures_match_rust_serialization_verbatim() {
             hybrid_active: true,
             shell: Some(ShellKind::Zsh),
             rc_path: Some(PathBuf::from("/Users/dev/.zlogin")),
-            env_script_path: Some(PathBuf::from(
-                "/Users/dev/.local/share/agy-companion/env.sh",
-            )),
+            env_script_path: Some(PathBuf::from("/Users/dev/.local/share/antibuddy/env.sh")),
             binary_path: Some(PathBuf::from(
-                "/Users/dev/.local/share/agy-companion/bin/agy-companion",
+                "/Users/dev/.local/share/antibuddy/bin/antibuddy",
             )),
             symlink_target: None,
             manual_snippet: None,
@@ -894,14 +892,14 @@ fn golden_wire_fixtures_match_rust_serialization_verbatim() {
             shell: Some(ShellKind::Zsh),
             rc_path: Some(PathBuf::from("/Users/dev/.zlogin")),
             env_script_path: Some(PathBuf::from(
-                "/Users/dev/.local/share/agy-companion/env.sh",
+                "/Users/dev/.local/share/antibuddy/env.sh",
             )),
             binary_path: Some(PathBuf::from(
-                "/Users/dev/.local/share/agy-companion/bin/agy-companion",
+                "/Users/dev/.local/share/antibuddy/bin/antibuddy",
             )),
             symlink_target: Some(PathBuf::from("/Users/dev/dotfiles/.zlogin")),
             manual_snippet: Some(
-                "# >>> agy-companion (Antigravity Dock/Launcher integration) >>>\n[ -r \"${XDG_DATA_HOME:-$HOME/.local/share}/agy-companion/env.sh\" ] && . \"${XDG_DATA_HOME:-$HOME/.local/share}/agy-companion/env.sh\"\n# <<< agy-companion <<<"
+                "# >>> antibuddy (Antigravity Dock/Launcher integration) >>>\n[ -r \"${XDG_DATA_HOME:-$HOME/.local/share}/antibuddy/env.sh\" ] && . \"${XDG_DATA_HOME:-$HOME/.local/share}/antibuddy/env.sh\"\n# <<< antibuddy <<<"
                     .to_string(),
             ),
             message: Some(
@@ -1674,7 +1672,7 @@ async fn get_settings_latches_hybrid_active_in_production_and_respects_override(
                 shell: companion_core::ShellKind::Zsh,
                 rc_path: tmp.path().join(".zlogin"),
                 env_script_path: Some(tmp.path().join("data/env.sh")),
-                binary_path: tmp.path().join("agy-companion"),
+                binary_path: tmp.path().join("antibuddy"),
             },
             None,
             false,
@@ -1816,10 +1814,7 @@ async fn settings_snapshot_omits_update_when_none_and_includes_when_provider_set
     assert_eq!(upd["current_version"], "0.1.3-dev.2");
     assert_eq!(upd["latest_version"], "0.1.3");
     assert_eq!(upd["can_one_click_upgrade"], true);
-    assert_eq!(
-        upd["fallback_command"],
-        "npx -y agy-companion@latest install"
-    );
+    assert_eq!(upd["fallback_command"], "npx -y antibuddy@latest install");
     assert_eq!(upd["checked_at_ms"], 1_760_000_000_000u64);
     assert!(upd.get("error").is_none());
     assert_eq!(upd["checking"], false);
@@ -1835,7 +1830,7 @@ async fn settings_snapshot_omits_update_when_none_and_includes_when_provider_set
         "channel": "direct",
         "current_version": "0.2.0",
         "can_one_click_upgrade": false,
-        "fallback_command": "https://github.com/Jacksunwei/agy-companion/releases/latest"
+        "fallback_command": "https://github.com/jhupri/antibuddy/releases/latest"
     }"#;
     let legacy: UpdateStatusSnapshot =
         serde_json::from_str(legacy_json).expect("legacy update snapshot");

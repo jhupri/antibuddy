@@ -1,13 +1,13 @@
 """Runtime packaging & launcher shims suite (`--suite shims`, 7 cohesive tests).
 
 Exercises ONLY executable runtime shims (zero static repo source/doc grepping):
-- `plugin/scripts/run-companion.sh`: dev symlink discovery, env scrubbing, XDG cache precedence,
+- `plugin/scripts/run-antibuddy.sh`: dev symlink discovery, env scrubbing, XDG cache precedence,
   bad override rejection, SHA-256 & tarball safety, and physical `cd -P` symlink loop guard
-- `scripts/dev-install.sh`: dry-run, compiled deploy via `agy-companion install` (real plugin dir, no symlink),
+- `scripts/dev-install.sh`: dry-run, compiled deploy via `antibuddy install` (real plugin dir, no symlink),
   legacy repo-symlink migration, idempotent uninstall, zero Antigravity settings mutation, and overwrite guards
-- `packages/npm/agy-companion/bin/agy-companion.js`: `NODE_PATH` stub dispatch, exit-code propagation,
+- `packages/npm/antibuddy/bin/antibuddy.js`: `NODE_PATH` stub dispatch, exit-code propagation,
   missing-package and unsupported-platform errors
-- `packages/python/python/agy_companion/__init__.py`: `find_binary()` in isolated child process
+- `packages/python/python/antibuddy/__init__.py`: `find_binary()` in isolated child process
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ from typing import Any
 from harness import E2ETestCase, IsolatedEnv, run_cli
 
 
-_PLACEHOLDER_KEY = "agy-companion-local"
+_PLACEHOLDER_KEY = "antibuddy-local"
 
 
 def _build_safe_bin_dir(env: IsolatedEnv, name: str = "safe_bin") -> Path:
@@ -81,11 +81,11 @@ def _build_safe_bin_dir(env: IsolatedEnv, name: str = "safe_bin") -> Path:
 
 
 def _copy_isolated_run_companion(repo_root: Path, dest_plugin_dir: Path) -> Path:
-    src_script = repo_root / "plugin" / "scripts" / "run-companion.sh"
+    src_script = repo_root / "plugin" / "scripts" / "run-antibuddy.sh"
     src_pj = repo_root / "plugin" / "plugin.json"
     scripts_dir = dest_plugin_dir / "scripts"
     scripts_dir.mkdir(parents=True, exist_ok=True)
-    dst_script = scripts_dir / "run-companion.sh"
+    dst_script = scripts_dir / "run-antibuddy.sh"
     shutil.copy2(src_script, dst_script)
     os.chmod(dst_script, 0o755)
     shutil.copy2(src_pj, dest_plugin_dir / "plugin.json")
@@ -97,26 +97,26 @@ class TestShimRunCompanion(E2ETestCase):
     FEATURE = "SHIM_LAUNCHER"
 
     def test_shim_run_companion_symlink_dev_discovery_and_env_scrub(self) -> None:
-        """run-companion.sh discovers dev binary via symlinked plugin and scrubs proxy/placeholder env vars."""
+        """run-antibuddy.sh discovers dev binary via symlinked plugin and scrubs proxy/placeholder env vars."""
         if os.name == "nt":
             self.skipTest("POSIX bash launcher test")
         binary = self.require_binary()
         env = self.make_env()
 
-        # (a) Fake checkout with symlinked plugin dir & target/debug/agy-companion -> real binary.
+        # (a) Fake checkout with symlinked plugin dir & target/debug/antibuddy -> real binary.
         checkout = env.root / "fake_checkout"
         _copy_isolated_run_companion(self.repo_root, checkout / "plugin")
-        dbg_bin = checkout / "target" / "debug" / "agy-companion"
+        dbg_bin = checkout / "target" / "debug" / "antibuddy"
         dbg_bin.parent.mkdir(parents=True, exist_ok=True)
         os.symlink(binary, dbg_bin)
         plugins_dir = env.root / "plugins"
         plugins_dir.mkdir()
-        linked_plugin = plugins_dir / "agy-companion"
+        linked_plugin = plugins_dir / "antibuddy"
         os.symlink(checkout / "plugin", linked_plugin)
 
         safe_bin = _build_safe_bin_dir(env)
         r_dev = run_cli(
-            ["/bin/bash", str(linked_plugin / "scripts" / "run-companion.sh"), "--version"],
+            ["/bin/bash", str(linked_plugin / "scripts" / "run-antibuddy.sh"), "--version"],
             env=env.build_env(extra={"PATH": str(safe_bin)}),
             timeout=10.0,
         )
@@ -124,7 +124,7 @@ class TestShimRunCompanion(E2ETestCase):
             (self.repo_root / "plugin" / "plugin.json").read_text(encoding="utf-8")
         )["version"]
         self.assertEqual(r_dev.returncode, 0, f"{r_dev.stdout}\n{r_dev.stderr}")
-        self.assertEqual(r_dev.stdout.strip(), f"agy-companion {expected_version}")
+        self.assertEqual(r_dev.stdout.strip(), f"antibuddy {expected_version}")
 
         # (b) Env scrubbing: placeholder GEMINI_API_KEY & proxy vars scrubbed; GOOGLE_API_KEY & real GEMINI_API_KEY kept.
         dumper = env.root / "env_dumper.sh"
@@ -134,18 +134,18 @@ class TestShimRunCompanion(E2ETestCase):
             encoding="utf-8",
         )
         os.chmod(dumper, 0o755)
-        launcher = self.repo_root / "plugin" / "scripts" / "run-companion.sh"
+        launcher = self.repo_root / "plugin" / "scripts" / "run-antibuddy.sh"
 
         r_ph = run_cli(
             ["/bin/bash", str(launcher)],
             env=env.build_env(
                 extra={
-                    "AGY_COMPANION_BIN": str(dumper),
+                    "ANTIBUDDY_BIN": str(dumper),
                     "CLOUD_CODE_URL": "http://127.0.0.1:9999",
                     "GOOGLE_GEMINI_BASE_URL": "http://127.0.0.1:9999",
                     "GEMINI_API_KEY": _PLACEHOLDER_KEY,
                     "GOOGLE_API_KEY": "real-google-key",
-                    "AGY_COMPANION_HOOK_ACTIVE": "1",
+                    "ANTIBUDDY_HOOK_ACTIVE": "1",
                     "JETSKI_MCP_ENV_RESTORE_PREFIX": "__TEST__",
                     "JETSKI_MCP_ENV_RESTORE_VARS": "CLOUD_CODE_URL",
                 }
@@ -158,7 +158,7 @@ class TestShimRunCompanion(E2ETestCase):
             "CLOUD_CODE_URL",
             "GOOGLE_GEMINI_BASE_URL",
             "GEMINI_API_KEY",
-            "AGY_COMPANION_HOOK_ACTIVE",
+            "ANTIBUDDY_HOOK_ACTIVE",
             "JETSKI_MCP_ENV_RESTORE_PREFIX",
             "JETSKI_MCP_ENV_RESTORE_VARS",
         ):
@@ -169,7 +169,7 @@ class TestShimRunCompanion(E2ETestCase):
             ["/bin/bash", str(launcher)],
             env=env.build_env(
                 extra={
-                    "AGY_COMPANION_BIN": str(dumper),
+                    "ANTIBUDDY_BIN": str(dumper),
                     "CLOUD_CODE_URL": "http://127.0.0.1:9999",
                     "GOOGLE_GEMINI_BASE_URL": "http://127.0.0.1:9999",
                     "GEMINI_API_KEY": "real-non-placeholder-key",
@@ -184,7 +184,7 @@ class TestShimRunCompanion(E2ETestCase):
         self.assertNotIn("GOOGLE_GEMINI_BASE_URL", seen_real)
 
     def test_shim_run_companion_xdg_cache_precedence_and_bad_override(self) -> None:
-        """run-companion.sh prefers version-matched XDG cache over PATH, skips bad .version, and rejects missing override."""
+        """run-antibuddy.sh prefers version-matched XDG cache over PATH, skips bad .version, and rejects missing override."""
         if os.name == "nt":
             self.skipTest("POSIX bash launcher test")
         env = self.make_env()
@@ -192,13 +192,13 @@ class TestShimRunCompanion(E2ETestCase):
         version = json.loads((env.root / "isolated_plugin" / "plugin.json").read_text(encoding="utf-8"))["version"]
 
         safe_bin = _build_safe_bin_dir(env)
-        path_bin = safe_bin / "agy-companion"
+        path_bin = safe_bin / "antibuddy"
         path_bin.write_text("#!/bin/sh\necho FROM_PATH\n", encoding="utf-8")
         os.chmod(path_bin, 0o755)
 
         cache_dir = env.data_dir / "bin"
         cache_dir.mkdir(parents=True, exist_ok=True)
-        cache_bin = cache_dir / "agy-companion"
+        cache_bin = cache_dir / "antibuddy"
         cache_bin.write_text("#!/bin/sh\necho FROM_XDG_CACHE\n", encoding="utf-8")
         os.chmod(cache_bin, 0o755)
         ver_file = cache_dir / ".version"
@@ -207,7 +207,7 @@ class TestShimRunCompanion(E2ETestCase):
         exec_cache_dir = env.root / "exec_data_cache"
         exec_bin_dir = exec_cache_dir / "bin"
         exec_bin_dir.mkdir(parents=True, exist_ok=True)
-        exec_bin = exec_bin_dir / "agy-companion"
+        exec_bin = exec_bin_dir / "antibuddy"
         exec_bin.write_text("#!/bin/sh\necho FROM_EXEC_CACHE\n", encoding="utf-8")
         os.chmod(exec_bin, 0o755)
         (exec_bin_dir / ".version").write_text(f"{version}\n", encoding="utf-8")
@@ -261,13 +261,13 @@ class TestShimRunCompanion(E2ETestCase):
             self.assertEqual(r_fb.returncode, 0, f"{case}: {r_fb.stderr}")
             self.assertEqual(r_fb.stdout.strip(), "FROM_PATH", f"{case} should fall back to PATH")
 
-        # (c) Nonexistent AGY_COMPANION_BIN fails cleanly with no curl/wget.
+        # (c) Nonexistent ANTIBUDDY_BIN fails cleanly with no curl/wget.
         no_bin_path = _build_safe_bin_dir(env, name="safe_bin_no_companion")
         r_bad = run_cli(
             ["/bin/bash", str(iso_script), "--version"],
             env=env.build_env(
                 extra={
-                    "AGY_COMPANION_BIN": "/nonexistent/path/agy-companion",
+                    "ANTIBUDDY_BIN": "/nonexistent/path/antibuddy",
                     "ANTIGRAVITY_EXECUTABLE_DATA_DIR": str(env.root / "no_cache"),
                     "PATH": str(no_bin_path),
                 }
@@ -281,7 +281,7 @@ class TestShimRunCompanion(E2ETestCase):
         (trav_base / "sub").mkdir(parents=True)
         evil_bin_dir = trav_base / "evil_exec" / "bin"
         evil_bin_dir.mkdir(parents=True)
-        evil_bin = evil_bin_dir / "agy-companion"
+        evil_bin = evil_bin_dir / "antibuddy"
         evil_bin.write_text("#!/bin/sh\necho FROM_EVIL_EXEC\n", encoding="utf-8")
         os.chmod(evil_bin, 0o755)
         (evil_bin_dir / ".version").write_text(f"{version}\n", encoding="utf-8")
@@ -300,10 +300,10 @@ class TestShimRunCompanion(E2ETestCase):
         self.assertIn("..", r_trav.stderr)
 
     def test_shim_run_companion_sha256_tarball_and_physical_cd_security(self) -> None:
-        """run-companion.sh enforces SHA-256 verification, tarball traversal/symlink guards, and physical cd -P."""
+        """run-antibuddy.sh enforces SHA-256 verification, tarball traversal/symlink guards, and physical cd -P."""
         if os.name == "nt":
             self.skipTest("POSIX bash launcher test")
-        script = self.repo_root / "plugin" / "scripts" / "run-companion.sh"
+        script = self.repo_root / "plugin" / "scripts" / "run-antibuddy.sh"
         env = self.make_env()
         work = env.root / "launcher_sec"
         work.mkdir(parents=True, exist_ok=True)
@@ -334,9 +334,9 @@ class TestShimRunCompanion(E2ETestCase):
                 timeout=10.0,
             )
 
-        archive_name = "agy-companion-v0.1.0-darwin-arm64.tar.gz"
+        archive_name = "antibuddy-v0.1.0-darwin-arm64.tar.gz"
         valid_payload = b"#!/bin/sh\necho ok\n"
-        valid_tar = _make_tar_gz(work / archive_name, [("agy-companion", valid_payload, None)])
+        valid_tar = _make_tar_gz(work / archive_name, [("antibuddy", valid_payload, None)])
         valid_sha = hashlib.sha256(valid_tar.read_bytes()).hexdigest()
         checksums = work / "checksums.txt"
         checksums.write_text(f"{valid_sha}  {archive_name}\n", encoding="utf-8")
@@ -351,28 +351,28 @@ class TestShimRunCompanion(E2ETestCase):
         dup_cs = work / "dup_checksums.txt"
         dup_cs.write_text(f"{valid_sha}  {archive_name}\n{valid_sha}  {archive_name}\n", encoding="utf-8")
 
-        _make_tar_gz(work / "dir:colon" / "plain.tar.gz", [("agy-companion", valid_payload, None)])
+        _make_tar_gz(work / "dir:colon" / "plain.tar.gz", [("antibuddy", valid_payload, None)])
         malicious_tars: list[tuple[str, Path]] = []
         for name, entries in (
-            ("dotdot", [("../evil", b"x", None), ("agy-companion", valid_payload, None)]),
-            ("abs", [("/tmp/evil", b"x", None), ("agy-companion", valid_payload, None)]),
-            ("symlink", [("agy-companion", None, "/bin/sh")]),
-            ("dup", [("agy-companion", valid_payload, None), ("./agy-companion", valid_payload, None)]),
-            ("empty", [("agy-companion", b"", None)]),
+            ("dotdot", [("../evil", b"x", None), ("antibuddy", valid_payload, None)]),
+            ("abs", [("/tmp/evil", b"x", None), ("antibuddy", valid_payload, None)]),
+            ("symlink", [("antibuddy", None, "/bin/sh")]),
+            ("dup", [("antibuddy", valid_payload, None), ("./antibuddy", valid_payload, None)]),
+            ("empty", [("antibuddy", b"", None)]),
         ):
             malicious_tars.append((name, _make_tar_gz(work / f"bad_{name}.tar.gz", entries)))
 
         probe = env.root / "resolve_probe"
-        real_script = probe / "real_repo" / "plugin" / "scripts" / "run-companion.sh"
+        real_script = probe / "real_repo" / "plugin" / "scripts" / "run-antibuddy.sh"
         real_sidecars = probe / "real_repo" / "plugin" / "sidecars"
-        decoy_script = probe / "other" / "scripts" / "run-companion.sh"
+        decoy_script = probe / "other" / "scripts" / "run-antibuddy.sh"
         real_script.parent.mkdir(parents=True, exist_ok=True)
         real_sidecars.mkdir(parents=True, exist_ok=True)
         decoy_script.parent.mkdir(parents=True, exist_ok=True)
         real_script.write_text("#!/bin/sh\n", encoding="utf-8")
         decoy_script.write_text("#!/bin/sh\n", encoding="utf-8")
         os.symlink(real_sidecars, probe / "other" / "link_sidecars")
-        tricky = f"{probe}/other/link_sidecars/../scripts/run-companion.sh"
+        tricky = f"{probe}/other/link_sidecars/../scripts/run-antibuddy.sh"
 
         # 42-hop chain triggers resolve_script_path's >40-hop symlink-loop guard without macOS ELOOP unlink stalls.
         loop_dir = probe / "loop"
@@ -424,7 +424,7 @@ class TestShimDevInstall(E2ETestCase):
     FEATURE = "SHIM_DEV_INSTALL"
 
     def test_shim_dev_install_dry_run_deploy_and_idempotent_uninstall(self) -> None:
-        """dev-install.sh deploys real plugin files via `agy-companion install`, respects AGY_PLUGINS_DIR & --dry-run, uninstalls cleanly, and never mutates Antigravity config.json."""
+        """dev-install.sh deploys real plugin files via `antibuddy install`, respects AGY_PLUGINS_DIR & --dry-run, uninstalls cleanly, and never mutates Antigravity config.json."""
         if os.name == "nt":
             self.skipTest("POSIX dev-install.sh test")
         binary = self.require_binary()
@@ -432,15 +432,15 @@ class TestShimDevInstall(E2ETestCase):
         env = self.make_env()
         # Pre-write isolated config with ephemeral port so install never probes live port 24141.
         env.write_config(env.make_config_dict())
-        proc_env = env.build_env(extra={"AGY_COMPANION_BIN": str(binary)})
+        proc_env = env.build_env(extra={"ANTIBUDDY_BIN": str(binary)})
         gemini_cfg = env.home_dir / ".gemini" / "config" / "config.json"
         gemini_cfg.parent.mkdir(parents=True, exist_ok=True)
         canary = '{"custom":"do-not-touch"}\n'
         gemini_cfg.write_text(canary, encoding="utf-8")
 
         pdir = env.root / "dev_plugins"
-        deployed = pdir / "agy-companion"
-        stable_bin = env.data_dir / "bin" / "agy-companion"
+        deployed = pdir / "antibuddy"
+        stable_bin = env.data_dir / "bin" / "antibuddy"
         default_plugins_dir = env.home_dir / ".gemini" / "config" / "plugins"
 
         # (a) --dry-run prints planned install command without mutating disk; --dry-run --json fails with exit 2.
@@ -470,9 +470,9 @@ class TestShimDevInstall(E2ETestCase):
 
         # (b) AGY_PLUGINS_DIR env override forwards --plugins-dir (leaves ~/.gemini/config/plugins untouched).
         env_pdir = env.root / "env_plugins"
-        env_deployed = env_pdir / "agy-companion"
+        env_deployed = env_pdir / "antibuddy"
         agy_pdir_env = env.build_env(
-            extra={"AGY_COMPANION_BIN": str(binary), "AGY_PLUGINS_DIR": str(env_pdir)}
+            extra={"ANTIBUDDY_BIN": str(binary), "AGY_PLUGINS_DIR": str(env_pdir)}
         )
         r_env_inst = run_cli(
             [str(script), "--no-build", "--no-launcher-hook", "--no-start-proxy", "--json"],
@@ -488,7 +488,7 @@ class TestShimDevInstall(E2ETestCase):
         self.assertIs(r_env_uninst.json_stdout().get("plugin_dir_removed"), True)
         self.assertFalse(env_deployed.exists() or env_deployed.is_symlink())
 
-        # (c) Explicit --plugins-dir deploy writes 8 real files + stable_bin + .version, and deployed run-companion.sh uses stable_bin.
+        # (c) Explicit --plugins-dir deploy writes 8 real files + stable_bin + .version, and deployed run-antibuddy.sh uses stable_bin.
         r_inst = run_cli(
             [
                 str(script),
@@ -512,12 +512,12 @@ class TestShimDevInstall(E2ETestCase):
         expected_version = json.loads((deployed / "plugin.json").read_text(encoding="utf-8"))["version"]
         safe_bin = _build_safe_bin_dir(env)
         r_launch = run_cli(
-            ["/bin/bash", str(deployed / "scripts" / "run-companion.sh"), "--version"],
+            ["/bin/bash", str(deployed / "scripts" / "run-antibuddy.sh"), "--version"],
             env=env.build_env(extra={"PATH": str(safe_bin)}),
             timeout=10.0,
         )
         self.assertEqual(r_launch.returncode, 0, f"{r_launch.stdout}\n{r_launch.stderr}")
-        self.assertEqual(r_launch.stdout.strip(), f"agy-companion {expected_version}")
+        self.assertEqual(r_launch.stdout.strip(), f"antibuddy {expected_version}")
 
         # (d) --uninstall --dry-run preserves files; repeated --uninstall is idempotent; ~/.gemini/config/config.json untouched.
         r_udry = run_cli(
@@ -541,9 +541,9 @@ class TestShimDevInstall(E2ETestCase):
         self.assertIs(r_un2.json_stdout().get("plugin_dir_removed"), False)
         self.assertEqual(gemini_cfg.read_text(encoding="utf-8"), canary)
 
-        # (e) CARGO_TARGET_DIR override is respected when AGY_COMPANION_BIN is unset.
+        # (e) CARGO_TARGET_DIR override is respected when ANTIBUDDY_BIN is unset.
         custom_target = env.root / "custom_cargo_target"
-        custom_bin = custom_target / "debug" / "agy-companion"
+        custom_bin = custom_target / "debug" / "antibuddy"
         custom_bin.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(binary, custom_bin)
         os.chmod(custom_bin, 0o755)
@@ -554,15 +554,15 @@ class TestShimDevInstall(E2ETestCase):
         self.assertEqual(r_cargo_target.returncode, 0, r_cargo_target.stderr)
         self.assertIn(str(custom_bin), r_cargo_target.stdout)
 
-        # (f) Invalid AGY_COMPANION_BIN, blank CARGO_TARGET_DIR, XDG_DATA_HOME '..' traversal, and --config=-* fail closed.
+        # (f) Invalid ANTIBUDDY_BIN, blank CARGO_TARGET_DIR, XDG_DATA_HOME '..' traversal, and --config=-* fail closed.
         for bad_label, extra_env, extra_args in (
-            ("blank_bin", {"AGY_COMPANION_BIN": "   "}, ["--uninstall", "--dry-run"]),
-            ("missing_bin", {"AGY_COMPANION_BIN": "/nonexistent/agy-companion"}, ["--uninstall", "--dry-run"]),
-            ("self_exec", {"AGY_COMPANION_BIN": str(script)}, ["--uninstall", "--dry-run"]),
+            ("blank_bin", {"ANTIBUDDY_BIN": "   "}, ["--uninstall", "--dry-run"]),
+            ("missing_bin", {"ANTIBUDDY_BIN": "/nonexistent/antibuddy"}, ["--uninstall", "--dry-run"]),
+            ("self_exec", {"ANTIBUDDY_BIN": str(script)}, ["--uninstall", "--dry-run"]),
             ("empty_cargo_target", {"CARGO_TARGET_DIR": ""}, ["--no-build", "--dry-run"]),
             ("blank_cargo_target", {"CARGO_TARGET_DIR": "   "}, ["--no-build", "--dry-run"]),
-            ("xdg_dotdot", {"AGY_COMPANION_BIN": str(binary), "XDG_DATA_HOME": "/tmp/../escape"}, ["--uninstall", "--dry-run"]),
-            ("dash_config_eq", {"AGY_COMPANION_BIN": str(binary)}, ["--config=-foo", "--no-build", "--dry-run"]),
+            ("xdg_dotdot", {"ANTIBUDDY_BIN": str(binary), "XDG_DATA_HOME": "/tmp/../escape"}, ["--uninstall", "--dry-run"]),
+            ("dash_config_eq", {"ANTIBUDDY_BIN": str(binary)}, ["--config=-foo", "--no-build", "--dry-run"]),
         ):
             r_bad = run_cli(
                 [str(script), *extra_args, "--plugins-dir", str(pdir)],
@@ -579,11 +579,11 @@ class TestShimDevInstall(E2ETestCase):
         env = self.make_env()
         # Pre-write isolated config with ephemeral port so install never probes live port 24141.
         env.write_config(env.make_config_dict())
-        proc_env = env.build_env(extra={"AGY_COMPANION_BIN": str(binary)})
+        proc_env = env.build_env(extra={"ANTIBUDDY_BIN": str(binary)})
 
         # (a) Non-companion real directory (missing or foreign plugin.json) fails fast before build and is preserved on --uninstall.
         pdir_real = env.root / "real_dir_case"
-        real_plugin = pdir_real / "agy-companion"
+        real_plugin = pdir_real / "antibuddy"
         real_plugin.mkdir(parents=True, exist_ok=True)
         marker = real_plugin / "keep.txt"
         marker.write_text("keep\n", encoding="utf-8")
@@ -623,7 +623,7 @@ class TestShimDevInstall(E2ETestCase):
         foreign_target = env.root / "foreign_plugin"
         pdir_foreign.mkdir()
         foreign_target.mkdir()
-        foreign_link = pdir_foreign / "agy-companion"
+        foreign_link = pdir_foreign / "antibuddy"
         os.symlink(foreign_target, foreign_link)
         for extra_flag in (["--dry-run"], ["--no-build"]):
             self.assertNotEqual(
@@ -645,7 +645,7 @@ class TestShimDevInstall(E2ETestCase):
 
         pdir_dangling = env.root / "dangling_foreign_case"
         pdir_dangling.mkdir()
-        dangling_link = pdir_dangling / "agy-companion"
+        dangling_link = pdir_dangling / "antibuddy"
         os.symlink(env.root / "nonexistent_target", dangling_link)
         r_dangling = run_cli([str(script), "--plugins-dir", str(pdir_dangling)], env=no_build_tools_env)
         self.assertNotEqual(r_dangling.returncode, 0)
@@ -668,7 +668,7 @@ class TestShimDevInstall(E2ETestCase):
         victim_plugin.mkdir(parents=True)
         os.symlink(self.repo_root / "plugin", parent / "plugin")
         os.symlink(victim_sub, parent / "link_dir")
-        victim_link = victim_sub / "agy-companion"
+        victim_link = victim_sub / "antibuddy"
         os.symlink("../plugin", victim_link)
         r_1a = run_cli(
             [
@@ -686,12 +686,12 @@ class TestShimDevInstall(E2ETestCase):
 
         # (d) Legacy repo symlink (direct and CF-1 Probe 1B physical relative) migrates cleanly to real dir.
         for case_name, setup_fn in (
-            ("direct", lambda sub: os.symlink(self.repo_root / "plugin", sub / "agy-companion")),
+            ("direct", lambda sub: os.symlink(self.repo_root / "plugin", sub / "antibuddy")),
             (
                 "physical_rel",
                 lambda sub: (
                     os.symlink(self.repo_root / "scripts", sub / "link_to_repo_scripts"),
-                    os.symlink("./link_to_repo_scripts/../plugin", sub / "agy-companion"),
+                    os.symlink("./link_to_repo_scripts/../plugin", sub / "antibuddy"),
                 ),
             ),
         ):
@@ -712,14 +712,14 @@ class TestShimDevInstall(E2ETestCase):
             )
             self.assertEqual(r_mig.returncode, 0, f"{case_name}: {r_mig.stdout}\n{r_mig.stderr}")
             self.assertIs(r_mig.json_stdout().get("ok"), True)
-            target = mig_dir / "agy-companion"
+            target = mig_dir / "antibuddy"
             self.assertTrue(target.is_dir() and not target.is_symlink(), f"{case_name} should be real dir")
             self.assertTrue((self.repo_root / "plugin" / "plugin.json").is_file())
 
         # (e) Legacy-symlink-only --uninstall (no compiled binary present): --dry-run keeps it; real uninstall removes it.
         legacy_only_dir = env.root / "legacy_only_uninstall"
         legacy_only_dir.mkdir()
-        legacy_only_link = legacy_only_dir / "agy-companion"
+        legacy_only_link = legacy_only_dir / "antibuddy"
         os.symlink(self.repo_root / "plugin", legacy_only_link)
         no_bin_env = env.build_env(
             extra={
@@ -750,15 +750,15 @@ class TestShimDevInstall(E2ETestCase):
         script = self.repo_root / "scripts" / "dev_install.py"
         env = self.make_env()
         env.write_config(env.make_config_dict())
-        proc_env = env.build_env(extra={"AGY_COMPANION_BIN": str(binary)})
+        proc_env = env.build_env(extra={"ANTIBUDDY_BIN": str(binary)})
         gemini_cfg = env.home_dir / ".gemini" / "config" / "config.json"
         gemini_cfg.parent.mkdir(parents=True, exist_ok=True)
         canary = '{"custom":"do-not-touch"}\n'
         gemini_cfg.write_text(canary, encoding="utf-8")
 
         pdir = env.root / "dev_plugins_py"
-        deployed = pdir / "agy-companion"
-        bin_name = "agy-companion.exe" if os.name == "nt" else "agy-companion"
+        deployed = pdir / "antibuddy"
+        bin_name = "antibuddy.exe" if os.name == "nt" else "antibuddy"
         stable_bin = env.data_dir / "bin" / bin_name
 
         r_dry = run_cli(
@@ -876,11 +876,11 @@ class TestShimNpmPackaging(E2ETestCase):
     FEATURE = "SHIM_NPM"
 
     def test_shim_npm_bin_dispatch_exit_propagation_and_errors(self) -> None:
-        """npm bin/agy-companion.js dispatches via NODE_PATH stub, propagates exit 42, and reports missing/unsupported errors."""
+        """npm bin/antibuddy.js dispatches via NODE_PATH stub, propagates exit 42, and reports missing/unsupported errors."""
         node = shutil.which("node")
         if not node:
             self.skipTest("node not found in PATH")
-        shim = self.repo_root / "packages" / "npm" / "agy-companion" / "bin" / "agy-companion.js"
+        shim = self.repo_root / "packages" / "npm" / "antibuddy" / "bin" / "antibuddy.js"
         env = self.make_env()
 
         # Discover Node's exact platform & arch for the stub package name.
@@ -891,16 +891,16 @@ class TestShimNpmPackaging(E2ETestCase):
         self.assertEqual(r_info.returncode, 0, r_info.stderr)
         info = r_info.json_stdout()
         pkg_name = f"{info['p']}-{info['a']}"
-        bin_name = "agy-companion.exe" if info["p"] == "win32" else "agy-companion"
+        bin_name = "antibuddy.exe" if info["p"] == "win32" else "antibuddy"
 
         # (a) Valid NODE_PATH stub forwards argv (exit 0) and propagates exit code 42 + stderr.
         if os.name != "nt":
             node_path = env.root / "node_modules"
-            stub_bin = node_path / "@agy-companion" / pkg_name / "bin" / bin_name
+            stub_bin = node_path / "@antibuddy" / pkg_name / "bin" / bin_name
             stub_bin.parent.mkdir(parents=True, exist_ok=True)
             stub_bin.write_text(
                 '#!/bin/sh\nif [ "$1" = "--fail" ]; then echo "stub-err" >&2; exit 42; fi\n'
-                'if [ "$1" = "--print-channel" ]; then echo "CH:${AGY_COMPANION_INSTALL_CHANNEL:-unset}|ARGV:$*"; exit 0; fi\n'
+                'if [ "$1" = "--print-channel" ]; then echo "CH:${ANTIBUDDY_INSTALL_CHANNEL:-unset}|ARGV:$*"; exit 0; fi\n'
                 'echo "ARGV:$*"\n',
                 encoding="utf-8",
             )
@@ -911,9 +911,9 @@ class TestShimNpmPackaging(E2ETestCase):
             self.assertEqual(r_ok.returncode, 0, r_ok.stderr)
             self.assertEqual(r_ok.stdout.strip(), "ARGV:--hello world")
 
-            # npm_command=exec injects AGY_COMPANION_INSTALL_CHANNEL=npx without mutating argv or overriding explicit env.
+            # npm_command=exec injects ANTIBUDDY_INSTALL_CHANNEL=npx without mutating argv or overriding explicit env.
             npx_env = env.build_env(extra={"NODE_PATH": str(node_path), "npm_command": "exec"})
-            npx_env.pop("AGY_COMPANION_INSTALL_CHANNEL", None)
+            npx_env.pop("ANTIBUDDY_INSTALL_CHANNEL", None)
             r_npx = run_cli([node, str(shim), "--print-channel"], env=npx_env, cwd=env.root)
             self.assertEqual(r_npx.returncode, 0, r_npx.stderr)
             self.assertEqual(r_npx.stdout.strip(), "CH:npx|ARGV:--print-channel")
@@ -922,7 +922,7 @@ class TestShimNpmPackaging(E2ETestCase):
                 extra={
                     "NODE_PATH": str(node_path),
                     "npm_command": "exec",
-                    "AGY_COMPANION_INSTALL_CHANNEL": "uvx",
+                    "ANTIBUDDY_INSTALL_CHANNEL": "uvx",
                 }
             )
             r_explicit = run_cli(
@@ -938,7 +938,7 @@ class TestShimNpmPackaging(E2ETestCase):
         # (b) Empty NODE_PATH -> exit 1 with missing package error.
         r_miss = run_cli(
             [node, str(shim), "--version"],
-            env=env.build_env(extra={"NODE_PATH": "", "AGY_COMPANION_NO_SELF_HEAL": "1"}),
+            env=env.build_env(extra={"NODE_PATH": "", "ANTIBUDDY_NO_SELF_HEAL": "1"}),
             cwd=env.root,
         )
         self.assertEqual(r_miss.returncode, 1)
@@ -967,7 +967,7 @@ class TestShimNpmPackaging(E2ETestCase):
         node = shutil.which("node")
         if not node:
             self.skipTest("node not found in PATH")
-        test_file = self.repo_root / "packages" / "npm" / "agy-companion" / "test" / "shim.test.js"
+        test_file = self.repo_root / "packages" / "npm" / "antibuddy" / "test" / "shim.test.js"
         self.assertTrue(test_file.is_file(), f"missing {test_file}")
         env = self.make_env()
         result = run_cli(
@@ -983,41 +983,41 @@ class TestShimPythonPackaging(E2ETestCase):
     FEATURE = "SHIM_PYTHON"
 
     def test_shim_python_find_binary_override_and_traversal_rejection(self) -> None:
-        """Python agy_companion.find_binary() resolves valid override and rejects relative, non-exec, .., and NUL paths."""
+        """Python antibuddy.find_binary() resolves valid override and rejects relative, non-exec, .., and NUL paths."""
         env = self.make_env()
         pkg_root = self.repo_root / "packages" / "python" / "python"
 
-        valid_bin = env.root / "bin_valid" / "agy-companion"
+        valid_bin = env.root / "bin_valid" / "antibuddy"
         valid_bin.parent.mkdir(parents=True)
         valid_bin.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
         os.chmod(valid_bin, 0o755)
 
-        non_exec = env.root / "bin_non_exec" / "agy-companion"
+        non_exec = env.root / "bin_non_exec" / "antibuddy"
         non_exec.parent.mkdir(parents=True)
         non_exec.write_text("not executable\n", encoding="utf-8")
         os.chmod(non_exec, 0o644)
 
-        trav_path = str(valid_bin.parent / ".." / "bin_valid" / "agy-companion")
+        trav_path = str(valid_bin.parent / ".." / "bin_valid" / "antibuddy")
         child_script = (
             "import json, os, sys\n"
             "from pathlib import Path\n"
             f"sys.path.insert(0, {str(pkg_root)!r})\n"
-            "import agy_companion as mod\n"
+            "import antibuddy as mod\n"
             "mod._candidate_scripts_dirs = lambda: []\n"
             "os.environ['PATH'] = ''\n"
             "results = {}\n"
-            f"os.environ['AGY_COMPANION_BIN'] = {str(valid_bin)!r}\n"
+            f"os.environ['ANTIBUDDY_BIN'] = {str(valid_bin)!r}\n"
             "r1 = mod.find_binary()\n"
             f"results['valid'] = (r1 == Path({str(valid_bin)!r}).resolve())\n"
-            "os.environ['AGY_COMPANION_BIN'] = './agy-companion'\n"
+            "os.environ['ANTIBUDDY_BIN'] = './antibuddy'\n"
             "results['relative'] = (mod.find_binary() is None)\n"
-            f"os.environ['AGY_COMPANION_BIN'] = {str(non_exec)!r}\n"
+            f"os.environ['ANTIBUDDY_BIN'] = {str(non_exec)!r}\n"
             "results['non_exec'] = (mod.find_binary() is None) if os.name != 'nt' else True\n"
-            f"os.environ['AGY_COMPANION_BIN'] = {trav_path!r}\n"
+            f"os.environ['ANTIBUDDY_BIN'] = {trav_path!r}\n"
             "results['traversal'] = (mod.find_binary() is None)\n"
             "class _NulEnv(dict):\n"
             "    def get(self, k, d=None):\n"
-            f"        return {str(valid_bin)!r} + '\\x00evil' if k == 'AGY_COMPANION_BIN' else super().get(k, d)\n"
+            f"        return {str(valid_bin)!r} + '\\x00evil' if k == 'ANTIBUDDY_BIN' else super().get(k, d)\n"
             "orig_env = mod.os.environ\n"
             "try:\n"
             "    mod.os.environ = _NulEnv()\n"

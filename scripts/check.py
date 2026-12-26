@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unified cross-platform verification runner for agy-companion.
+"""Unified cross-platform verification runner for antibuddy.
 
 Profiles:
   --profile repo : OS-independent hygiene, secrets, commits, shell syntax,
@@ -362,7 +362,7 @@ class CheckRunner:
         required_scripts = (
             "scripts/agent_check.sh",
             "scripts/dev-install.sh",
-            "plugin/scripts/run-companion.sh",
+            "plugin/scripts/run-antibuddy.sh",
         )
         for req in required_scripts:
             if not (self.repo_root / req).is_file():
@@ -442,31 +442,31 @@ class CheckRunner:
             failed = True
 
         # 5b. JS shim existence, executable bit, node --check, and execFileSync allow-list hygiene
-        npm_shim = self.repo_root / "packages" / "npm" / "agy-companion" / "bin" / "agy-companion.js"
+        npm_shim = self.repo_root / "packages" / "npm" / "antibuddy" / "bin" / "antibuddy.js"
         npm_gen = self.repo_root / "packages" / "npm" / "generate-platform-pkgs.mjs"
 
         if not npm_shim.is_file():
             self.fail(
                 f"{tag} Version sync & packaging: "
-                "missing packages/npm/agy-companion/bin/agy-companion.js"
+                "missing packages/npm/antibuddy/bin/antibuddy.js"
             )
             failed = True
         else:
             if not self.is_executable(npm_shim):
                 self.fail(
                     f"{tag} Version sync & packaging: "
-                    "packages/npm/agy-companion/bin/agy-companion.js is not executable (expected 0755)"
+                    "packages/npm/antibuddy/bin/antibuddy.js is not executable (expected 0755)"
                 )
                 failed = True
             if self.run_capture([node_bin, "--check", str(npm_shim)]).returncode != 0:
                 self.fail(
-                    f"{tag} Version sync & packaging: node --check failed on bin/agy-companion.js"
+                    f"{tag} Version sync & packaging: node --check failed on bin/antibuddy.js"
                 )
                 failed = True
             shim_text = npm_shim.read_text(encoding="utf-8")
             if "execFileSync" not in shim_text:
                 self.fail(
-                    f"{tag} Version sync & packaging: bin/agy-companion.js must use execFileSync"
+                    f"{tag} Version sync & packaging: bin/antibuddy.js must use execFileSync"
                 )
                 failed = True
             unsafe_hits = [
@@ -477,7 +477,7 @@ class CheckRunner:
             if unsafe_hits:
                 self.fail(
                     f"{tag} Version sync & packaging: "
-                    "unsafe exec/shell pattern detected in bin/agy-companion.js",
+                    "unsafe exec/shell pattern detected in bin/antibuddy.js",
                     unsafe_hits,
                 )
                 failed = True
@@ -1028,14 +1028,14 @@ class CheckRunner:
             return
         if (
             self.run_stream(
-                [npm_bin, "--prefix", str(self.repo_root / "packages" / "npm" / "agy-companion"), "test"]
+                [npm_bin, "--prefix", str(self.repo_root / "packages" / "npm" / "antibuddy"), "test"]
             )
             != 0
         ):
-            self.fail(f"{tag} UI tests: npm --prefix packages/npm/agy-companion test failed")
+            self.fail(f"{tag} UI tests: npm --prefix packages/npm/antibuddy test failed")
             return
         self.pass_(
-            f"{tag} UI tests: npm --prefix ui test and npm --prefix packages/npm/agy-companion test passed"
+            f"{tag} UI tests: npm --prefix ui test and npm --prefix packages/npm/antibuddy test passed"
         )
 
     def check_svg_validator_unit_tests(self, tag: str) -> None:
@@ -1076,7 +1076,7 @@ class CheckRunner:
         if self.run_stream([cargo_bin, "build", "-p", "companion-cli"]) != 0:
             self.fail(f"{tag} Opaque-box E2E: cargo build -p companion-cli failed")
             return
-        bin_name = "agy-companion.exe" if os.name == "nt" else "agy-companion"
+        bin_name = "antibuddy.exe" if os.name == "nt" else "antibuddy"
         binary_path = self.repo_root / "target" / "debug" / bin_name
         e2e_runner = self.repo_root / "e2e" / "run_e2e.py"
         cmd = [
@@ -1146,7 +1146,7 @@ def run_audit(root: pathlib.Path) -> int:
     skills: list[tuple[str, int, int]] = stats["skills"]  # type: ignore[assignment]
     skills_total_desc = int(stats["skills_total_desc_bytes"])  # type: ignore[arg-type]
 
-    print("=== agy-companion Repo Audit (read-only) ===", flush=True)
+    print("=== AntiBuddy Repo Audit (read-only) ===", flush=True)
     print(
         f"\n[1] always_on context budget: {always_on_bytes} B / {AGENTS_ALWAYS_ON_MAX_BYTES} B cap "
         f"(advisory {AGENTS_ALWAYS_ON_ADVISORY_BYTES} B)",
@@ -1238,7 +1238,7 @@ def run_audit(root: pathlib.Path) -> int:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Unified cross-platform verification runner for agy-companion."
+        description="Unified cross-platform verification runner for antibuddy."
     )
     parser.add_argument(
         "--profile",

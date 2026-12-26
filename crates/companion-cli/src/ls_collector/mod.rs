@@ -209,7 +209,7 @@ pub fn spawn_ls_collector_with_catalog(
         Ok(None) => {
             tracing::info!(
                 ls_port,
-                "another agy-companion sidecar holds LS writer lock; running in Monitor-only hydration mode"
+                "another antibuddy sidecar holds LS writer lock; running in Monitor-only hydration mode"
             );
             None
         }

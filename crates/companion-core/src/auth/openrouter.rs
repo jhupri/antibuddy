@@ -50,7 +50,7 @@ pub fn validate_openrouter_api_key(raw: &str) -> Result<String, CoreError> {
     if is_placeholder_api_key(trimmed) {
         return Err(CoreError::InvalidAuthCredentials {
             reason:
-                "openrouter api_key cannot be set to the internal proxy placeholder ('agy-companion-local'); enter a real OpenRouter API key"
+                "openrouter api_key cannot be set to the internal proxy placeholder ('antibuddy-local'); enter a real OpenRouter API key"
                     .to_string(),
         });
     }

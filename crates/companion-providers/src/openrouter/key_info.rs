@@ -244,7 +244,7 @@ pub(crate) async fn fetch_openrouter_key_info_with_retry_delay(
         let code = status.as_u16();
         return match code {
             401 | 403 => Err(ProviderError::AuthExpired(
-                "OpenRouter API key was rejected — check your key in Antigravity Companion settings"
+                "OpenRouter API key was rejected — check your key in AntiBuddy settings"
                     .to_string(),
             )),
             429 => Err(ProviderError::Upstream(

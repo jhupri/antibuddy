@@ -55,7 +55,7 @@ async fn sidecar_ui_update_endpoints_enforce_auth_ct_deny_unknown_and_drive_life
         integration_options_override: Some(IntegrationOptions {
             shell: None,
             rc_file: Some(tmp.path().join(".zlogin")),
-            binary_path: Some(tmp.path().join("agy-companion")),
+            binary_path: Some(tmp.path().join("antibuddy")),
             data_dir: Some(tmp.path().join("int-data")),
             follow_rc_symlink: false,
         }),
@@ -288,7 +288,7 @@ async fn index_get_clears_converged_upgraded_status_on_panel_reload() {
         integration_options_override: Some(IntegrationOptions {
             shell: None,
             rc_file: Some(tmp.path().join(".zlogin")),
-            binary_path: Some(tmp.path().join("agy-companion")),
+            binary_path: Some(tmp.path().join("antibuddy")),
             data_dir: Some(tmp.path().join("int-data")),
             follow_rc_symlink: false,
         }),
@@ -423,7 +423,7 @@ async fn save_settings_check_for_updates_toggles_auto_check_immediately_and_hono
         integration_options_override: Some(IntegrationOptions {
             shell: None,
             rc_file: Some(tmp.path().join(".zlogin")),
-            binary_path: Some(tmp.path().join("agy-companion")),
+            binary_path: Some(tmp.path().join("antibuddy")),
             data_dir: Some(tmp.path().join("int-data")),
             follow_rc_symlink: false,
         }),
@@ -591,7 +591,7 @@ async fn save_settings_check_for_updates_toggles_auto_check_immediately_and_hono
         integration_options_override: Some(IntegrationOptions {
             shell: None,
             rc_file: Some(tmp.path().join(".zlogin")),
-            binary_path: Some(tmp.path().join("agy-companion")),
+            binary_path: Some(tmp.path().join("antibuddy")),
             data_dir: Some(tmp.path().join("env-int-data")),
             follow_rc_symlink: false,
         }),
@@ -754,7 +754,7 @@ async fn get_settings_and_get_update_status_accept_wake_online_empty_reject_unkn
         integration_options_override: Some(IntegrationOptions {
             shell: None,
             rc_file: Some(tmp.path().join(".zlogin")),
-            binary_path: Some(tmp.path().join("agy-companion")),
+            binary_path: Some(tmp.path().join("antibuddy")),
             data_dir: Some(tmp.path().join("int-data")),
             follow_rc_symlink: false,
         }),
@@ -968,7 +968,7 @@ async fn sidecar_ui_ollama_balance_nonblocking_single_flight_and_stale_while_rev
                 integration_options_override: Some(IntegrationOptions {
                     shell: None,
                     rc_file: Some(tmp.path().join(".zlogin")),
-                    binary_path: Some(tmp.path().join("agy-companion")),
+                    binary_path: Some(tmp.path().join("antibuddy")),
                     data_dir: Some(tmp.path().join("data")),
                     follow_rc_symlink: false,
                 }),

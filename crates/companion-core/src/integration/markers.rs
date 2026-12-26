@@ -32,11 +32,11 @@ pub(super) fn split_lines_preserving_eol(content: &str) -> (Vec<&str>, &'static 
 }
 
 fn is_begin_marker(trimmed: &str) -> bool {
-    trimmed.starts_with("# >>> agy-companion")
+    trimmed.starts_with("# >>> antibuddy")
 }
 
 fn is_end_marker(trimmed: &str) -> bool {
-    trimmed.starts_with("# <<< agy-companion")
+    trimmed.starts_with("# <<< antibuddy")
 }
 
 pub(super) fn parse_markers(path: &Path, lines: &[&str]) -> Result<MarkerState, CoreError> {

@@ -419,7 +419,7 @@ pub struct SettingsSnapshot {
     pub supported_ollama_models: Vec<ModelPreset>,
     #[serde(default)]
     pub codex_login_pending: bool,
-    /// True while a live Windows "Reopen with Companion" helper (`agy-companion launch
+    /// True while a live Windows "Reopen with AntiBuddy" helper (`antibuddy launch
     /// --after-exit`) waits for Antigravity to quit. Set by the sidecar overlay; omitted when false.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub reopen_pending: bool,

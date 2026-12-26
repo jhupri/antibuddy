@@ -14,7 +14,7 @@ import type {
   RedactedOpenRouterConfig,
 } from "./types.ts";
 
-export const PLACEHOLDER_API_KEY = "agy-companion-local";
+export const PLACEHOLDER_API_KEY = "antibuddy-local";
 
 export const DEFAULT_ENABLED_MODELS: ReadonlyArray<string> = [
   "gemini-4-neon",

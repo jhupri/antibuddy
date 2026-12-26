@@ -106,9 +106,9 @@ pub(super) fn validate_data_dir_chain(
     let norm_data_dir = fs_safe::normalize_path(data_dir);
     if let Some(home_dir) = home {
         let default_data_dir =
-            fs_safe::normalize_path(&home_dir.join(".local").join("share").join("agy-companion"));
+            fs_safe::normalize_path(&home_dir.join(".local").join("share").join("antibuddy"));
         if norm_data_dir == default_data_dir {
-            match fs_safe::inspect_dir_chain(home_dir, &[".local", "share", "agy-companion"])? {
+            match fs_safe::inspect_dir_chain(home_dir, &[".local", "share", "antibuddy"])? {
                 DirChainStatus::SafeDir | DirChainStatus::Missing => return Ok(()),
                 DirChainStatus::Symlink { path, .. } => {
                     return Err(FsError::SymlinkRejected { path }.into());

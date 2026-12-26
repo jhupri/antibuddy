@@ -93,9 +93,9 @@
     "shell": null,
     "rc_path": null,
     "env_script_path": null,
-    "binary_path": "C:\\Users\\dev\\.local\\bin\\agy-companion.exe",
+    "binary_path": "C:\\Users\\dev\\.local\\bin\\antibuddy.exe",
     "symlink_target": null,
-    "manual_snippet": "agy-companion launch",
+    "manual_snippet": "antibuddy launch",
     "message": "Reopen Antigravity with Companion to apply changes"
   },
   "cloudcode": {

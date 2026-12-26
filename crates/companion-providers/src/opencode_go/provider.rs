@@ -41,7 +41,7 @@ const CATALOG_RETRY_DELAY: Duration = Duration::from_secs(5 * 60);
 pub(super) const SESSION_HEADER: HeaderName = HeaderName::from_static("x-opencode-session");
 
 pub const OPENCODE_GO_NOT_AUTHENTICATED_MSG: &str =
-    "OpenCode Go API key is not configured — add it in Antigravity Companion settings";
+    "OpenCode Go API key is not configured — add it in AntiBuddy settings";
 
 /// Where the provider reads its API key from.
 #[derive(Clone)]
@@ -716,7 +716,7 @@ pub(super) fn session_header_value(conversation_id: Option<&str>) -> HeaderValue
         .and_then(|id| HeaderValue::from_str(id).ok())
         .unwrap_or_else(|| {
             HeaderValue::from_str(&format!("agyc-{}", uuid::Uuid::new_v4()))
-                .unwrap_or_else(|_| HeaderValue::from_static("agy-companion"))
+                .unwrap_or_else(|_| HeaderValue::from_static("antibuddy"))
         })
 }
 

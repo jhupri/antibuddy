@@ -23,13 +23,13 @@ fn atomic_replace_binary(path: &Path, body: &str, mode: u32) {
 }
 
 fn version_script(version: &str) -> String {
-    format!("#!/bin/sh\necho 'agy-companion {version}'\n")
+    format!("#!/bin/sh\necho 'antibuddy {version}'\n")
 }
 
 fn write_plugin_manifest(plugin_dir: &Path, version: &str) {
     fs::write(
         plugin_dir.join("plugin.json"),
-        format!(r#"{{"name":"agy-companion","version":"{version}"}}"#),
+        format!(r#"{{"name":"antibuddy","version":"{version}"}}"#),
     )
     .expect("write plugin.json");
 }
@@ -41,7 +41,7 @@ async fn unchanged_startup_exe_returns_none() {
     fs::create_dir(&plugin_dir).expect("mkdir plugin");
     write_plugin_manifest(&plugin_dir, VERSION);
 
-    let exe = temp.path().join("agy-companion");
+    let exe = temp.path().join("antibuddy");
     write_fake_binary(&exe, &version_script(VERSION), 0o755);
 
     let mut controller = AdoptUpgradeController::with_test_config(
@@ -64,7 +64,7 @@ async fn atomic_same_version_rebuild_respects_poll_interval_and_triggers_self_ex
     fs::create_dir(&plugin_dir).expect("mkdir plugin");
     write_plugin_manifest(&plugin_dir, VERSION);
 
-    let exe = temp.path().join("agy-companion");
+    let exe = temp.path().join("antibuddy");
     write_fake_binary(&exe, &version_script(VERSION), 0o755);
 
     let mut controller = AdoptUpgradeController::with_test_config(
@@ -103,7 +103,7 @@ async fn transiently_missing_startup_exe_preserves_baseline_and_triggers_when_re
     fs::create_dir(&plugin_dir).expect("mkdir plugin");
     write_plugin_manifest(&plugin_dir, VERSION);
 
-    let exe = temp.path().join("agy-companion");
+    let exe = temp.path().join("antibuddy");
     write_fake_binary(&exe, &version_script(VERSION), 0o755);
 
     let mut controller = AdoptUpgradeController::with_test_config(
@@ -137,7 +137,7 @@ async fn non_executable_or_failing_rebuilt_binary_fails_closed_then_recovers() {
     fs::create_dir(&plugin_dir).expect("mkdir plugin");
     write_plugin_manifest(&plugin_dir, VERSION);
 
-    let exe = temp.path().join("agy-companion");
+    let exe = temp.path().join("antibuddy");
     write_fake_binary(&exe, &version_script(VERSION), 0o755);
 
     let mut controller = AdoptUpgradeController::with_test_config(
@@ -175,7 +175,7 @@ async fn version_mismatched_rebuilt_binary_fails_closed() {
     fs::create_dir(&plugin_dir).expect("mkdir plugin");
     write_plugin_manifest(&plugin_dir, VERSION);
 
-    let exe = temp.path().join("agy-companion");
+    let exe = temp.path().join("antibuddy");
     write_fake_binary(&exe, &version_script(VERSION), 0o755);
 
     let mut controller = AdoptUpgradeController::with_test_config(
@@ -199,7 +199,7 @@ async fn invalid_or_transiently_absent_plugin_manifest_fails_closed_even_when_bi
     fs::create_dir(&plugin_dir).expect("mkdir plugin");
     write_plugin_manifest(&plugin_dir, VERSION);
 
-    let exe = temp.path().join("agy-companion");
+    let exe = temp.path().join("antibuddy");
     write_fake_binary(&exe, &version_script(VERSION), 0o755);
 
     let mut controller = AdoptUpgradeController::with_test_config(
@@ -241,7 +241,7 @@ async fn missing_startup_baseline_never_triggers_self_exec_even_after_file_appea
     fs::create_dir(&plugin_dir).expect("mkdir plugin");
     write_plugin_manifest(&plugin_dir, VERSION);
 
-    let exe = temp.path().join("agy-companion");
+    let exe = temp.path().join("antibuddy");
     // Do NOT create `exe` before constructing controller -> startup_exe_fingerprint is None.
     let mut controller = AdoptUpgradeController::with_test_config(
         temp.path().join("config.json"),
@@ -263,10 +263,10 @@ async fn symlinked_startup_exe_detects_atomic_replacement_of_target() {
     fs::create_dir(&plugin_dir).expect("mkdir plugin");
     write_plugin_manifest(&plugin_dir, VERSION);
 
-    let target_exe = temp.path().join("agy-companion.real");
+    let target_exe = temp.path().join("antibuddy.real");
     write_fake_binary(&target_exe, &version_script(VERSION), 0o755);
 
-    let symlink_exe = temp.path().join("agy-companion");
+    let symlink_exe = temp.path().join("antibuddy");
     symlink(&target_exe, &symlink_exe).expect("symlink startup_exe");
 
     let mut controller = AdoptUpgradeController::with_test_config(

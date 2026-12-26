@@ -27,7 +27,7 @@ def _make_fake_repo(root: pathlib.Path, *, with_node_modules: bool = True) -> pa
     plugin_dir = root / "plugin"
     plugin_dir.mkdir(parents=True, exist_ok=True)
     (plugin_dir / "plugin.json").write_text(
-        json.dumps({"name": "agy-companion", "version": "0.2.2-dev.11"}),
+        json.dumps({"name": "antibuddy", "version": "0.2.2-dev.11"}),
         encoding="utf-8",
     )
     (root / "Cargo.toml").write_text("[workspace]\nmembers = []\n", encoding="utf-8")
@@ -115,10 +115,10 @@ class TestDevInstallFlagsAndValidation(unittest.TestCase):
             repo = _make_fake_repo(base / "repo")
             win_profile = base / "win_profile"
             win_local = base / "win_local"
-            win_bin = _make_executable(win_local / "agy-companion" / "bin" / "agy-companion.exe")
+            win_bin = _make_executable(win_local / "antibuddy" / "bin" / "antibuddy.exe")
 
             # Windows default plugins dir resolves under USERPROFILE\.gemini\config\plugins
-            # and --uninstall resolves %LOCALAPPDATA%\agy-companion\bin\agy-companion.exe.
+            # and --uninstall resolves %LOCALAPPDATA%\antibuddy\bin\antibuddy.exe.
             calls: list[list[str]] = []
 
             def fake_run(cmd: list[str], **_kw: object) -> int:
@@ -141,25 +141,25 @@ class TestDevInstallFlagsAndValidation(unittest.TestCase):
             self.assertEqual(calls, [[str(win_bin), "uninstall", "--json"]])
 
             # AGY_PLUGINS_DIR blank, CARGO_TARGET_DIR blank, XDG_DATA_HOME '..' traversal,
-            # and invalid AGY_COMPANION_BIN values all fail closed.
+            # and invalid ANTIBUDDY_BIN values all fail closed.
             bad_envs = [
                 ({"HOME": td_str, "AGY_PLUGINS_DIR": "  "}, ["--no-build", "--dry-run"]),
                 ({"HOME": td_str, "CARGO_TARGET_DIR": ""}, ["--no-build", "--dry-run"]),
                 ({"HOME": td_str, "CARGO_TARGET_DIR": "   "}, ["--no-build", "--dry-run"]),
                 ({"HOME": td_str, "XDG_DATA_HOME": "/tmp/../escape"}, ["--no-build", "--dry-run"]),
-                ({"HOME": td_str, "AGY_COMPANION_BIN": "   "}, ["--uninstall", "--dry-run"]),
+                ({"HOME": td_str, "ANTIBUDDY_BIN": "   "}, ["--uninstall", "--dry-run"]),
                 (
-                    {"HOME": td_str, "AGY_COMPANION_BIN": str(base / "missing-bin")},
+                    {"HOME": td_str, "ANTIBUDDY_BIN": str(base / "missing-bin")},
                     ["--uninstall", "--dry-run"],
                 ),
                 (
-                    {"HOME": td_str, "AGY_COMPANION_BIN": str(base)},
+                    {"HOME": td_str, "ANTIBUDDY_BIN": str(base)},
                     ["--uninstall", "--dry-run"],
                 ),
                 (
                     {
                         "HOME": td_str,
-                        "AGY_COMPANION_BIN": str(SCRIPTS_DIR / "dev_install.py"),
+                        "ANTIBUDDY_BIN": str(SCRIPTS_DIR / "dev_install.py"),
                     },
                     ["--uninstall", "--dry-run"],
                 ),
@@ -194,7 +194,7 @@ class TestDevInstallFlagsAndValidation(unittest.TestCase):
                 stderr=io.StringIO(),
             )
             self.assertEqual(rc_ovr, 0)
-            self.assertIn(str(custom_target / "debug" / "agy-companion.exe"), out.getvalue())
+            self.assertIn(str(custom_target / "debug" / "antibuddy.exe"), out.getvalue())
             self.assertIn(f"--plugins-dir {custom_plugins}", out.getvalue())
 
 
@@ -203,7 +203,7 @@ class TestDevInstallGuardsAndCommands(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             base = pathlib.Path(td).resolve()
             repo = _make_fake_repo(base / "repo")
-            built_bin = _make_executable(repo / "target" / "debug" / "agy-companion")
+            built_bin = _make_executable(repo / "target" / "debug" / "antibuddy")
             called: list[list[str]] = []
 
             def should_not_run(cmd: list[str], **_kw: object) -> int:
@@ -249,12 +249,12 @@ class TestDevInstallGuardsAndCommands(unittest.TestCase):
             self.assertNotEqual(rc_file, 0)
             self.assertEqual(called, [])
 
-            # 3. Foreign symlink at plugins_dir/agy-companion fails without --force.
+            # 3. Foreign symlink at plugins_dir/antibuddy fails without --force.
             foreign_pdir = base / "foreign_pdir"
             foreign_pdir.mkdir()
             foreign_target = base / "foreign_target"
             foreign_target.mkdir()
-            os.symlink(foreign_target, foreign_pdir / "agy-companion")
+            os.symlink(foreign_target, foreign_pdir / "antibuddy")
             rc_foreign = dev_install.main(
                 ["--plugins-dir", str(foreign_pdir)],
                 repo_root=repo,
@@ -268,9 +268,9 @@ class TestDevInstallGuardsAndCommands(unittest.TestCase):
             self.assertNotEqual(rc_foreign, 0)
             self.assertEqual(called, [])
 
-            # 4. Real directory without valid agy-companion plugin.json fails unless --force.
+            # 4. Real directory without valid antibuddy plugin.json fails unless --force.
             real_pdir = base / "real_pdir"
-            non_comp = real_pdir / "agy-companion"
+            non_comp = real_pdir / "antibuddy"
             non_comp.mkdir(parents=True)
             (non_comp / "plugin.json").write_text('{"name":"other"}', encoding="utf-8")
             rc_other = dev_install.main(
@@ -306,7 +306,7 @@ class TestDevInstallGuardsAndCommands(unittest.TestCase):
             # 5. Legacy repo symlink auto-migrates by injecting --force.
             legacy_pdir = base / "legacy_pdir"
             legacy_pdir.mkdir()
-            os.symlink(repo / "plugin", legacy_pdir / "agy-companion")
+            os.symlink(repo / "plugin", legacy_pdir / "antibuddy")
             err_mig = io.StringIO()
             rc_mig = dev_install.main(
                 ["--no-build", "--plugins-dir", str(legacy_pdir)],
@@ -348,7 +348,7 @@ class TestDevInstallGuardsAndCommands(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             base = pathlib.Path(td).resolve()
             repo = _make_fake_repo(base / "repo", with_node_modules=False)
-            release_bin = _make_executable(repo / "target" / "release" / "agy-companion.exe")
+            release_bin = _make_executable(repo / "target" / "release" / "antibuddy.exe")
             pdir = base / "plugins"
             calls: list[tuple[list[str], bool]] = []
 
@@ -442,13 +442,13 @@ class TestDevInstallGuardsAndCommands(unittest.TestCase):
             self.assertNotIn("npm", rendered)
             self.assertIn("[dry-run] cargo build", rendered)
             self.assertIn("--features dev-debug", rendered)
-            self.assertIn("agy-companion.exe install --channel local", rendered)
+            self.assertIn("antibuddy.exe install --channel local", rendered)
 
     def test_default_dev_install_enables_dev_debug_ui_and_cargo_features(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             base = pathlib.Path(td).resolve()
             repo = _make_fake_repo(base / "repo")
-            debug_bin = _make_executable(repo / "target" / "debug" / "agy-companion")
+            debug_bin = _make_executable(repo / "target" / "debug" / "antibuddy")
             pdir = base / "plugins"
             calls: list[tuple[list[str], bool]] = []
 

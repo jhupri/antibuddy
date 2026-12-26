@@ -98,13 +98,13 @@ export function mountApp(options?: MountAppOptions): MountedApp | null {
   const brand = el("div", "brand");
   const mark = el("span", "brand-mark");
   mark.append(createBrandMarkSvg());
-  brand.append(mark, el("h1", "brand-name", "Antigravity Companion"));
+  brand.append(mark, el("h1", "brand-name", "AntiBuddy"));
 
   const nav = el("nav", "hdr-nav");
-  nav.setAttribute("aria-label", "Companion views");
+  nav.setAttribute("aria-label", "AntiBuddy views");
   const tablist = el("div", "hdr-tabs");
   tablist.setAttribute("role", "tablist");
-  tablist.setAttribute("aria-label", "Companion views");
+  tablist.setAttribute("aria-label", "AntiBuddy views");
   nav.append(tablist);
 
   const tabSpecs: ReadonlyArray<{
@@ -735,7 +735,7 @@ export function mountApp(options?: MountAppOptions): MountedApp | null {
         current_version: state.snapshot?.binary_version || "",
         latest_version: null,
         can_one_click_upgrade: true,
-        fallback_command: "npx -y agy-companion@latest install",
+        fallback_command: "npx -y antibuddy@latest install",
         checked_at_ms: null,
         error: null,
       };

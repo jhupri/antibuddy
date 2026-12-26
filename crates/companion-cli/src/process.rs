@@ -46,8 +46,8 @@ fn is_companion_exec_basename(base: &str) -> bool {
 /// Pure cross-platform Layer 3 process identity predicate.
 ///
 /// Requires BOTH:
-/// 1. The executable basename (`argv[0]` / OS executable path) is `agy-companion`
-///    (or a Windows rename-aside `.agy-companion.old.*` binary), AND
+/// 1. The executable basename (`argv[0]` / OS executable path) is `antibuddy`
+///    (or a Windows rename-aside `.antibuddy.old.*` binary), AND
 /// 2. The first command-line argument (`argv[1]`) after the executable is the exact
 ///    `serve` subcommand (`Cli` defines no top-level global flags before the subcommand).
 pub(crate) fn is_companion_serve_process(
@@ -265,7 +265,7 @@ pub(crate) fn verify_proxy_pid_process(info: &ProxyPidInfo) -> Result<PidVerifyR
     } else {
         Ok(PidVerifyResult::UnrelatedProcess {
             reason: format!(
-                "PID {} is '{}' (not agy-companion serve)",
+                "PID {} is '{}' (not antibuddy serve)",
                 info.pid,
                 extract_exec_basename(&argv0)
             ),
@@ -369,7 +369,7 @@ pub(crate) enum GracefulStopOutcome {
     UnrelatedProcess { reason: String },
 }
 
-/// Verifies that `info` points to a live `agy-companion serve` process using 4-layer OS
+/// Verifies that `info` points to a live `antibuddy serve` process using 4-layer OS
 /// identity verification, then sends a single non-blocking graceful stop signal (`SIGTERM`
 /// on Unix) without ever escalating to `SIGKILL`.
 pub(crate) fn signal_verified_companion_graceful_stop(
@@ -982,7 +982,7 @@ mod tests {
         );
 
         let zombie =
-            "4243 (agy-companion) Z 1000 4243 4243 0 -1 4194304 0 0 0 0 0 0 0 0 20 0 1 0 55555 0 0";
+            "4243 (antibuddy) Z 1000 4243 4243 0 -1 4194304 0 0 0 0 0 0 0 0 20 0 1 0 55555 0 0";
         assert_eq!(
             parse_linux_proc_stat_state_ppid_starttime(zombie),
             Some(('Z', 1000, "55555"))
@@ -1007,11 +1007,11 @@ mod tests {
         assert_eq!(parse_unix_ps_state_lstart("   "), None);
         assert_eq!(parse_unix_ps_state_lstart("Ss"), None);
 
-        // Zombie / exiting ps states (e.g. macOS `(agy-companion)` during exit) must be treated as dead.
+        // Zombie / exiting ps states (e.g. macOS `(antibuddy)` during exit) must be treated as dead.
         let (zombie_state, zombie_cmd) =
-            parse_unix_ps_state_lstart("  Z+   (agy-companion)  ").expect("parse zombie state/cmd");
+            parse_unix_ps_state_lstart("  Z+   (antibuddy)  ").expect("parse zombie state/cmd");
         assert!(is_unix_ps_zombie_or_exiting_state(zombie_state));
-        assert_eq!(zombie_cmd, "(agy-companion)");
+        assert_eq!(zombie_cmd, "(antibuddy)");
         assert!(is_unix_ps_zombie_or_exiting_state("Z"));
         assert!(is_unix_ps_zombie_or_exiting_state("ZN"));
         assert!(is_unix_ps_zombie_or_exiting_state("X"));
@@ -1056,7 +1056,7 @@ mod tests {
 
         // 3-hop chain: hook-env (500) -> zsh (400) -> Antigravity Helper (300) -> Antigravity (200) -> launchd (1)
         let tree: HashMap<u32, (u32, &str)> = HashMap::from([
-            (500, (400, "/usr/local/bin/agy-companion")),
+            (500, (400, "/usr/local/bin/antibuddy")),
             (400, (300, "/bin/zsh")),
             (
                 300,
@@ -1085,11 +1085,8 @@ mod tests {
         assert_eq!(bounded, None);
 
         // Guards against cycles in parent pointers.
-        let cycle: HashMap<u32, (u32, &str)> = HashMap::from([
-            (10, (20, "agy-companion")),
-            (20, (30, "zsh")),
-            (30, (20, "sh")),
-        ]);
+        let cycle: HashMap<u32, (u32, &str)> =
+            HashMap::from([(10, (20, "antibuddy")), (20, (30, "zsh")), (30, (20, "sh"))]);
         let cycle_res = find_matching_ancestor_pid_with(10, MAX_ANCESTOR_HOPS, |pid| {
             cycle.get(&pid).map(|(p, n)| (*p, (*n).to_string()))
         });
@@ -1125,7 +1122,7 @@ mod tests {
             port,
             version: "0.2.1-dev.0".to_string(),
             started_at_ms: 1_000,
-            binary_path: "/usr/local/bin/agy-companion".to_string(),
+            binary_path: "/usr/local/bin/antibuddy".to_string(),
         };
         let payload = serde_json::to_string_pretty(&info).expect("serialize pid");
         fs::write(&pid_path, &payload).expect("write proxy.pid");
@@ -1209,7 +1206,7 @@ mod tests {
             port,
             version: "0.2.1-dev.0".to_string(),
             started_at_ms: 1_000,
-            binary_path: "/usr/local/bin/agy-companion".to_string(),
+            binary_path: "/usr/local/bin/antibuddy".to_string(),
         };
         let payload = serde_json::to_string_pretty(&info).expect("serialize pid");
         fs::write(&pid_path, &payload).expect("write proxy.pid");

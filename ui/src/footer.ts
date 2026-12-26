@@ -10,8 +10,8 @@ import {
 import { DEFAULT_CONFIG } from "./catalogs.ts";
 import type { AppState } from "./types.ts";
 
-export const REPO_URL = "https://github.com/Jacksunwei/agy-companion";
-export const REPO_DISPLAY = "github.com/Jacksunwei/agy-companion";
+export const REPO_URL = "https://github.com/jhupri/antibuddy";
+export const REPO_DISPLAY = "github.com/jhupri/antibuddy";
 
 export interface FooterDeps {
   /** Opens an external URL in the host browser (app falls back to clipboard copy). */
@@ -54,7 +54,7 @@ export function createFooterController(
   repoEl.type = "button";
   repoEl.setAttribute(
     "aria-label",
-    "Open the Antigravity Companion repository on GitHub",
+    "Open the AntiBuddy repository on GitHub",
   );
   const repoIcon = svgEl("svg", {
     viewBox: "0 0 16 16",
@@ -87,7 +87,7 @@ export function createFooterController(
   }
 
   const popHdr = el("div", "pop-hdr");
-  const popTitle = el("span", null, "Companion");
+  const popTitle = el("span", null, "AntiBuddy");
   const popTag = el("span", "tag tag-ok", "Live");
   popHdr.append(popTitle, popTag);
 
@@ -348,7 +348,7 @@ export function createFooterController(
     }
 
     // Popover header & strictly health-only rows
-    popTitle.textContent = "Companion";
+    popTitle.textContent = "AntiBuddy";
     if (sessionExpired) {
       popTag.className = "tag tag-warn";
       popTag.textContent = "Session expired";
@@ -404,9 +404,9 @@ export function createFooterController(
     let issueText: string | null = null;
     if (sessionExpired) {
       issueText =
-        "Close and reopen the Antigravity Companion panel to reconnect with a fresh session token.";
+        "Close and reopen the AntiBuddy panel to reconnect with a fresh session token.";
     } else if (sidecarDisconnected) {
-      issueText = "Companion sidecar is unreachable. Retrying automatically.";
+      issueText = "AntiBuddy sidecar is unreachable. Retrying automatically.";
     } else if (snap && !reachable) {
       issueText =
         snap.proxy.error?.trim() ||

@@ -350,7 +350,7 @@ pub(crate) fn apply_windows_plugin_install_with_backoffs(
 
             let map_post_unlink_err = |err: CliError| -> CliError {
                 CliError::Install(format!(
-                    "removed symlink at '{}', but failed to install plugin directory ({err}). Quit Antigravity completely and retry `agy-companion install`.",
+                    "removed symlink at '{}', but failed to install plugin directory ({err}). Quit Antigravity completely and retry `antibuddy install`.",
                     plugin_target.display()
                 ))
             };

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""npm release staging, publishing, and availability-gate helpers for agy-companion.
+"""npm release staging, publishing, and availability-gate helpers for antibuddy.
 
 Subcommands:
   check-npm-version  Verify bundled npm meets minimum version (OIDC >= 11.5.1).
   stage-platform     Generate platform manifests and stage a single target binary.
-  stage-meta         Stage the agy-companion meta-package for npm publish.
-  publish-platform   Publish one @agy-companion/<target> package and wait until fetchable.
-  publish-meta       Verify platforms, publish agy-companion to latest, verify tarball.
+  stage-meta         Stage the antibuddy meta-package for npm publish.
+  publish-platform   Publish one @antibuddy/<target> package and wait until fetchable.
+  publish-meta       Verify platforms, publish antibuddy to latest, verify tarball.
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ SUPPORTED_TARGETS: tuple[str, ...] = (
     "linux-arm64",
     "win32-x64",
 )
-META_PACKAGE = "agy-companion"
+META_PACKAGE = "antibuddy"
 DEFAULT_REGISTRY = "https://registry.npmjs.org/"
 DEFAULT_MIN_NPM_VERSION = "11.5.1"
 MIN_POLL_INTERVAL_SECS = 60
@@ -320,9 +320,9 @@ def stage_platform(
     repo_root: pathlib.Path = REPO_ROOT,
     run_cmd: Optional[RunCmdFn] = None,
 ) -> pathlib.Path:
-    """Generate platform manifests and stage a single @agy-companion/<target> package."""
+    """Generate platform manifests and stage a single @antibuddy/<target> package."""
     _validate_target(target)
-    exe_name = "agy-companion.exe" if target == "win32-x64" else "agy-companion"
+    exe_name = "antibuddy.exe" if target == "win32-x64" else "antibuddy"
 
     if not bin_dir.is_dir():
         raise NpmPublishError(f"Binary directory does not exist: {bin_dir}")
@@ -371,10 +371,10 @@ def stage_meta(
     out_dir: pathlib.Path,
     repo_root: pathlib.Path = REPO_ROOT,
 ) -> pathlib.Path:
-    """Stage agy-companion meta-package with only publishable files."""
-    pkg_src_dir = repo_root / "packages" / "npm" / "agy-companion"
+    """Stage antibuddy meta-package with only publishable files."""
+    pkg_src_dir = repo_root / "packages" / "npm" / "antibuddy"
     manifest_src = pkg_src_dir / "package.json"
-    js_src = pkg_src_dir / "bin" / "agy-companion.js"
+    js_src = pkg_src_dir / "bin" / "antibuddy.js"
     readme_src = repo_root / "README.md"
     license_src = repo_root / "LICENSE"
 
@@ -386,7 +386,7 @@ def stage_meta(
 
     (out_dir / "bin").mkdir(parents=True, exist_ok=True)
     shutil.copyfile(manifest_src, out_dir / "package.json")
-    js_dst = out_dir / "bin" / "agy-companion.js"
+    js_dst = out_dir / "bin" / "antibuddy.js"
     shutil.copyfile(js_src, js_dst)
     os.chmod(js_dst, 0o755)
     shutil.copyfile(readme_src, out_dir / "README.md")
@@ -626,7 +626,7 @@ def _print_meta_table(
 ) -> None:
     _print_table_header(stream)
     for target in SUPPORTED_TARGETS:
-        pkg_name = f"@agy-companion/{target}"
+        pkg_name = f"@antibuddy/{target}"
         ver = resolve_version(pkg_name, version, registry=registry, run_cmd=run_cmd, env=env)
         latest = dist_tag(pkg_name, "latest", registry=registry, run_cmd=run_cmd, env=env)
         ready = ver == version and tarball_ok(
@@ -707,7 +707,7 @@ def publish_platform(
     sleep: SleepFn = time.sleep,
     stream: TextIO = sys.stdout,
 ) -> int:
-    """Publish a single @agy-companion/<target> package and poll until fetchable."""
+    """Publish a single @antibuddy/<target> package and poll until fetchable."""
     _validate_target(target)
     parse_semver(version)
     if not pkg_dir.is_dir():
@@ -715,7 +715,7 @@ def publish_platform(
 
     base_env = os.environ if env is None else env
     norm_registry = normalize_registry(registry or base_env.get("NPM_REGISTRY"))
-    pkg_name = f"@agy-companion/{target}"
+    pkg_name = f"@antibuddy/{target}"
     poll_interval, wait_budget = _parse_poll_config(base_env)
 
     with npm_auth_env(base_env, registry=norm_registry) as child_env:
@@ -805,13 +805,13 @@ def publish_meta(
     sleep: SleepFn = time.sleep,
     stream: TextIO = sys.stdout,
 ) -> int:
-    """Gate all 5 platforms, publish agy-companion directly to latest, and verify readiness.
+    """Gate all 5 platforms, publish antibuddy directly to latest, and verify readiness.
 
     npm OIDC Trusted Publishing authorizes `npm publish` only and rejects `npm dist-tag`
     mutations (`add` / `rm`) with E401 Unauthorized. Because `latest` moves atomically at
     `npm publish` time and cannot be retracted via OIDC, all 5 platform packages must pass
     both the monotonic SemVer guard and the belt-and-braces `platform_ready` gate BEFORE
-    publishing `agy-companion` directly to default `latest`.
+    publishing `antibuddy` directly to default `latest`.
     """
     parse_semver(version)
     if not pkg_dir.is_dir():
@@ -820,7 +820,7 @@ def publish_meta(
     base_env = os.environ if env is None else env
     norm_registry = normalize_registry(registry or base_env.get("NPM_REGISTRY"))
     poll_interval, wait_budget = _parse_poll_config(base_env)
-    platform_packages = [f"@agy-companion/{t}" for t in SUPPORTED_TARGETS]
+    platform_packages = [f"@antibuddy/{t}" for t in SUPPORTED_TARGETS]
     all_packages = [*platform_packages, META_PACKAGE]
 
     with npm_auth_env(base_env, registry=norm_registry) as child_env:
@@ -864,7 +864,7 @@ def publish_meta(
             if not pending_platforms:
                 stream.write(
                     f"Platform gate round {gate_round}: all {len(platform_packages)} "
-                    f"@agy-companion/*@{version} packages resolve with servable tarballs.\n"
+                    f"@antibuddy/*@{version} packages resolve with servable tarballs.\n"
                 )
                 break
             if clock() >= deadline:
@@ -888,7 +888,7 @@ def publish_meta(
             )
             sleep(poll_interval)
 
-        # 3. Publish agy-companion directly to default `latest` (no --tag, no dist-tag writes).
+        # 3. Publish antibuddy directly to default `latest` (no --tag, no dist-tag writes).
         rc, pending_publishes = _publish_pending(
             META_PACKAGE,
             pkg_dir,
@@ -994,13 +994,13 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
 
     p_sm = sub.add_parser(
         "stage-meta",
-        help="Stage the agy-companion meta-package.",
+        help="Stage the antibuddy meta-package.",
     )
     p_sm.add_argument("--out-dir", type=pathlib.Path, required=True)
 
     p_pp = sub.add_parser(
         "publish-platform",
-        help="Publish one @agy-companion/<target> package and poll until fetchable.",
+        help="Publish one @antibuddy/<target> package and poll until fetchable.",
     )
     p_pp.add_argument("--target", choices=SUPPORTED_TARGETS, required=True)
     p_pp.add_argument("--pkg-dir", type=pathlib.Path, required=True)
@@ -1009,7 +1009,7 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
 
     p_pm = sub.add_parser(
         "publish-meta",
-        help="Verify platforms, publish agy-companion to latest, and poll tarball readiness.",
+        help="Verify platforms, publish antibuddy to latest, and poll tarball readiness.",
     )
     p_pm.add_argument("--pkg-dir", type=pathlib.Path, required=True)
     p_pm.add_argument("--version", required=True)
@@ -1030,7 +1030,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                 bin_dir=args.bin_dir,
                 out_dir=args.out_dir,
             )
-            print(f"Staged @agy-companion/{args.target} -> {staged}")
+            print(f"Staged @antibuddy/{args.target} -> {staged}")
             return 0
         if args.command == "stage-meta":
             staged = stage_meta(out_dir=args.out_dir)

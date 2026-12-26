@@ -9,10 +9,10 @@ members = [
 ]
 
 [workspace.package]
-version = "0.5.8-dev.0"
+version = "0.1.0-dev.0"
 edition = "2024"
 license = "Apache-2.0"
-repository = "https://github.com/Jacksunwei/agy-companion"
+repository = "https://github.com/jhupri/antibuddy"
 
 [workspace.dependencies]
 axum = "0.8"

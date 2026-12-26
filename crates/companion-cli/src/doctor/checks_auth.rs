@@ -588,7 +588,7 @@ pub(super) fn check_auth_checks(
                                             name: "auth_codex".to_string(),
                                             status: CheckStatus::Warn,
                                             critical: false,
-                                            message: "OpenAI Codex session expired (auth/codex.json) — will refresh on next request or sign in again in Antigravity Companion".to_string(),
+                                            message: "OpenAI Codex session expired (auth/codex.json) — will refresh on next request or sign in again in AntiBuddy".to_string(),
                                         });
                                     }
                                 }

@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Jacksunwei/agy-companion/main/plugin/assets/logo.svg" width="88" height="88" alt="Antigravity Companion logo" />
+  <img src="https://raw.githubusercontent.com/jhupri/antibuddy/main/plugin/assets/logo.svg" width="88" height="88" alt="AntiBuddy logo" />
 </p>
 
-<h1 align="center">Antigravity Companion</h1>
+<h1 align="center">AntiBuddy</h1>
 
 <p align="center">
   <strong>基于 Rust 实现的轻量 Google Antigravity（<code>agy</code>）插件，将第三方 AI 订阅与自有模型（BYOM/BYOK）接入原生模型选择器。</strong><br />
@@ -10,19 +10,19 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Jacksunwei/agy-companion/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License: Apache-2.0" /></a>
-  <a href="https://github.com/Jacksunwei/agy-companion/stargazers"><img src="https://img.shields.io/github/stars/Jacksunwei/agy-companion.svg" alt="GitHub stars" /></a>
-  <a href="https://www.npmjs.com/package/agy-companion"><img src="https://img.shields.io/npm/v/agy-companion.svg" alt="npm version" /></a>
-  <a href="https://pypi.org/project/agy-companion/"><img src="https://img.shields.io/pypi/v/agy-companion.svg" alt="PyPI version" /></a>
-  <a href="https://github.com/Jacksunwei/agy-companion/blob/main/Cargo.toml"><img src="https://img.shields.io/badge/Rust-2024%20%7C%20forbid%28unsafe__code%29-orange.svg" alt="Rust 2024 forbid(unsafe_code)" /></a>
+  <a href="https://github.com/jhupri/antibuddy/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License: Apache-2.0" /></a>
+  <a href="https://github.com/jhupri/antibuddy/stargazers"><img src="https://img.shields.io/github/stars/jhupri/antibuddy.svg" alt="GitHub stars" /></a>
+  <a href="https://www.npmjs.com/package/antibuddy"><img src="https://img.shields.io/npm/v/antibuddy.svg" alt="npm version" /></a>
+  <a href="https://pypi.org/project/antibuddy/"><img src="https://img.shields.io/pypi/v/antibuddy.svg" alt="PyPI version" /></a>
+  <a href="https://github.com/jhupri/antibuddy/blob/main/Cargo.toml"><img src="https://img.shields.io/badge/Rust-2024%20%7C%20forbid%28unsafe__code%29-orange.svg" alt="Rust 2024 forbid(unsafe_code)" /></a>
   <img src="https://img.shields.io/badge/binary-one%20static%20native%20executable-orange.svg" alt="One static native executable" />
   <img src="https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey.svg" alt="Platforms: macOS, Linux, Windows" />
-  <a href="https://github.com/Jacksunwei/agy-companion/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush"><img src="https://github.com/Jacksunwei/agy-companion/actions/workflows/ci.yml/badge.svg?branch=main&amp;event=push" alt="CI status on main" /></a>
-  <a href="https://github.com/Jacksunwei/agy-companion/blob/main/CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg" alt="PRs Welcome" /></a>
+  <a href="https://github.com/jhupri/antibuddy/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush"><img src="https://github.com/jhupri/antibuddy/actions/workflows/ci.yml/badge.svg?branch=main&amp;event=push" alt="CI status on main" /></a>
+  <a href="https://github.com/jhupri/antibuddy/blob/main/CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg" alt="PRs Welcome" /></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Jacksunwei/agy-companion/blob/main/README.md">English</a> ·
+  <a href="https://github.com/jhupri/antibuddy/blob/main/README.md">English</a> ·
   <strong>简体中文</strong>
 </p>
 
@@ -37,7 +37,7 @@
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Jacksunwei/agy-companion/main/docs/assets/demo.webp" width="840" alt="Antigravity Companion 演示动图：10 秒安装、连接 Gemini API、ChatGPT Codex、Ollama Cloud、OpenCode Go 与 OpenRouter（含 ZDR 开关）、在原生模型选择器中切换模型，以及查看实时上下文、缓存命中率与费用统计" />
+  <img src="https://raw.githubusercontent.com/jhupri/antibuddy/main/docs/assets/demo.webp" width="840" alt="AntiBuddy 演示动图：10 秒安装、连接 Gemini API、ChatGPT Codex、Ollama Cloud、OpenCode Go 与 OpenRouter（含 ZDR 开关）、在原生模型选择器中切换模型，以及查看实时上下文、缓存命中率与费用统计" />
 </p>
 
 <table>
@@ -54,10 +54,10 @@
     </tr>
     <tr valign="middle">
       <td align="center" width="50%">
-        <img src="https://raw.githubusercontent.com/Jacksunwei/agy-companion/main/docs/assets/model-picker.png" width="370" alt="Antigravity 原生模型选择器，将内置 Gemini 和 Claude 模型与 AI Studio、OpenAI Codex、Ollama Cloud 模型放在一起" />
+        <img src="https://raw.githubusercontent.com/jhupri/antibuddy/main/docs/assets/model-picker.png" width="370" alt="Antigravity 原生模型选择器，将内置 Gemini 和 Claude 模型与 AI Studio、OpenAI Codex、Ollama Cloud 模型放在一起" />
       </td>
       <td align="center" width="50%">
-        <img src="https://raw.githubusercontent.com/Jacksunwei/agy-companion/main/docs/assets/settings.png" width="420" alt="Settings 标签页 — 连接 ChatGPT、Ollama Cloud、本地 Ollama、OpenRouter、OpenCode Go 和 Gemini API，查看额度与消费上限并勾选启用的模型" />
+        <img src="https://raw.githubusercontent.com/jhupri/antibuddy/main/docs/assets/settings.png" width="420" alt="Settings 标签页 — 连接 ChatGPT、Ollama Cloud、本地 Ollama、OpenRouter、OpenCode Go 和 Gemini API，查看额度与消费上限并勾选启用的模型" />
       </td>
     </tr>
     <tr valign="top">
@@ -72,10 +72,10 @@
     </tr>
     <tr valign="middle">
       <td align="center" width="50%">
-        <img src="https://raw.githubusercontent.com/Jacksunwei/agy-companion/main/docs/assets/monitor.png" width="420" alt="Monitor 标签页 — 实时上下文占用、Prompt 缓存命中率、调用状态、服务商用量额度与各模型明细" />
+        <img src="https://raw.githubusercontent.com/jhupri/antibuddy/main/docs/assets/monitor.png" width="420" alt="Monitor 标签页 — 实时上下文占用、Prompt 缓存命中率、调用状态、服务商用量额度与各模型明细" />
       </td>
       <td align="center" width="50%">
-        <img src="https://raw.githubusercontent.com/Jacksunwei/agy-companion/main/docs/assets/usage.png" width="420" alt="Usage 标签页 — 7 天 Token 与费用柱状图，支持按模型、服务商和项目拆分" />
+        <img src="https://raw.githubusercontent.com/jhupri/antibuddy/main/docs/assets/usage.png" width="420" alt="Usage 标签页 — 7 天 Token 与费用柱状图，支持按模型、服务商和项目拆分" />
       </td>
     </tr>
   </tbody>
@@ -83,20 +83,20 @@
 
 ---
 
-## 为什么用 Antigravity Companion
+## 为什么用 AntiBuddy
 
 - **一个模型列表用所有订阅** — 你的 **ChatGPT** 订阅、**Ollama Cloud** 账号、**本地 Ollama** 模型、**OpenRouter** Key、**OpenCode Go** 订阅和 **Gemini API** Key 都会直接出现在 Antigravity 原生模型选择器里，和内置模型放在一起。开发途中随时切模型，不用切出编辑器。*（Microsoft Copilot 以及其他 OpenAI 兼容接口正在计划中。）*
 - **单文件、零运行时依赖** — 编译成一个静态 Rust 可执行文件，整个侧边栏 UI 也打包在二进制里。运行时不需要装 Node、Python 或 Electron，随 Antigravity 自动启动，只监听本机回环地址。
 - **保持隐式缓存的 Gemini 与直连适配** — 发往 Gemini API 的请求采用确定性规范化与隔离的思考签名（无签名分片走零拷贝流式快速通道），确保跨轮次隐式 Prompt 缓存和缓存折扣稳定生效。接入的其他第三方模型则在单跳内完成协议转换，并统计输入、缓存和输出 Token。
 - **实时看上下文、缓存和费用** — 原生 **Monitor | Usage | Settings** 面板会实时显示上下文窗口占用、Prompt 缓存省下的费用、各模型明细以及按日/按月开销。就算暂时不绑任何外部账号，也会记录内置 Antigravity 模型的用量。
 - **纯本地运行，无云端中转** — 请求从本机直连你配置的服务商，插件本地服务只绑定 `127.0.0.1`。所有凭据都保存在仅当前用户可读写的本地文件里。
-- **用 `/lead-worker` 节省前沿模型额度** — 内置 [`lead-worker`](https://github.com/Jacksunwei/agy-companion/blob/main/plugin/skills/lead-worker/SKILL.md) 技能（配套 [`worker`](https://github.com/Jacksunwei/agy-companion/blob/main/plugin/skills/worker/SKILL.md) 技能）可将前沿模型主会话（Lead）与高性价比、高吞吐的 Worker 会话（如通过 OpenCode Go、Ollama Cloud 或 OpenRouter 接入的 `DeepSeek V4.1 Flash`）配对，承接编码与测试循环，并配合结构化交接与独立只读审查，节省前沿模型 Token 与额度。
+- **用 `/lead-worker` 节省前沿模型额度** — 内置 [`lead-worker`](https://github.com/jhupri/antibuddy/blob/main/plugin/skills/lead-worker/SKILL.md) 技能（配套 [`worker`](https://github.com/jhupri/antibuddy/blob/main/plugin/skills/worker/SKILL.md) 技能）可将前沿模型主会话（Lead）与高性价比、高吞吐的 Worker 会话（如通过 OpenCode Go、Ollama Cloud 或 OpenRouter 接入的 `DeepSeek V4.1 Flash`）配对，承接编码与测试循环，并配合结构化交接与独立只读审查，节省前沿模型 Token 与额度。
 
 ---
 
 ## 工作原理
 
-Antigravity 默认走 Gemini API 协议。Antigravity Companion 作为 Antigravity 的本地插件伴随进程运行在本机回环端口上：Gemini API 流量通过确定性规范化的 Gemini 方言、隔离思考签名与零拷贝流式快速通道转发（保持隐式 Prompt 缓存稳定命中），而 OpenAI Codex、Ollama Cloud、本地 Ollama、OpenRouter 和 OpenCode Go 的对话则在一跳内完成协议转换。同一条数据流同时驱动侧边栏面板，保证模型列表、Token 用量、Prompt 缓存命中率和费用始终同步。整个过程只有一个 Rust 进程、一个本机回环端口，没有中间云服务。
+Antigravity 默认走 Gemini API 协议。AntiBuddy 作为 Antigravity 的本地插件伴随进程运行在本机回环端口上：Gemini API 流量通过确定性规范化的 Gemini 方言、隔离思考签名与零拷贝流式快速通道转发（保持隐式 Prompt 缓存稳定命中），而 OpenAI Codex、Ollama Cloud、本地 Ollama、OpenRouter 和 OpenCode Go 的对话则在一跳内完成协议转换。同一条数据流同时驱动侧边栏面板，保证模型列表、Token 用量、Prompt 缓存命中率和费用始终同步。整个过程只有一个 Rust 进程、一个本机回环端口，没有中间云服务。
 
 ---
 
@@ -126,35 +126,35 @@ OpenCode Go 的模型列表直接拉取自 OpenCode 公开目录，每隔几小�
 
 ```bash
 # 一键安装（需要 Node >= 18）
-npx -y agy-companion@latest install
+npx -y antibuddy@latest install
 
 # 或通过 npm 全局安装
-npm i -g agy-companion && agy-companion install
+npm i -g antibuddy && antibuddy install
 
 # 或通过 uv 安装
-uvx --refresh agy-companion install
+uvx --refresh antibuddy install
 ```
 
-> **发布渠道：** 每个 `v*.*.*` tag 都会自动构建 macOS（`arm64`/`x64`）、Linux（`x64`/`arm64`）和 Windows（`x64`）的预编译二进制，发布到 [GitHub Releases](https://github.com/Jacksunwei/agy-companion/releases)、[npm](https://www.npmjs.com/package/agy-companion) 和 [PyPI](https://pypi.org/project/agy-companion/)（详见 [`docs/design/release-pipeline.md`](https://github.com/Jacksunwei/agy-companion/blob/main/docs/design/release-pipeline.md)）。如果想自己从源码编译，参考 [Build from Source](https://github.com/Jacksunwei/agy-companion/blob/main/CONTRIBUTING.md#build-from-source)。
+> **发布渠道：** 每个 `v*.*.*` tag 都会自动构建 macOS（`arm64`/`x64`）、Linux（`x64`/`arm64`）和 Windows（`x64`）的预编译二进制，发布到 [GitHub Releases](https://github.com/jhupri/antibuddy/releases)、[npm](https://www.npmjs.com/package/antibuddy) 和 [PyPI](https://pypi.org/project/antibuddy/)（详见 [`docs/design/release-pipeline.md`](https://github.com/jhupri/antibuddy/blob/main/docs/design/release-pipeline.md)）。如果想自己从源码编译，参考 [Build from Source](https://github.com/jhupri/antibuddy/blob/main/CONTRIBUTING.md#build-from-source)。
 
 <details>
 <summary>升级、卸载、彻底清理与排查</summary>
 
-- **升级：** Antigravity Companion 运行期间每小时自动检查一次更新（笔记本休眠唤醒后也会触发），有新版本时面板顶部会提示 **Update Available**，`npx`/`uvx` 安装可直接一键升级。点击 **Check for updates**（或版本号标签）可随时手动检查；在 **Settings → Advanced → Auto-check for updates** 可关闭后台定时检查（保留手动检查）；设置 `AGY_COMPANION_NO_UPDATE_CHECK=1` 则完全禁用更新检查。也可以直接在终端重新跑 `npx -y agy-companion@latest install` 或 `uvx --refresh agy-companion install` 升级。
+- **升级：** AntiBuddy 运行期间每小时自动检查一次更新（笔记本休眠唤醒后也会触发），有新版本时面板顶部会提示 **Update Available**，`npx`/`uvx` 安装可直接一键升级。点击 **Check for updates**（或版本号标签）可随时手动检查；在 **Settings → Advanced → Auto-check for updates** 可关闭后台定时检查（保留手动检查）；设置 `ANTIBUDDY_NO_UPDATE_CHECK=1` 则完全禁用更新检查。也可以直接在终端重新跑 `npx -y antibuddy@latest install` 或 `uvx --refresh antibuddy install` 升级。
 - **卸载（保留配置和用量记录）：**
   ```bash
-  npx -y agy-companion@latest uninstall
-  # 如果 agy-companion 已在 $PATH 里，也可以直接运行：
-  agy-companion uninstall
+  npx -y antibuddy@latest uninstall
+  # 如果 antibuddy 已在 $PATH 里，也可以直接运行：
+  antibuddy uninstall
   ```
 - **彻底清理（连同配置、凭据、用量记录和日志一起删掉）：**
   ```bash
-  npx -y agy-companion@latest uninstall --purge
+  npx -y antibuddy@latest uninstall --purge
   ```
-- **单次启动（不写 Shell Hook）：** `agy-companion launch`
-- **环境诊断：** `agy-companion doctor`
+- **单次启动（不写 Shell Hook）：** `antibuddy launch`
+- **环境诊断：** `antibuddy doctor`
 
-生命周期细节和常见问题排查见 [`docs/design/dock-launcher-and-install.md`](https://github.com/Jacksunwei/agy-companion/blob/main/docs/design/dock-launcher-and-install.md) 和 [`plugin/README.md`](https://github.com/Jacksunwei/agy-companion/blob/main/plugin/README.md)。
+生命周期细节和常见问题排查见 [`docs/design/dock-launcher-and-install.md`](https://github.com/jhupri/antibuddy/blob/main/docs/design/dock-launcher-and-install.md) 和 [`plugin/README.md`](https://github.com/jhupri/antibuddy/blob/main/plugin/README.md)。
 
 </details>
 
@@ -163,12 +163,12 @@ uvx --refresh agy-companion install
 ## 使用方法
 
 1. **打开 Antigravity** — 从 Dock、Spotlight 或应用启动器打开*（如果本来就在运行，请先彻底退出——macOS 按 `Cmd+Q`——再重开；Windows 请从开始菜单打开 **Antigravity (Companion)**）*。
-2. **打开插件面板** — 点击**页面按钮**打开页面菜单，选 **Plugins → Antigravity Companion**（或者在左侧边栏点 **Plugins** 打开全屏视图）。也可以直接在对话框里让 Antigravity 帮你打开：*"Open the Antigravity Companion settings panel"*。
+2. **打开插件面板** — 点击**页面按钮**打开页面菜单，选 **Plugins → AntiBuddy**（或者在左侧边栏点 **Plugins** 打开全屏视图）。也可以直接在对话框里让 Antigravity 帮你打开：*"Open the AntiBuddy settings panel"*。
 
    <p align="center">
-     <img src="https://raw.githubusercontent.com/Jacksunwei/agy-companion/main/docs/assets/open-panel.png" width="420" alt="Antigravity 页面菜单 → Plugins → Antigravity Companion" />
+     <img src="https://raw.githubusercontent.com/jhupri/antibuddy/main/docs/assets/open-panel.png" width="420" alt="Antigravity 页面菜单 → Plugins → AntiBuddy" />
      <br />
-     <sub><strong>通过页面菜单 → Plugins → Antigravity Companion 打开面板</strong></sub>
+     <sub><strong>通过页面菜单 → Plugins → AntiBuddy 打开面板</strong></sub>
    </p>
 
 3. **连接你的账号或 Key**（暂时不连也可以直接在 **Monitor** 和 **Usage** 里看内置模型的实时统计）：
@@ -184,9 +184,9 @@ uvx --refresh agy-companion install
 
 ## 隐私与安全
 
-Antigravity Companion 完全在本地运行：插件本地服务只绑定 `127.0.0.1`，并在启动监听后再次校验绑定地址。各服务商的 API Key 单独保存在主配置之外、仅当前用户可读写的权限文件中；本地用量统计只记录 Token 数、模型与服务商归属、延迟及请求关联 ID，**绝不记录任何 Prompt 或回复内容**；你与模型服务商之间没有任何云端中转。漏洞上报与安全设计细节见 [`SECURITY.md`](https://github.com/Jacksunwei/agy-companion/blob/main/SECURITY.md)。
+AntiBuddy 完全在本地运行：插件本地服务只绑定 `127.0.0.1`，并在启动监听后再次校验绑定地址。各服务商的 API Key 单独保存在主配置之外、仅当前用户可读写的权限文件中；本地用量统计只记录 Token 数、模型与服务商归属、延迟及请求关联 ID，**绝不记录任何 Prompt 或回复内容**；你与模型服务商之间没有任何云端中转。漏洞上报与安全设计细节见 [`SECURITY.md`](https://github.com/jhupri/antibuddy/blob/main/SECURITY.md)。
 
-> **本地 Ollama 隐私边界说明：** 使用 `(Ollama Local)` 模型时，所有 Prompt、代码片段、工具调用与回复均仅在 `127.0.0.1` 本机回环内流转（`Antigravity → agy-companion → Local Ollama`），Companion 遵循宪章 `C1` 绝不留存内容。在 Antigravity 桌面端中，插件通过合并 Google 的模型目录响应（`/v1internal:fetchAvailableModels`，仅元数据）注入本地模型条目，并透传宿主发起的其他 `/v1internal` 请求；Antigravity 自身也可能产生不经过代理的直连网络请求（如登录认证、遥测或内置辅助调用）。如需严格断网隔离，建议使用 `agy` CLI（`agy-companion models --json` 配合 `GOOGLE_GEMINI_BASE_URL`）并结合操作系统级网络隔离。
+> **本地 Ollama 隐私边界说明：** 使用 `(Ollama Local)` 模型时，所有 Prompt、代码片段、工具调用与回复均仅在 `127.0.0.1` 本机回环内流转（`Antigravity → antibuddy → Local Ollama`），Companion 遵循宪章 `C1` 绝不留存内容。在 Antigravity 桌面端中，插件通过合并 Google 的模型目录响应（`/v1internal:fetchAvailableModels`，仅元数据）注入本地模型条目，并透传宿主发起的其他 `/v1internal` 请求；Antigravity 自身也可能产生不经过代理的直连网络请求（如登录认证、遥测或内置辅助调用）。如需严格断网隔离，建议使用 `agy` CLI（`antibuddy models --json` 配合 `GOOGLE_GEMINI_BASE_URL`）并结合操作系统级网络隔离。
 
 ---
 
@@ -194,11 +194,11 @@ Antigravity Companion 完全在本地运行：插件本地服务只绑定 `127.0
 
 ### 如何把自己的模型或第三方 AI 订阅接入 Google Antigravity？
 
-Antigravity Companion 将外部**第三方 AI 订阅与 API Key** 直接接入 Google Antigravity 原生模型选择器，放在内置模型旁边。它独立于 Google 官方的 Google AI Pro / Ultra 套餐，也不会替代原有套餐——你可以在每次对话中自由切换内置模型或第三方服务商。通过 `npx -y agy-companion@latest install`（或 `uvx --refresh agy-companion install`）约 10 秒即可完成安装，随后重启 Antigravity 即可。
+AntiBuddy 将外部**第三方 AI 订阅与 API Key** 直接接入 Google Antigravity 原生模型选择器，放在内置模型旁边。它独立于 Google 官方的 Google AI Pro / Ultra 套餐，也不会替代原有套餐——你可以在每次对话中自由切换内置模型或第三方服务商。通过 `npx -y antibuddy@latest install`（或 `uvx --refresh antibuddy install`）约 10 秒即可完成安装，随后重启 Antigravity 即可。
 
 ### 可以把 ChatGPT Plus 或 Pro（OpenAI Codex）订阅接入 Google Antigravity 吗？
 
-可以。打开 **Plugins → Antigravity Companion → Settings**，点击 **Sign in with ChatGPT** 通过本地 `127.0.0.1` OAuth PKCE 流程完成登录，即可启用 `GPT-6.x` 系列 Codex 模型（`GPT-6.3 Astra`、`GPT-6.2 Sol`、`GPT-6.1 Terra`、`GPT-6 Luna`），支持 `Low`–`XHigh` 推理强度调节；当 Codex 返回额度数据时，卡片还会展示 5 小时和每周剩余额度及重置时间。
+可以。打开 **Plugins → AntiBuddy → Settings**，点击 **Sign in with ChatGPT** 通过本地 `127.0.0.1` OAuth PKCE 流程完成登录，即可启用 `GPT-6.x` 系列 Codex 模型（`GPT-6.3 Astra`、`GPT-6.2 Sol`、`GPT-6.1 Terra`、`GPT-6 Luna`），支持 `Low`–`XHigh` 推理强度调节；当 Codex 返回额度数据时，卡片还会展示 5 小时和每周剩余额度及重置时间。
 
 ### 如何在 Google Antigravity 中使用 OpenRouter（含零数据留存 ZDR）？
 
@@ -210,11 +210,11 @@ Antigravity Companion 将外部**第三方 AI 订阅与 API Key** 直接接入 G
 - **本地 Ollama（Ollama Local）：** 本地运行 `ollama serve` 后在 **Settings → Ollama Local** 打开开关即可连接 `http://127.0.0.1:11434`（或远程 `https://` Ollama 服务），无需 API Key。插件通过 `/api/tags` 与 `/api/show` 实时发现已拉取的对话模型、自动过滤纯 Embedding 模型、支持思考控制与可选 `num_ctx` 上下文覆盖，并以 `$0.00` 独立记录用量，可与 Ollama Cloud 同时共存。
 - **OpenCode Go：** 从 [`opencode.ai/console/go`](https://opencode.ai/console/go) 获取 API Key，点击 **Save** 和 **Test**，即可从每 6 小时自动刷新的实时目录中勾选模型。OpenCode Go 同时适配 OpenAI Chat Completions、OpenAI Responses 与 Anthropic Messages API，支持 Prompt 缓存、`cache_write_tokens` 计费统计以及 5 小时 / 每周 / 每月额度显示。
 
-### Antigravity Companion 如何统计 Token 用量、Prompt 缓存命中和费用？
+### AntiBuddy 如何统计 Token 用量、Prompt 缓存命中和费用？
 
 无需配置外部账号，安装后即可自动为 **Google Antigravity 内置模型**统计用量。**Monitor** 标签页展示当前对话的上下文窗口占用、Prompt 缓存命中率、近期调用状态点、`Main session` 预估费用以及包含子 Agent 递归树在内的 `Overall usage` 总览；**Usage** 标签页基于本地 SQLite（`usage.db`）汇总 `Today`、`7 days`、`30 days` 的开销与 Token 数、估算缓存节省金额，并支持按 `Provider` / `Project` / `Model` 维度拆分。
 
-### Antigravity Companion 会读取或上传我的 Prompt，或者经过第三方云端中转吗？
+### AntiBuddy 会读取或上传我的 Prompt，或者经过第三方云端中转吗？
 
 不会。Rust 本地服务仅绑定 `127.0.0.1` 回环地址，所有请求均从本机直连你配置的服务商，没有任何云端中转服务。所有凭据存放在 Antigravity 主配置 `config.json` 之外、仅当前用户可读写的 `auth/`（`0700`/`0600`）文件中；遵循项目宪章 `C1` 规则，插件绝不记录、缓存或持久化任何 Prompt、模型回复、思考文本或工具调用载荷。
 
@@ -222,18 +222,18 @@ Antigravity Companion 将外部**第三方 AI 订阅与 API Key** 直接接入 G
 
 ## 参与贡献
 
-欢迎各种 PR——尤其是新服务商适配（通用 OpenAI 兼容接口、Microsoft Copilot）、交互体验优化以及多平台兼容改进。OpenRouter（基于可复用的 `ChatCompletionAdapter`）和 Ollama Cloud / Local 是很好的参考模板。开发环境搭建、架构说明和贡献规范见 [`CONTRIBUTING.md`](https://github.com/Jacksunwei/agy-companion/blob/main/CONTRIBUTING.md)，也可以直接开一个 [Provider Adapter 提案](https://github.com/Jacksunwei/agy-companion/issues/new?template=provider_adapter.yml)。
+欢迎各种 PR——尤其是新服务商适配（通用 OpenAI 兼容接口、Microsoft Copilot）、交互体验优化以及多平台兼容改进。OpenRouter（基于可复用的 `ChatCompletionAdapter`）和 Ollama Cloud / Local 是很好的参考模板。开发环境搭建、架构说明和贡献规范见 [`CONTRIBUTING.md`](https://github.com/jhupri/antibuddy/blob/main/CONTRIBUTING.md)，也可以直接开一个 [Provider Adapter 提案](https://github.com/jhupri/antibuddy/issues/new?template=provider_adapter.yml)。
 
 ---
 
 <p align="center">
-  <strong>觉得 Antigravity Companion 有帮助？</strong><br />
-  <a href="https://github.com/Jacksunwei/agy-companion"><strong>★ 点个 Star</strong></a> 关注后续更新与发版。<br /><br />
-  <a href="https://github.com/Jacksunwei/agy-companion/stargazers"><img src="https://img.shields.io/github/stars/Jacksunwei/agy-companion.svg?style=social" alt="Star Jacksunwei/agy-companion on GitHub" /></a>
+  <strong>觉得 AntiBuddy 有帮助？</strong><br />
+  <a href="https://github.com/jhupri/antibuddy"><strong>★ 点个 Star</strong></a> 关注后续更新与发版。<br /><br />
+  <a href="https://github.com/jhupri/antibuddy/stargazers"><img src="https://img.shields.io/github/stars/jhupri/antibuddy.svg?style=social" alt="Star jhupri/antibuddy on GitHub" /></a>
 </p>
 
 ---
 
 ## 开源协议
 
-基于 [Apache License 2.0](https://github.com/Jacksunwei/agy-companion/blob/main/LICENSE) 开源。
+基于 [Apache License 2.0](https://github.com/jhupri/antibuddy/blob/main/LICENSE) 开源。

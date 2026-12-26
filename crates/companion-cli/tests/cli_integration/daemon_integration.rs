@@ -45,13 +45,9 @@ async fn hook_env_cold_starts_detached_daemon_and_fails_open_when_plugin_missing
 
     // 2. Cold-start detached proxy daemon + warm hit reuses same PID
     let plugins_dir = temp.path().join("plugins");
-    let plugin_root = plugins_dir.join("agy-companion");
+    let plugin_root = plugins_dir.join("antibuddy");
     fs::create_dir_all(&plugin_root).expect("mkdir plugin");
-    fs::write(
-        plugin_root.join("plugin.json"),
-        r#"{"name":"agy-companion"}"#,
-    )
-    .expect("plugin.json");
+    fs::write(plugin_root.join("plugin.json"), r#"{"name":"antibuddy"}"#).expect("plugin.json");
 
     let port = free_loopback_port();
     let cfg_path = temp.path().join("config.json");
@@ -193,7 +189,7 @@ fn integration_cli_lifecycle_handles_shells_symlinks_and_corrupted_markers() {
     assert!(en_json.get("supported").is_none());
     assert!(en_json.get("manual_required").is_none());
     assert!(home.join(".zlogin").is_file());
-    let env_sh = home.join("xdg-data/agy-companion/env.sh");
+    let env_sh = home.join("xdg-data/antibuddy/env.sh");
     assert!(env_sh.is_file());
 
     let st = isolated_cli_command(&home)
@@ -236,7 +232,7 @@ fn integration_cli_lifecycle_handles_shells_symlinks_and_corrupted_markers() {
     let fish_json: Value = serde_json::from_slice(&fish_en.stdout).expect("json");
     assert_eq!(
         fish_json["rc_path"],
-        home.join("xdg-config/fish/conf.d/agy-companion.fish")
+        home.join("xdg-config/fish/conf.d/antibuddy.fish")
             .to_str()
             .unwrap()
     );
@@ -398,9 +394,9 @@ async fn launch_subcommand_spawns_detached_daemon_and_sets_restore_env_preservin
     let dumped = fs::read_to_string(&env_dump).expect("read dumped env");
     assert!(dumped.contains(&format!("CLOUD_CODE_URL=http://127.0.0.1:{port}")));
     assert!(dumped.contains(&format!("GOOGLE_GEMINI_BASE_URL=http://127.0.0.1:{port}")));
-    assert!(dumped.contains("GEMINI_API_KEY=agy-companion-local"));
+    assert!(dumped.contains("GEMINI_API_KEY=antibuddy-local"));
     assert!(dumped.contains("GOOGLE_API_KEY=keep-google-secret"));
-    assert!(dumped.contains("JETSKI_MCP_ENV_RESTORE_PREFIX=AGY_COMPANION_ORIG_"));
+    assert!(dumped.contains("JETSKI_MCP_ENV_RESTORE_PREFIX=ANTIBUDDY_ORIG_"));
     assert!(dumped.contains(
         "JETSKI_MCP_ENV_RESTORE_VARS=CLOUD_CODE_URL,GOOGLE_GEMINI_BASE_URL,GEMINI_API_KEY"
     ));
@@ -442,7 +438,7 @@ fn count_live_serve_children_for_config(cfg_path: &std::path::Path) -> usize {
             .filter(|s| !s.is_empty())
             .map(|s| String::from_utf8_lossy(s).into_owned())
             .collect();
-        if parts.first().is_some_and(|b| b.contains("agy-companion"))
+        if parts.first().is_some_and(|b| b.contains("antibuddy"))
             && parts.get(1).is_some_and(|sub| sub == "serve")
             && parts
                 .windows(2)
@@ -497,7 +493,7 @@ fn count_live_serve_children_for_config(cfg_path: &std::path::Path) -> usize {
         }
         let args = args.trim_start();
         let has_config = args.ends_with(&needle) || args.contains(&format!("{needle} "));
-        if args.contains("agy-companion")
+        if args.contains("antibuddy")
             && args.split_ascii_whitespace().any(|t| t == "serve")
             && has_config
         {
@@ -536,21 +532,21 @@ async fn concurrent_cold_start_hook_env_leaves_no_zombie_standby_after_uninstall
     let xdg_config = temp.path().join("xdg_config");
     let xdg_data = temp.path().join("xdg_data");
     let plugins_dir = temp.path().join("plugins");
-    let plugin_root = plugins_dir.join("agy-companion");
+    let plugin_root = plugins_dir.join("antibuddy");
     fs::create_dir_all(&home).expect("mkdir home");
     fs::create_dir_all(&plugin_root).expect("mkdir plugin");
     fs::write(
         plugin_root.join("plugin.json"),
-        r#"{"name":"agy-companion","version":"0.1.0"}"#,
+        r#"{"name":"antibuddy","version":"0.1.0"}"#,
     )
     .expect("write plugin.json");
 
     let port = free_loopback_port();
-    let cfg_path = xdg_config.join("agy-companion").join("config.json");
+    let cfg_path = xdg_config.join("antibuddy").join("config.json");
     let cfg = config_with_port(port);
     cfg.save_secure(&cfg_path).expect("save config");
 
-    let data_dir = xdg_data.join("agy-companion");
+    let data_dir = xdg_data.join("antibuddy");
     let pid_path = data_dir.join(companion_cli::daemon::PROXY_PID_FILENAME);
     let log_path = data_dir.join(companion_cli::daemon::PROXY_LOG_FILENAME);
     let _pid_guard = DetachedPidFileGuard::new(pid_path.clone());
@@ -772,7 +768,7 @@ async fn cli_serve_auto_enable_launcher_runs_once_and_standalone_serve_never_mut
     fs::create_dir_all(&home).expect("mkdir home");
     let cfg_path = temp.path().join("config.json");
     let mut cfg = config_with_port(free_loopback_port());
-    cfg.usage_dir = Some(xdg_data.join("agy-companion").join("usage"));
+    cfg.usage_dir = Some(xdg_data.join("antibuddy").join("usage"));
     cfg.save_secure(&cfg_path).expect("save config");
 
     let client = loopback_http_client();
@@ -830,7 +826,7 @@ async fn cli_serve_auto_enable_launcher_runs_once_and_standalone_serve_never_mut
             "serve --auto-enable-launcher must create .zlogin on first run"
         );
         assert!(
-            xdg_data.join("agy-companion/env.sh").is_file(),
+            xdg_data.join("antibuddy/env.sh").is_file(),
             "serve --auto-enable-launcher must create env.sh on first run"
         );
         assert_eq!(
@@ -922,7 +918,7 @@ async fn launch_after_exit_waits_for_dummy_pid_releases_owned_lock_and_launches_
     let fake_app = {
         let script = temp.path().join("fake-antigravity.cmd");
         let body = format!(
-            "@echo off\r\n(\r\n  echo CLOUD_CODE_URL=%CLOUD_CODE_URL%\r\n  echo GOOGLE_GEMINI_BASE_URL=%GOOGLE_GEMINI_BASE_URL%\r\n  echo AGY_COMPANION_PARENT_HYBRID_ACTIVE=%AGY_COMPANION_PARENT_HYBRID_ACTIVE%\r\n  echo ANTIGRAVITY_SIDECAR_WEB_PORT=%ANTIGRAVITY_SIDECAR_WEB_PORT%\r\n  echo ANTIGRAVITY_SIDECAR_UI_TOKEN=%ANTIGRAVITY_SIDECAR_UI_TOKEN%\r\n) > \"{}\"\r\nmove /Y \"{}\" \"{}\" >nul\r\n",
+            "@echo off\r\n(\r\n  echo CLOUD_CODE_URL=%CLOUD_CODE_URL%\r\n  echo GOOGLE_GEMINI_BASE_URL=%GOOGLE_GEMINI_BASE_URL%\r\n  echo ANTIBUDDY_PARENT_HYBRID_ACTIVE=%ANTIBUDDY_PARENT_HYBRID_ACTIVE%\r\n  echo ANTIGRAVITY_SIDECAR_WEB_PORT=%ANTIGRAVITY_SIDECAR_WEB_PORT%\r\n  echo ANTIGRAVITY_SIDECAR_UI_TOKEN=%ANTIGRAVITY_SIDECAR_UI_TOKEN%\r\n) > \"{}\"\r\nmove /Y \"{}\" \"{}\" >nul\r\n",
             marker_tmp.display(),
             marker_tmp.display(),
             marker_path.display()
@@ -935,7 +931,7 @@ async fn launch_after_exit_waits_for_dummy_pid_releases_owned_lock_and_launches_
         use std::os::unix::fs::PermissionsExt;
         let script = temp.path().join("fake-antigravity.sh");
         let body = format!(
-            "#!/bin/sh\n{{\n  printf 'CLOUD_CODE_URL=%s\\n' \"${{CLOUD_CODE_URL:-}}\"\n  printf 'GOOGLE_GEMINI_BASE_URL=%s\\n' \"${{GOOGLE_GEMINI_BASE_URL:-}}\"\n  printf 'AGY_COMPANION_PARENT_HYBRID_ACTIVE=%s\\n' \"${{AGY_COMPANION_PARENT_HYBRID_ACTIVE:-}}\"\n  printf 'ANTIGRAVITY_SIDECAR_WEB_PORT=%s\\n' \"${{ANTIGRAVITY_SIDECAR_WEB_PORT:-}}\"\n  printf 'ANTIGRAVITY_SIDECAR_UI_TOKEN=%s\\n' \"${{ANTIGRAVITY_SIDECAR_UI_TOKEN:-}}\"\n}} > '{}' && mv '{}' '{}'\n",
+            "#!/bin/sh\n{{\n  printf 'CLOUD_CODE_URL=%s\\n' \"${{CLOUD_CODE_URL:-}}\"\n  printf 'GOOGLE_GEMINI_BASE_URL=%s\\n' \"${{GOOGLE_GEMINI_BASE_URL:-}}\"\n  printf 'ANTIBUDDY_PARENT_HYBRID_ACTIVE=%s\\n' \"${{ANTIBUDDY_PARENT_HYBRID_ACTIVE:-}}\"\n  printf 'ANTIGRAVITY_SIDECAR_WEB_PORT=%s\\n' \"${{ANTIGRAVITY_SIDECAR_WEB_PORT:-}}\"\n  printf 'ANTIGRAVITY_SIDECAR_UI_TOKEN=%s\\n' \"${{ANTIGRAVITY_SIDECAR_UI_TOKEN:-}}\"\n}} > '{}' && mv '{}' '{}'\n",
             marker_tmp.display(),
             marker_tmp.display(),
             marker_path.display()
@@ -1075,8 +1071,8 @@ async fn launch_after_exit_waits_for_dummy_pid_releases_owned_lock_and_launches_
         "missing GOOGLE_GEMINI_BASE_URL in marker: {marker_contents:?}"
     );
     assert!(
-        marker_lines.contains(&"AGY_COMPANION_PARENT_HYBRID_ACTIVE=1"),
-        "missing AGY_COMPANION_PARENT_HYBRID_ACTIVE=1 in marker: {marker_contents:?}"
+        marker_lines.contains(&"ANTIBUDDY_PARENT_HYBRID_ACTIVE=1"),
+        "missing ANTIBUDDY_PARENT_HYBRID_ACTIVE=1 in marker: {marker_contents:?}"
     );
     assert!(
         marker_lines.contains(&"ANTIGRAVITY_SIDECAR_WEB_PORT="),

@@ -108,7 +108,7 @@ function formatVersionPopoverCopy(
     return {
       statusText: "Disabled by env",
       statusTone: "muted",
-      subText: "Disabled by AGY_COMPANION_NO_UPDATE_CHECK (or CI)",
+      subText: "Disabled by ANTIBUDDY_NO_UPDATE_CHECK (or CI)",
     };
   }
 
@@ -417,7 +417,7 @@ export function createUpdateHeaderController(
   versionPopover.id = "version-popover";
   versionPopover.setAttribute("popover", "auto");
   versionPopover.setAttribute("role", "region");
-  versionPopover.setAttribute("aria-label", "Companion version");
+  versionPopover.setAttribute("aria-label", "AntiBuddy version");
 
   const verPopHead = el("div", "ver-pop-head");
   const verPopMeta = el("div", "hdr-pop-meta");
@@ -535,7 +535,7 @@ export function createUpdateHeaderController(
         current_version: renderState.snapshot?.binary_version || "",
         latest_version: null,
         can_one_click_upgrade: true,
-        fallback_command: "npx -y agy-companion@latest install",
+        fallback_command: "npx -y antibuddy@latest install",
         checked_at_ms: null,
         error: null,
         checking: false,

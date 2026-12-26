@@ -9,29 +9,29 @@ use companion_core::fs_safe::{FsError, SymlinkPolicy, read_regular_file_bounded}
 
 use crate::BINARY_NAME;
 
-pub const PLUGIN_DIR_ENV: &str = "AGY_COMPANION_PLUGIN_DIR";
+pub const PLUGIN_DIR_ENV: &str = "ANTIBUDDY_PLUGIN_DIR";
 pub const PLUGINS_DIR_ENV: &str = "AGY_PLUGINS_DIR";
-pub const BIN_OVERRIDE_ENV: &str = "AGY_COMPANION_BIN";
+pub const BIN_OVERRIDE_ENV: &str = "ANTIBUDDY_BIN";
 pub const EXECUTABLE_DATA_DIR_ENV: &str = "ANTIGRAVITY_EXECUTABLE_DATA_DIR";
 pub const MAX_PLUGIN_MANIFEST_BYTES: u64 = 64 * 1024;
 pub const DEFAULT_PLUGIN_POLL_INTERVAL: Duration = Duration::from_secs(2);
 
 #[cfg(debug_assertions)]
-pub const TEST_PLUGIN_POLL_MS_ENV: &str = "AGY_COMPANION_TEST_PLUGIN_POLL_MS";
+pub const TEST_PLUGIN_POLL_MS_ENV: &str = "ANTIBUDDY_TEST_PLUGIN_POLL_MS";
 
-const PLUGIN_NAME: &str = "agy-companion";
+const PLUGIN_NAME: &str = "antibuddy";
 const VERSION_PROBE_TIMEOUT: Duration = Duration::from_secs(2);
 const VERSION_PROBE_POLL_STEP: Duration = Duration::from_millis(10);
 const MAX_VERSION_STDOUT_BYTES: u64 = 256;
 const MAX_PROBE_CACHE_ENTRIES: usize = 64;
 
 #[cfg(windows)]
-const BIN_FILENAME: &str = "agy-companion.exe";
+const BIN_FILENAME: &str = "antibuddy.exe";
 #[cfg(not(windows))]
-const BIN_FILENAME: &str = "agy-companion";
+const BIN_FILENAME: &str = "antibuddy";
 
 /// Returns the effective plugin-manifest polling interval (`2s` in release builds;
-/// optionally overridable via `AGY_COMPANION_TEST_PLUGIN_POLL_MS` in debug builds).
+/// optionally overridable via `ANTIBUDDY_TEST_PLUGIN_POLL_MS` in debug builds).
 pub fn resolve_plugin_poll_interval() -> Duration {
     #[cfg(debug_assertions)]
     {
@@ -72,9 +72,9 @@ fn validate_env_path(raw: &str) -> Option<PathBuf> {
 /// Pure, testable plugin directory resolver with S6 path validation.
 ///
 /// Precedence:
-/// 1. `AGY_COMPANION_PLUGIN_DIR` (if set & non-empty; invalid value fails closed to `None`)
-/// 2. `AGY_PLUGINS_DIR/agy-companion` (if set & non-empty; invalid value fails closed to `None`)
-/// 3. `default_plugins_dir/agy-companion`
+/// 1. `ANTIBUDDY_PLUGIN_DIR` (if set & non-empty; invalid value fails closed to `None`)
+/// 2. `AGY_PLUGINS_DIR/antibuddy` (if set & non-empty; invalid value fails closed to `None`)
+/// 3. `default_plugins_dir/antibuddy`
 pub(crate) fn resolve_plugin_dir_from(
     plugin_dir_env: Option<&str>,
     plugins_dir_env: Option<&str>,
@@ -93,9 +93,9 @@ pub(crate) fn resolve_plugin_dir_from(
     default_plugins_dir.map(|dir| dir.join(PLUGIN_NAME))
 }
 
-/// Resolves the active `agy-companion` plugin directory using S6-validated precedence:
-/// `AGY_COMPANION_PLUGIN_DIR` -> `AGY_PLUGINS_DIR/agy-companion` ->
-/// `companion_core::default_plugins_dir()/agy-companion`.
+/// Resolves the active `antibuddy` plugin directory using S6-validated precedence:
+/// `ANTIBUDDY_PLUGIN_DIR` -> `AGY_PLUGINS_DIR/antibuddy` ->
+/// `companion_core::default_plugins_dir()/antibuddy`.
 pub fn resolve_plugin_dir() -> Option<PathBuf> {
     let plugin_dir_env = std::env::var(PLUGIN_DIR_ENV).ok();
     let plugins_dir_env = std::env::var(PLUGINS_DIR_ENV).ok();
@@ -267,12 +267,12 @@ pub(crate) struct CandidateDiscoveryInputs<'a> {
 }
 
 /// Collects deduplicated local candidate binary paths in trust & parity order with
-/// `run-companion.sh`:
-/// 1. `AGY_COMPANION_BIN`
-/// 2. Dev sibling `<repo>/target/{debug,release}/agy-companion` (newer mtime first)
+/// `run-antibuddy.sh`:
+/// 1. `ANTIBUDDY_BIN`
+/// 2. Dev sibling `<repo>/target/{debug,release}/antibuddy` (newer mtime first)
 /// 3. Startup-captured `current_exe()`
-/// 4. `companion_core::default_data_dir()/bin/agy-companion`
-/// 5. `${ANTIGRAVITY_EXECUTABLE_DATA_DIR}/bin/agy-companion`
+/// 4. `companion_core::default_data_dir()/bin/antibuddy`
+/// 5. `${ANTIGRAVITY_EXECUTABLE_DATA_DIR}/bin/antibuddy`
 /// 6. `$PATH`
 pub(crate) fn collect_candidate_binaries_from(
     inputs: CandidateDiscoveryInputs<'_>,
@@ -341,7 +341,7 @@ pub fn collect_candidate_binaries(
     })
 }
 
-/// Parses trimmed `--version` stdout (`"agy-companion <version>"`).
+/// Parses trimmed `--version` stdout (`"antibuddy <version>"`).
 pub(crate) fn parse_cli_version_output(stdout: &str) -> Option<String> {
     let trimmed = stdout.trim();
     let prefix = format!("{BINARY_NAME} ");
@@ -374,9 +374,9 @@ fn probe_binary_version_with_timeout(candidate: &Path, timeout: Duration) -> Pro
     // Scrub proxy, sidecar, LS, plugin, and debug test env vars before probing.
     cmd.env_remove("CLOUD_CODE_URL")
         .env_remove("GOOGLE_GEMINI_BASE_URL")
-        .env_remove("AGY_COMPANION_HOOK_ACTIVE")
+        .env_remove("ANTIBUDDY_HOOK_ACTIVE")
         .env_remove(companion_core::integration::PARENT_HYBRID_ACTIVE_ENV)
-        .env_remove("AGY_COMPANION_INJECTED_URL")
+        .env_remove("ANTIBUDDY_INJECTED_URL")
         .env_remove("JETSKI_MCP_ENV_RESTORE_PREFIX")
         .env_remove("JETSKI_MCP_ENV_RESTORE_VARS")
         .env_remove(crate::sidecar_ui::SIDECAR_WEB_PORT_ENV)
@@ -458,7 +458,7 @@ impl BinaryVersionProbeCache {
     }
 
     /// Probes `candidates` in order and returns the first regular executable whose
-    /// `--version` output equals `format!("agy-companion {target_version}")`.
+    /// `--version` output equals `format!("antibuddy {target_version}")`.
     pub fn find_matching_binary(
         &mut self,
         candidates: &[PathBuf],
@@ -571,31 +571,31 @@ mod tests {
     #[test]
     fn parse_cli_version_output_requires_exact_prefix_and_valid_version() {
         assert_eq!(
-            parse_cli_version_output("agy-companion 0.0.4\n"),
+            parse_cli_version_output("antibuddy 0.0.4\n"),
             Some("0.0.4".to_string())
         );
         assert_eq!(
-            parse_cli_version_output("agy-companion 0.0.4-rc.1"),
+            parse_cli_version_output("antibuddy 0.0.4-rc.1"),
             Some("0.0.4-rc.1".to_string())
         );
         assert_eq!(
-            parse_cli_version_output("agy-companion 0.1.0-dev.0\n"),
+            parse_cli_version_output("antibuddy 0.1.0-dev.0\n"),
             Some("0.1.0-dev.0".to_string())
         );
         assert_eq!(
-            parse_cli_version_output("agy-companion 0.1.0-dev.1"),
+            parse_cli_version_output("antibuddy 0.1.0-dev.1"),
             Some("0.1.0-dev.1".to_string())
         );
         assert_eq!(
-            parse_cli_version_output("agy-companion 0.2.0-dev.0\n"),
+            parse_cli_version_output("antibuddy 0.2.0-dev.0\n"),
             Some("0.2.0-dev.0".to_string())
         );
         assert_eq!(
-            parse_cli_version_output("agy-companion 0.2.0-dev.1"),
+            parse_cli_version_output("antibuddy 0.2.0-dev.1"),
             Some("0.2.0-dev.1".to_string())
         );
         assert_eq!(parse_cli_version_output("other-bin 0.0.4\n"), None);
-        assert_eq!(parse_cli_version_output("agy-companion ../0.0.4\n"), None);
+        assert_eq!(parse_cli_version_output("antibuddy ../0.0.4\n"), None);
         assert_eq!(parse_cli_version_output(""), None);
     }
 
@@ -612,11 +612,11 @@ mod tests {
         );
         assert_eq!(
             resolve_plugin_dir_from(None, Some("/custom/plugins"), Some(default_dir.clone())),
-            Some(PathBuf::from("/custom/plugins/agy-companion"))
+            Some(PathBuf::from("/custom/plugins/antibuddy"))
         );
         assert_eq!(
             resolve_plugin_dir_from(None, None, Some(default_dir.clone())),
-            Some(PathBuf::from("/default/plugins/agy-companion"))
+            Some(PathBuf::from("/default/plugins/antibuddy"))
         );
         // S6 fail-closed: invalid traversal in explicit env must NOT fall back to default.
         assert_eq!(
@@ -641,11 +641,8 @@ mod tests {
 
         // Valid manifest -> Valid("0.0.4")
         let manifest_path = temp.path().join("plugin.json");
-        fs::write(
-            &manifest_path,
-            r#"{"name":"agy-companion","version":"0.0.4"}"#,
-        )
-        .expect("write valid manifest");
+        fs::write(&manifest_path, r#"{"name":"antibuddy","version":"0.0.4"}"#)
+            .expect("write valid manifest");
         assert_eq!(
             read_plugin_manifest_version(temp.path()),
             PluginManifestRead::Valid("0.0.4".to_string())
@@ -661,9 +658,9 @@ mod tests {
 
         // Path traversal / empty / whitespace version / malformed JSON -> Invalid
         for bad_json in [
-            r#"{"name":"agy-companion","version":"../0.0.4"}"#,
-            r#"{"name":"agy-companion","version":""}"#,
-            r#"{"name":"agy-companion","version":"   "}"#,
+            r#"{"name":"antibuddy","version":"../0.0.4"}"#,
+            r#"{"name":"antibuddy","version":""}"#,
+            r#"{"name":"antibuddy","version":"   "}"#,
             "{not-json",
         ] {
             fs::write(&manifest_path, bad_json).expect("write bad manifest");
@@ -676,7 +673,7 @@ mod tests {
 
         // Oversized (> 64 KiB) -> Invalid
         let oversized = format!(
-            r#"{{"name":"agy-companion","version":"0.0.4","pad":"{}"}}"#,
+            r#"{{"name":"antibuddy","version":"0.0.4","pad":"{}"}}"#,
             "a".repeat(MAX_PLUGIN_MANIFEST_BYTES as usize + 64)
         );
         fs::write(&manifest_path, oversized).expect("write oversized");
@@ -690,8 +687,7 @@ mod tests {
         {
             use std::os::unix::fs::symlink;
             let target = temp.path().join("real_manifest.json");
-            fs::write(&target, r#"{"name":"agy-companion","version":"0.0.5"}"#)
-                .expect("write target");
+            fs::write(&target, r#"{"name":"antibuddy","version":"0.0.5"}"#).expect("write target");
             fs::remove_file(&manifest_path).expect("remove old manifest");
             symlink(&target, &manifest_path).expect("symlink manifest");
             assert_eq!(
@@ -704,7 +700,7 @@ mod tests {
             fs::create_dir(&real_dir).expect("create real_dir");
             fs::write(
                 real_dir.join("plugin.json"),
-                r#"{"name":"agy-companion","version":"0.0.6"}"#,
+                r#"{"name":"antibuddy","version":"0.0.6"}"#,
             )
             .expect("write real_dir manifest");
             let linked_dir = temp.path().join("linked_plugin_dir");
@@ -802,7 +798,7 @@ mod tests {
             use std::os::unix::fs::symlink;
             let plugins_root = temp.path().join("plugins");
             fs::create_dir_all(&plugins_root).expect("mkdir plugins");
-            let linked_plugin = plugins_root.join("agy-companion");
+            let linked_plugin = plugins_root.join("antibuddy");
             symlink(&plugin_dir, &linked_plugin).expect("symlink plugin dir");
             let linked_dev = dev_checkout_candidates(&linked_plugin);
             assert_eq!(linked_dev, vec![expected_debug, expected_release]);
@@ -815,8 +811,8 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
 
         let temp = TempDir::new().expect("tempdir");
-        let fake_bin = temp.path().join("agy-companion");
-        fs::write(&fake_bin, "#!/bin/sh\necho 'agy-companion 0.0.3'\n").expect("write v3");
+        let fake_bin = temp.path().join("antibuddy");
+        fs::write(&fake_bin, "#!/bin/sh\necho 'antibuddy 0.0.3'\n").expect("write v3");
         fs::set_permissions(&fake_bin, fs::Permissions::from_mode(0o755)).expect("chmod");
 
         let mut cache = BinaryVersionProbeCache::new();
@@ -831,11 +827,7 @@ mod tests {
         assert_eq!(cache.probe_invocations, 1);
 
         // Update file with different length (and newer mtime) -> invalidates cache -> matches!
-        fs::write(
-            &fake_bin,
-            "#!/bin/sh\n# upgraded\necho 'agy-companion 0.0.4'\n",
-        )
-        .expect("write v4");
+        fs::write(&fake_bin, "#!/bin/sh\n# upgraded\necho 'antibuddy 0.0.4'\n").expect("write v4");
         fs::set_permissions(&fake_bin, fs::Permissions::from_mode(0o755)).expect("chmod");
 
         assert_eq!(
@@ -860,7 +852,7 @@ mod tests {
         for ver in ["0.1.0-dev.0", "0.1.0-dev.1", "0.2.0-dev.0", "0.2.0-dev.1"] {
             fs::write(
                 &manifest_path,
-                format!(r#"{{"name":"agy-companion","version":"{ver}"}}"#),
+                format!(r#"{{"name":"antibuddy","version":"{ver}"}}"#),
             )
             .expect("write dev manifest");
             assert_eq!(
@@ -911,8 +903,8 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
 
         let temp = TempDir::new().expect("tempdir");
-        let fake_bin = temp.path().join("agy-companion");
-        fs::write(&fake_bin, "#!/bin/sh\necho 'agy-companion 0.2.0-dev.0'\n").expect("write dev.0");
+        let fake_bin = temp.path().join("antibuddy");
+        fs::write(&fake_bin, "#!/bin/sh\necho 'antibuddy 0.2.0-dev.0'\n").expect("write dev.0");
         fs::set_permissions(&fake_bin, fs::Permissions::from_mode(0o755)).expect("chmod");
 
         let mut cache = BinaryVersionProbeCache::new();
@@ -933,7 +925,7 @@ mod tests {
         // Rewrite with different byte length so cache invalidates even within the same 1s mtime.
         fs::write(
             &fake_bin,
-            "#!/bin/sh\n# upgraded to 0.2.0-dev.1\necho 'agy-companion 0.2.0-dev.1'\n",
+            "#!/bin/sh\n# upgraded to 0.2.0-dev.1\necho 'antibuddy 0.2.0-dev.1'\n",
         )
         .expect("write dev.1");
         fs::set_permissions(&fake_bin, fs::Permissions::from_mode(0o755)).expect("chmod");
@@ -952,7 +944,7 @@ mod tests {
         // Promote to final 0.2.0 (distinct byte length) -> invalidates cache and matches final.
         fs::write(
             &fake_bin,
-            "#!/bin/sh\n# promoted to final release 0.2.0\necho 'agy-companion 0.2.0'\n",
+            "#!/bin/sh\n# promoted to final release 0.2.0\necho 'antibuddy 0.2.0'\n",
         )
         .expect("write 0.2.0");
         fs::set_permissions(&fake_bin, fs::Permissions::from_mode(0o755)).expect("chmod");
@@ -965,12 +957,9 @@ mod tests {
         assert_eq!(cache.probe_invocations, 3);
 
         // Also cover 0.1.0-dev.0 -> 0.1.0-dev.1 transition on a second candidate binary.
-        let fake_bin_01 = temp.path().join("agy-companion-01");
-        fs::write(
-            &fake_bin_01,
-            "#!/bin/sh\necho 'agy-companion 0.1.0-dev.0'\n",
-        )
-        .expect("write 0.1.0-dev.0");
+        let fake_bin_01 = temp.path().join("antibuddy-01");
+        fs::write(&fake_bin_01, "#!/bin/sh\necho 'antibuddy 0.1.0-dev.0'\n")
+            .expect("write 0.1.0-dev.0");
         fs::set_permissions(&fake_bin_01, fs::Permissions::from_mode(0o755)).expect("chmod");
         let candidates_01 = vec![fake_bin_01.clone()];
 
@@ -986,7 +975,7 @@ mod tests {
 
         fs::write(
             &fake_bin_01,
-            "#!/bin/sh\n# upgraded to 0.1.0-dev.1\necho 'agy-companion 0.1.0-dev.1'\n",
+            "#!/bin/sh\n# upgraded to 0.1.0-dev.1\necho 'antibuddy 0.1.0-dev.1'\n",
         )
         .expect("write 0.1.0-dev.1");
         fs::set_permissions(&fake_bin_01, fs::Permissions::from_mode(0o755)).expect("chmod");
@@ -1001,8 +990,8 @@ mod tests {
     #[test]
     fn probe_cache_does_not_cache_timeouts_but_caches_resolved_none_and_matches() {
         let temp = TempDir::new().expect("tempdir");
-        let timed_out_then_ok = temp.path().join("agy-companion-slow");
-        let broken_bin = temp.path().join("agy-companion-broken");
+        let timed_out_then_ok = temp.path().join("antibuddy-slow");
+        let broken_bin = temp.path().join("antibuddy-broken");
         fs::write(&timed_out_then_ok, b"binary-1").expect("write slow");
         fs::write(&broken_bin, b"binary-2").expect("write broken");
         #[cfg(unix)]
@@ -1103,8 +1092,8 @@ mod tests {
         assert_eq!(BinaryFingerprint::capture(temp.path()), None);
 
         // Non-executable regular file (0o644) -> None.
-        let bin = temp.path().join("agy-companion");
-        fs::write(&bin, "#!/bin/sh\necho 'agy-companion 0.2.0'\n").expect("write bin");
+        let bin = temp.path().join("antibuddy");
+        fs::write(&bin, "#!/bin/sh\necho 'antibuddy 0.2.0'\n").expect("write bin");
         fs::set_permissions(&bin, fs::Permissions::from_mode(0o644)).expect("chmod 644");
         assert_eq!(BinaryFingerprint::capture(&bin), None);
 
@@ -1114,13 +1103,13 @@ mod tests {
         assert_eq!(fp1.len, fs::metadata(&bin).expect("meta").len());
 
         // Symlink to executable target -> follows symlink and captures identical fingerprint.
-        let link = temp.path().join("agy-companion-link");
+        let link = temp.path().join("antibuddy-link");
         symlink(&bin, &link).expect("symlink");
         assert_eq!(BinaryFingerprint::capture(&link), Some(fp1));
 
         // Atomic rename with identical byte length & identical mtime -> different inode -> fp2 != fp1.
-        let staged = temp.path().join("agy-companion.staged");
-        fs::write(&staged, "#!/bin/sh\necho 'agy-companion 0.2.0'\n").expect("write staged");
+        let staged = temp.path().join("antibuddy.staged");
+        fs::write(&staged, "#!/bin/sh\necho 'antibuddy 0.2.0'\n").expect("write staged");
         fs::set_permissions(&staged, fs::Permissions::from_mode(0o755)).expect("chmod staged");
         if let Some(orig_mtime) = fp1.modified {
             fs::File::options()
@@ -1147,10 +1136,10 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
 
         let temp = TempDir::new().expect("tempdir");
-        let fake_bin = temp.path().join("agy-companion");
+        let fake_bin = temp.path().join("antibuddy");
         // Both versions have exact same byte length.
-        let v3 = "#!/bin/sh\necho 'agy-companion 0.0.3'\n";
-        let v4 = "#!/bin/sh\necho 'agy-companion 0.0.4'\n";
+        let v3 = "#!/bin/sh\necho 'antibuddy 0.0.3'\n";
+        let v4 = "#!/bin/sh\necho 'antibuddy 0.0.4'\n";
         assert_eq!(v3.len(), v4.len());
 
         fs::write(&fake_bin, v3).expect("write v3");
@@ -1164,7 +1153,7 @@ mod tests {
         assert_eq!(cache.probe_invocations, 1);
 
         // Atomic replace with identical len and identical mtime, different inode.
-        let staged = temp.path().join("agy-companion.new");
+        let staged = temp.path().join("antibuddy.new");
         fs::write(&staged, v4).expect("write v4");
         fs::set_permissions(&staged, fs::Permissions::from_mode(0o755)).expect("chmod v4");
         if let Some(orig_mtime) = fp1.modified {

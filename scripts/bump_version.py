@@ -5,7 +5,7 @@ Updates:
   - Cargo.toml ([workspace.package].version)
   - Cargo.lock (workspace companion-* packages)
   - plugin/plugin.json (version)
-  - packages/npm/agy-companion/package.json (version + @agy-companion/* optionalDependencies)
+  - packages/npm/antibuddy/package.json (version + @antibuddy/* optionalDependencies)
   - packages/python/pyproject.toml ([project].version)
 
 Usage:
@@ -172,7 +172,7 @@ def bump_repo_version(
     cargo_toml = repo_root / "Cargo.toml"
     cargo_lock = repo_root / "Cargo.lock"
     plugin_json = repo_root / "plugin" / "plugin.json"
-    npm_pkg_json = repo_root / "packages" / "npm" / "agy-companion" / "package.json"
+    npm_pkg_json = repo_root / "packages" / "npm" / "antibuddy" / "package.json"
     pyproject_toml = repo_root / "packages" / "python" / "pyproject.toml"
 
     cargo_text = cargo_toml.read_text(encoding="utf-8")
@@ -202,16 +202,16 @@ def bump_repo_version(
     plugin_json.write_text(json.dumps(plugin_data, indent=2) + "\n", encoding="utf-8")
     updated_files.append("plugin/plugin.json")
 
-    # 4. packages/npm/agy-companion/package.json
+    # 4. packages/npm/antibuddy/package.json
     npm_data = json.loads(npm_pkg_json.read_text(encoding="utf-8"))
     npm_data["version"] = new_ver
     opt_deps = npm_data.get("optionalDependencies")
     if isinstance(opt_deps, dict):
         for dep_name in list(opt_deps.keys()):
-            if dep_name.startswith("@agy-companion/"):
+            if dep_name.startswith("@antibuddy/"):
                 opt_deps[dep_name] = new_ver
     npm_pkg_json.write_text(json.dumps(npm_data, indent=2) + "\n", encoding="utf-8")
-    updated_files.append("packages/npm/agy-companion/package.json")
+    updated_files.append("packages/npm/antibuddy/package.json")
 
     # 5. packages/python/pyproject.toml
     py_text = pyproject_toml.read_text(encoding="utf-8")

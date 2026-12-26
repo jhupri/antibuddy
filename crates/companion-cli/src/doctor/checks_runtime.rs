@@ -376,7 +376,7 @@ pub(super) fn check_env_checks(
     let (provider_auth_status, provider_auth_message) = if active_providers.is_empty() {
         (
             CheckStatus::Warn,
-            "no active provider credentials configured (configure Google AI Studio, sign in with OpenAI Codex, or add an Ollama or OpenCode Go API key in Antigravity Companion)"
+            "no active provider credentials configured (configure Google AI Studio, sign in with OpenAI Codex, or add an Ollama or OpenCode Go API key in AntiBuddy)"
                 .to_string(),
         )
     } else {

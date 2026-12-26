@@ -105,7 +105,7 @@ mod symlink_matrix {
             let home = temp.path().join("home");
             let xdg_config = temp.path().join("xdg_config");
             let xdg_data = temp.path().join("xdg_data");
-            let data_dir = xdg_data.join("agy-companion");
+            let data_dir = xdg_data.join("antibuddy");
             fs::create_dir_all(&home).expect("mkdir home");
             fs::create_dir_all(&xdg_config).expect("mkdir xdg_config");
 
@@ -114,7 +114,7 @@ mod symlink_matrix {
             write_victim(&victim_file);
 
             match case {
-                "cfg_dir" => symlink(&victim_dir, xdg_config.join("agy-companion")).expect("sym"),
+                "cfg_dir" => symlink(&victim_dir, xdg_config.join("antibuddy")).expect("sym"),
                 "bin_dir" => {
                     fs::create_dir_all(&data_dir).expect("mkdir data_dir");
                     symlink(&victim_dir, data_dir.join("bin")).expect("sym");
@@ -183,7 +183,7 @@ mod symlink_matrix {
         fs::create_dir_all(&home).expect("mkdir home");
         fs::create_dir_all(&plugins_dir).expect("mkdir plugins");
 
-        let cfg_path = xdg_config.join("agy-companion").join("config.json");
+        let cfg_path = xdg_config.join("antibuddy").join("config.json");
         config_with_port(free_loopback_port())
             .save_secure(&cfg_path)
             .expect("save config");
@@ -191,7 +191,7 @@ mod symlink_matrix {
         let dev_target = temp.path().join("dev_target");
         let dev_victim = dev_target.join("DO_NOT_DELETE");
         write_victim(&dev_victim);
-        let plugin_link = plugins_dir.join("agy-companion");
+        let plugin_link = plugins_dir.join("antibuddy");
         symlink(&dev_target, &plugin_link).expect("symlink dev plugin");
 
         let blocked = isolated_cli_command(&home)
@@ -254,7 +254,7 @@ mod symlink_matrix {
         let home = temp.path().join("home");
         let xdg_config = temp.path().join("xdg_config");
         let xdg_data = temp.path().join("xdg_data");
-        let data_dir = xdg_data.join("agy-companion");
+        let data_dir = xdg_data.join("antibuddy");
         fs::create_dir_all(&home).expect("mkdir home");
         fs::create_dir_all(&xdg_config).expect("mkdir xdg_config");
         fs::create_dir_all(&data_dir).expect("mkdir data_dir");
@@ -262,16 +262,16 @@ mod symlink_matrix {
         let victims = [
             (
                 "plugin",
-                temp.path().join("v_plugin/agy-companion/precious.txt"),
+                temp.path().join("v_plugin/antibuddy/precious.txt"),
             ),
-            ("bin", temp.path().join("v_bin/agy-companion")),
+            ("bin", temp.path().join("v_bin/antibuddy")),
             ("cfg", temp.path().join("v_cfg/config.json")),
             ("usage", temp.path().join("v_usage/usage.db")),
             (
                 "sidecar",
-                temp.path().join("v_sidecar/agy-companion/precious.log"),
+                temp.path().join("v_sidecar/antibuddy/precious.log"),
             ),
-            ("local_bin", temp.path().join("v_local_bin/agy-companion")),
+            ("local_bin", temp.path().join("v_local_bin/antibuddy")),
         ];
         for (_, p) in &victims {
             write_victim(p);
@@ -284,7 +284,7 @@ mod symlink_matrix {
         let sym_plugins = temp.path().join("sym_plugins");
         symlink(temp.path().join("v_plugin"), &sym_plugins).expect("sym plugins");
         symlink(temp.path().join("v_bin"), data_dir.join("bin")).expect("sym bin");
-        symlink(temp.path().join("v_cfg"), xdg_config.join("agy-companion")).expect("sym cfg");
+        symlink(temp.path().join("v_cfg"), xdg_config.join("antibuddy")).expect("sym cfg");
         symlink(temp.path().join("v_usage"), data_dir.join("usage")).expect("sym usage");
         symlink(&pid_victim, data_dir.join("proxy.pid")).expect("sym pid");
         symlink(&log_victim, data_dir.join("proxy.log")).expect("sym log");
@@ -331,7 +331,7 @@ mod symlink_matrix {
             assert_victim_intact(&log_victim, "log");
         }
 
-        // Sub-case: real xdg_config/agy-companion dir containing symlinked auth -> v_auth_victim
+        // Sub-case: real xdg_config/antibuddy dir containing symlinked auth -> v_auth_victim
         let auth_temp = TempDir::new().expect("auth_temp");
         let auth_home = auth_temp.path().join("home");
         let auth_xdg_cfg = auth_temp.path().join("xdg_config");
@@ -341,9 +341,9 @@ mod symlink_matrix {
         let auth_victim_file = auth_victim_dir.join("gemini.json");
         fs::create_dir_all(&auth_home).expect("mkdir auth_home");
         fs::create_dir_all(&auth_plugins).expect("mkdir auth_plugins");
-        fs::create_dir_all(auth_xdg_cfg.join("agy-companion")).expect("mkdir cfg");
+        fs::create_dir_all(auth_xdg_cfg.join("antibuddy")).expect("mkdir cfg");
         write_victim(&auth_victim_file);
-        let auth_symlink = auth_xdg_cfg.join("agy-companion/auth");
+        let auth_symlink = auth_xdg_cfg.join("antibuddy/auth");
         symlink(&auth_victim_dir, &auth_symlink).expect("sym auth");
 
         for dry_run in [true, false] {
@@ -379,7 +379,7 @@ mod symlink_matrix {
             assert_victim_intact(&auth_victim_file, "uninstall --purge symlinked auth/");
         }
 
-        // Clean install removes its own ~/.local/bin/agy-companion symlink on uninstall.
+        // Clean install removes its own ~/.local/bin/antibuddy symlink on uninstall.
         let clean_temp = TempDir::new().expect("tempdir");
         let clean_home = clean_temp.path().join("home");
         let clean_cfg_dir = clean_temp.path().join("xdg_config");
@@ -387,7 +387,7 @@ mod symlink_matrix {
         let clean_plugins = clean_temp.path().join("plugins");
         fs::create_dir_all(&clean_home).expect("mkdir clean home");
         config_with_port(free_loopback_port())
-            .save_secure(&clean_cfg_dir.join("agy-companion/config.json"))
+            .save_secure(&clean_cfg_dir.join("antibuddy/config.json"))
             .expect("save clean cfg");
 
         let inst = isolated_cli_command(&clean_home)
@@ -405,7 +405,7 @@ mod symlink_matrix {
             .expect("clean install");
         assert_eq!(inst.status.code(), Some(0));
         assert!(
-            fs::symlink_metadata(clean_home.join(".local/bin/agy-companion"))
+            fs::symlink_metadata(clean_home.join(".local/bin/antibuddy"))
                 .unwrap()
                 .file_type()
                 .is_symlink()
@@ -425,7 +425,7 @@ mod symlink_matrix {
         assert_eq!(uninst.status.code(), Some(0));
         let rep: Value = serde_json::from_slice(&uninst.stdout).expect("parse clean uninstall");
         assert_eq!(rep["local_bin_symlink_removed"], true);
-        assert!(fs::symlink_metadata(clean_home.join(".local/bin/agy-companion")).is_err());
+        assert!(fs::symlink_metadata(clean_home.join(".local/bin/antibuddy")).is_err());
     }
 
     /// Surface 3 (`integration`): refuses symlinked data dir, symlink/FIFO leaf `env.sh`, and
@@ -443,7 +443,7 @@ mod symlink_matrix {
         fs::set_permissions(&victim_dir, fs::Permissions::from_mode(0o755)).expect("chmod 0755");
         let victim_env = victim_dir.join(ENV_SCRIPT_FILENAME);
         write_victim(&victim_env);
-        symlink(&victim_dir, xdg_data.join("agy-companion")).expect("symlink data_dir");
+        symlink(&victim_dir, xdg_data.join("antibuddy")).expect("symlink data_dir");
 
         let rc_path = home.join(".zlogin");
         let rc_before = format!(
@@ -474,7 +474,7 @@ mod symlink_matrix {
             let t = TempDir::new().expect("tempdir");
             let h = t.path().join("home");
             let xd = t.path().join("xdg_data");
-            let dd = xd.join("agy-companion");
+            let dd = xd.join("antibuddy");
             fs::create_dir_all(&h).expect("mkdir h");
             fs::create_dir_all(&dd).expect("mkdir dd");
             let v_leaf = t.path().join("victim_leaf");
@@ -672,7 +672,7 @@ mod symlink_matrix {
         }
     }
 
-    /// Surface 6 (`sidecar_ui`): fails closed without hanging when `AGY_COMPANION_UI_HTML` points
+    /// Surface 6 (`sidecar_ui`): fails closed without hanging when `ANTIBUDDY_UI_HTML` points
     /// to a FIFO.
     #[tokio::test]
     async fn matrix_sidecar_ui_rejects_fifo_ui_html_override_without_hanging() {
@@ -700,7 +700,7 @@ mod symlink_matrix {
                     .args(["--port", &p.to_string()])
                     .env("ANTIGRAVITY_SIDECAR_WEB_PORT", sidecar_port.to_string())
                     .env("ANTIGRAVITY_SIDECAR_UI_TOKEN", "fifo-test-tok")
-                    .env("AGY_COMPANION_UI_HTML", &fifo_html);
+                    .env("ANTIBUDDY_UI_HTML", &fifo_html);
                 cmd
             })
             .await;
@@ -712,7 +712,7 @@ mod symlink_matrix {
                 .send(),
         )
         .await
-        .expect("sidecar UI GET / must not hang on FIFO AGY_COMPANION_UI_HTML")
+        .expect("sidecar UI GET / must not hang on FIFO ANTIBUDDY_UI_HTML")
         .expect("http response");
         assert_eq!(
             resp.status(),
@@ -812,7 +812,7 @@ mod symlink_matrix {
         let temp = TempDir::new().expect("tempdir");
         let home = temp.path().join("home");
         let victim_fish = temp.path().join("victim_fish");
-        let fish_snippet = victim_fish.join("conf.d/agy-companion.fish");
+        let fish_snippet = victim_fish.join("conf.d/antibuddy.fish");
         fs::create_dir_all(home.join(".config")).expect("mkdir .config");
         fs::create_dir_all(fish_snippet.parent().unwrap()).expect("mkdir conf.d");
         let content = format!(
@@ -839,7 +839,7 @@ mod symlink_matrix {
         assert!(rep["rc_deleted"].as_array().unwrap().is_empty());
         assert!(rep["rc_modified"].as_array().unwrap().is_empty());
         let expected_rc = home
-            .join(".config/fish/conf.d/agy-companion.fish")
+            .join(".config/fish/conf.d/antibuddy.fish")
             .to_string_lossy()
             .into_owned();
         assert!(
@@ -863,8 +863,8 @@ mod symlink_matrix {
 
         let victim_local = temp.path().join("victim_local");
         let victim_cfg = temp.path().join("victim_cfg");
-        let v_local_file = victim_local.join("share/agy-companion/usage/usage.db");
-        let v_cfg_file = victim_cfg.join("agy-companion/config.json");
+        let v_local_file = victim_local.join("share/antibuddy/usage/usage.db");
+        let v_cfg_file = victim_cfg.join("antibuddy/config.json");
         write_victim(&v_local_file);
         write_victim(&v_cfg_file);
         symlink(&victim_local, home.join(".local")).expect("sym .local");
@@ -924,7 +924,7 @@ mod symlink_matrix {
         symlink(&relocated_gemini, home.join(".gemini")).expect("symlink .gemini");
 
         config_with_port(free_loopback_port())
-            .save_secure(&xdg_config.join("agy-companion/config.json"))
+            .save_secure(&xdg_config.join("antibuddy/config.json"))
             .expect("save config");
 
         let inst = isolated_cli_command(&home)
@@ -948,7 +948,7 @@ mod symlink_matrix {
         assert_eq!(inst_rep["ok"], true);
         assert!(
             relocated_gemini
-                .join("config/plugins/agy-companion/plugin.json")
+                .join("config/plugins/antibuddy/plugin.json")
                 .is_file(),
             "plugin bundle must be installed inside relocated .gemini"
         );
@@ -962,7 +962,7 @@ mod symlink_matrix {
         assert_victim_intact(&unrelated, "install with symlinked .gemini");
 
         // Create companion sidecar_data under the relocated ~/.gemini and verify uninstall --purge.
-        let sidecar_dir = relocated_gemini.join("antigravity/sidecar_data/agy-companion");
+        let sidecar_dir = relocated_gemini.join("antigravity/sidecar_data/antibuddy");
         fs::create_dir_all(&sidecar_dir).expect("mkdir sidecar_data");
         fs::write(sidecar_dir.join("proxy.log"), "ok\n").expect("write sidecar log");
 
@@ -983,14 +983,12 @@ mod symlink_matrix {
         assert_eq!(uninst_rep["ok"], true);
         assert_eq!(uninst_rep["plugin_dir_removed"], true);
         assert!(
-            !relocated_gemini
-                .join("config/plugins/agy-companion")
-                .exists(),
+            !relocated_gemini.join("config/plugins/antibuddy").exists(),
             "plugin dir must be removed"
         );
         assert!(
             !sidecar_dir.exists(),
-            "sidecar_data/agy-companion must be purged"
+            "sidecar_data/antibuddy must be purged"
         );
         assert!(
             fs::symlink_metadata(home.join(".gemini"))
@@ -1003,7 +1001,7 @@ mod symlink_matrix {
 
         // Beneath a symlinked ~/.gemini, a symlinked sidecar_data intermediate must STILL be refused.
         let sidecar_victim_dir = temp.path().join("sidecar_victim");
-        let sidecar_victim_file = sidecar_victim_dir.join("agy-companion/precious.log");
+        let sidecar_victim_file = sidecar_victim_dir.join("antibuddy/precious.log");
         write_victim(&sidecar_victim_file);
         fs::remove_dir_all(relocated_gemini.join("antigravity/sidecar_data"))
             .expect("rm empty sidecar_data");

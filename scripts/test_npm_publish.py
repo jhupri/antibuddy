@@ -43,16 +43,16 @@ def _make_fake_repo(root: pathlib.Path, version: str = "0.2.0") -> None:
         encoding="utf-8",
     )
     (root / "LICENSE").write_text("Apache-2.0\n", encoding="utf-8")
-    (root / "README.md").write_text("# agy-companion\n", encoding="utf-8")
+    (root / "README.md").write_text("# antibuddy\n", encoding="utf-8")
 
-    npm_pkg = root / "packages" / "npm" / "agy-companion"
+    npm_pkg = root / "packages" / "npm" / "antibuddy"
     (npm_pkg / "bin").mkdir(parents=True, exist_ok=True)
     (npm_pkg / "test").mkdir(parents=True, exist_ok=True)
     (npm_pkg / "package.json").write_text(
-        json.dumps({"name": "agy-companion", "version": version}, indent=2) + "\n",
+        json.dumps({"name": "antibuddy", "version": version}, indent=2) + "\n",
         encoding="utf-8",
     )
-    (npm_pkg / "bin" / "agy-companion.js").write_text("#!/usr/bin/env node\n", encoding="utf-8")
+    (npm_pkg / "bin" / "antibuddy.js").write_text("#!/usr/bin/env node\n", encoding="utf-8")
     (npm_pkg / "test" / "shim.test.js").write_text("// should not be staged\n", encoding="utf-8")
 
     # Copy real generate-platform-pkgs.mjs so staging tests exercise the real generator.
@@ -140,7 +140,7 @@ class ClassifyFailureTests(unittest.TestCase):
             ("npm ERR! code E409\nnpm ERR! 409 Conflict", "staged"),
             (
                 "npm error code E403\n"
-                "npm error 403 Forbidden - PUT https://registry.npmjs.org/agy-companion - "
+                "npm error 403 Forbidden - PUT https://registry.npmjs.org/antibuddy - "
                 "Two-factor authentication is required",
                 "forbidden",
             ),
@@ -211,11 +211,11 @@ class StagingTests(unittest.TestCase):
 
             bin_linux = root / "bin-linux"
             bin_linux.mkdir()
-            (bin_linux / "agy-companion").write_bytes(b"ELF-FAKE")
+            (bin_linux / "antibuddy").write_bytes(b"ELF-FAKE")
 
             bin_win = root / "bin-win"
             bin_win.mkdir()
-            (bin_win / "agy-companion.exe").write_bytes(b"MZ-FAKE")
+            (bin_win / "antibuddy.exe").write_bytes(b"MZ-FAKE")
 
             out_dir = root / "platforms"
             staged_linux = npub.stage_platform(
@@ -228,7 +228,7 @@ class StagingTests(unittest.TestCase):
             self.assertTrue((staged_linux / "package.json").is_file())
             self.assertTrue((staged_linux / "README.md").is_file())
             self.assertTrue((staged_linux / "LICENSE").is_file())
-            exe_linux = staged_linux / "bin" / "agy-companion"
+            exe_linux = staged_linux / "bin" / "antibuddy"
             self.assertEqual(exe_linux.read_bytes(), b"ELF-FAKE")
             if os.name != "nt":
                 self.assertEqual(stat.S_IMODE(exe_linux.stat().st_mode), 0o755)
@@ -239,10 +239,10 @@ class StagingTests(unittest.TestCase):
                 out_dir=out_dir,
                 repo_root=repo,
             )
-            exe_win = staged_win / "bin" / "agy-companion.exe"
+            exe_win = staged_win / "bin" / "antibuddy.exe"
             self.assertEqual(exe_win.read_bytes(), b"MZ-FAKE")
             manifest = json.loads((staged_win / "package.json").read_text(encoding="utf-8"))
-            self.assertEqual(manifest["name"], "@agy-companion/win32-x64")
+            self.assertEqual(manifest["name"], "@antibuddy/win32-x64")
             self.assertEqual(manifest["version"], "0.2.1-dev.0")
 
     def test_stage_platform_rejects_invalid_target_and_missing_or_empty_binary(self) -> None:
@@ -268,7 +268,7 @@ class StagingTests(unittest.TestCase):
                     out_dir=out_dir,
                     repo_root=repo,
                 )
-            (bin_dir / "agy-companion").write_bytes(b"")
+            (bin_dir / "antibuddy").write_bytes(b"")
             with self.assertRaises(npub.NpmPublishError):
                 npub.stage_platform(
                     target="linux-x64",
@@ -279,7 +279,7 @@ class StagingTests(unittest.TestCase):
             if os.name != "nt":
                 real_bin = root / "real-bin"
                 real_bin.write_bytes(b"ELF")
-                sym_bin = bin_dir / "agy-companion"
+                sym_bin = bin_dir / "antibuddy"
                 sym_bin.unlink()
                 sym_bin.symlink_to(real_bin)
                 with self.assertRaises(npub.NpmPublishError):
@@ -302,7 +302,7 @@ class StagingTests(unittest.TestCase):
             self.assertTrue((out_dir / "package.json").is_file())
             self.assertTrue((out_dir / "README.md").is_file())
             self.assertTrue((out_dir / "LICENSE").is_file())
-            js_bin = out_dir / "bin" / "agy-companion.js"
+            js_bin = out_dir / "bin" / "antibuddy.js"
             self.assertTrue(js_bin.is_file())
             if os.name != "nt":
                 self.assertEqual(stat.S_IMODE(js_bin.stat().st_mode), 0o755)
@@ -322,7 +322,7 @@ class TarballProbeTests(unittest.TestCase):
             return statuses.pop(0)
 
         ok = npub.tarball_ok(
-            "@agy-companion/linux-x64",
+            "@antibuddy/linux-x64",
             "0.2.0",
             registry=npub.DEFAULT_REGISTRY,
             run_cmd=fake_run,
@@ -336,7 +336,7 @@ class TarballProbeTests(unittest.TestCase):
     def test_tarball_ok_fails_on_missing_url_or_repeated_500(self) -> None:
         clock = FakeClock()
         ok_missing = npub.tarball_ok(
-            "@agy-companion/linux-x64",
+            "@antibuddy/linux-x64",
             "0.2.0",
             registry=npub.DEFAULT_REGISTRY,
             run_cmd=lambda _a, _e: npub.CmdResult(0, "", ""),
@@ -347,7 +347,7 @@ class TarballProbeTests(unittest.TestCase):
         self.assertFalse(ok_missing)
 
         ok_500 = npub.tarball_ok(
-            "@agy-companion/linux-x64",
+            "@antibuddy/linux-x64",
             "0.2.0",
             registry=npub.DEFAULT_REGISTRY,
             run_cmd=lambda _a, _e: npub.CmdResult(0, "https://registry.npmjs.org/x.tgz\n", ""),
@@ -362,7 +362,7 @@ class TarballProbeTests(unittest.TestCase):
         clock = FakeClock()
         with self.assertRaises(npub.NpmPublishError):
             npub.tarball_ok(
-                "@agy-companion/linux-x64",
+                "@antibuddy/linux-x64",
                 "0.2.0",
                 registry=npub.DEFAULT_REGISTRY,
                 run_cmd=lambda _a, _e: npub.CmdResult(0, "http://evil.example.com/x.tgz\n", ""),
@@ -377,7 +377,7 @@ class PublishPlatformTests(unittest.TestCase):
     def _make_pkg_dir(self, root: pathlib.Path) -> pathlib.Path:
         pkg_dir = root / "linux-x64"
         pkg_dir.mkdir(parents=True, exist_ok=True)
-        (pkg_dir / "package.json").write_text('{"name":"@agy-companion/linux-x64"}', encoding="utf-8")
+        (pkg_dir / "package.json").write_text('{"name":"@antibuddy/linux-x64"}', encoding="utf-8")
         return pkg_dir
 
     def test_publish_platform_happy_path_with_staged_delay_and_poll_floor(self) -> None:
@@ -397,7 +397,7 @@ class PublishPlatformTests(unittest.TestCase):
                     field = argv[3]
                     if field == "dist-tags.latest":
                         return npub.CmdResult(0, "0.2.0\n", "")
-                    if pkg_arg == "@agy-companion/linux-x64@0.2.1":
+                    if pkg_arg == "@antibuddy/linux-x64@0.2.1":
                         if not state["published"]:
                             return npub.CmdResult(1, "", "E404")
                         if field == "version":
@@ -408,12 +408,12 @@ class PublishPlatformTests(unittest.TestCase):
                         if field == "dist.tarball":
                             return npub.CmdResult(
                                 0,
-                                "https://registry.npmjs.org/@agy-companion/linux-x64/-/linux-x64-0.2.1.tgz\n",
+                                "https://registry.npmjs.org/@antibuddy/linux-x64/-/linux-x64-0.2.1.tgz\n",
                                 "",
                             )
                 if argv[:2] == ["npm", "publish"]:
                     state["published"] = True
-                    return npub.CmdResult(0, "+ @agy-companion/linux-x64@0.2.1\n", "")
+                    return npub.CmdResult(0, "+ @antibuddy/linux-x64@0.2.1\n", "")
                 raise AssertionError(f"Unexpected cmd: {argv}")
 
             out = io.StringIO()
@@ -473,7 +473,7 @@ class PublishPlatformTests(unittest.TestCase):
             )
             self.assertEqual(rc, 0)
             self.assertEqual(publish_calls, 0)
-            self.assertIn("Skipping @agy-companion/linux-x64@0.2.1", out.getvalue())
+            self.assertIn("Skipping @antibuddy/linux-x64@0.2.1", out.getvalue())
 
             # Case 2: E409 staged -> warn & continue to polling
             checks = 0
@@ -632,7 +632,7 @@ class PublishPlatformTests(unittest.TestCase):
                     if argv[3] == "dist.tarball":
                         return npub.CmdResult(0, "http://127.0.0.1:4873/x.tgz\n", "")
                 if argv[:2] == ["npm", "publish"]:
-                    return npub.CmdResult(0, "+ @agy-companion/linux-x64@0.2.1\n", "")
+                    return npub.CmdResult(0, "+ @antibuddy/linux-x64@0.2.1\n", "")
                 raise AssertionError(argv)
 
             out = io.StringIO()
@@ -657,7 +657,7 @@ class PublishMetaTests(unittest.TestCase):
     def _make_meta_dir(self, root: pathlib.Path) -> pathlib.Path:
         pkg_dir = root / "meta"
         pkg_dir.mkdir(parents=True, exist_ok=True)
-        (pkg_dir / "package.json").write_text('{"name":"agy-companion"}', encoding="utf-8")
+        (pkg_dir / "package.json").write_text('{"name":"antibuddy"}', encoding="utf-8")
         return pkg_dir
 
     def _assert_no_dist_tag_cmds(self, cmds: list[list[str]]) -> None:
@@ -682,15 +682,15 @@ class PublishMetaTests(unittest.TestCase):
                 if argv[:2] == ["npm", "publish"]:
                     state["meta_published"] = True
                     state["meta_latest"] = "0.2.1"
-                    return npub.CmdResult(0, "+ agy-companion@0.2.1\n", "")
+                    return npub.CmdResult(0, "+ antibuddy@0.2.1\n", "")
                 if argv[:2] == ["npm", "view"]:
                     pkg_arg = argv[2]
                     field = argv[3]
                     self.assertNotEqual(field, "dist-tags.next")
-                    if pkg_arg == "agy-companion":
+                    if pkg_arg == "antibuddy":
                         if field == "dist-tags.latest":
                             return npub.CmdResult(0, f"{state['meta_latest']}\n", "")
-                    if pkg_arg == "agy-companion@0.2.1":
+                    if pkg_arg == "antibuddy@0.2.1":
                         if not state["meta_published"]:
                             return npub.CmdResult(1, "", "E404")
                         if field == "version":
@@ -702,9 +702,9 @@ class PublishMetaTests(unittest.TestCase):
                             )
                         if field == "dist.tarball":
                             return npub.CmdResult(
-                                0, "https://registry.npmjs.org/agy-companion/-/0.2.1.tgz\n", ""
+                                0, "https://registry.npmjs.org/antibuddy/-/0.2.1.tgz\n", ""
                             )
-                    if pkg_arg.startswith("@agy-companion/"):
+                    if pkg_arg.startswith("@antibuddy/"):
                         if field == "dist-tags.latest":
                             return npub.CmdResult(0, "0.2.1\n", "")
                         if field == "version":
@@ -729,7 +729,7 @@ class PublishMetaTests(unittest.TestCase):
             publish_cmds = [c for c in cmds if c[:2] == ["npm", "publish"]]
             self.assertEqual(len(publish_cmds), 1)
             self.assertNotIn("--tag", publish_cmds[0])
-            self.assertIn("agy-companion@0.2.1 is live on the latest dist-tag", out.getvalue())
+            self.assertIn("antibuddy@0.2.1 is live on the latest dist-tag", out.getvalue())
             self.assertNotIn("NEXT", out.getvalue())
             self.assertEqual(clock.sleeps, [60])
 
@@ -746,20 +746,20 @@ class PublishMetaTests(unittest.TestCase):
                 if argv[:2] == ["npm", "publish"]:
                     self.assertGreaterEqual(state["arm64_checks"], 2)
                     state["meta_published"] = True
-                    return npub.CmdResult(0, "+ agy-companion@0.2.1\n", "")
+                    return npub.CmdResult(0, "+ antibuddy@0.2.1\n", "")
                 if argv[:2] == ["npm", "view"]:
                     pkg_arg, field = argv[2], argv[3]
-                    if pkg_arg == "agy-companion" and field == "dist-tags.latest":
+                    if pkg_arg == "antibuddy" and field == "dist-tags.latest":
                         val = "0.2.1" if state["meta_published"] else "0.2.0"
                         return npub.CmdResult(0, f"{val}\n", "")
-                    if pkg_arg == "agy-companion@0.2.1":
+                    if pkg_arg == "antibuddy@0.2.1":
                         if not state["meta_published"]:
                             return npub.CmdResult(1, "", "E404")
                         if field == "version":
                             return npub.CmdResult(0, "0.2.1\n", "")
                         if field == "dist.tarball":
                             return npub.CmdResult(0, "https://registry.npmjs.org/meta.tgz\n", "")
-                    if pkg_arg.startswith("@agy-companion/linux-arm64@"):
+                    if pkg_arg.startswith("@antibuddy/linux-arm64@"):
                         if field == "version":
                             state["arm64_checks"] += 1
                             return (
@@ -769,7 +769,7 @@ class PublishMetaTests(unittest.TestCase):
                             )
                         if field == "dist.tarball":
                             return npub.CmdResult(0, "https://registry.npmjs.org/arm64.tgz\n", "")
-                    if pkg_arg.startswith("@agy-companion/"):
+                    if pkg_arg.startswith("@antibuddy/"):
                         if field == "dist-tags.latest":
                             return npub.CmdResult(0, "0.2.1\n", "")
                         if field == "version":
@@ -811,7 +811,7 @@ class PublishMetaTests(unittest.TestCase):
                     if field == "version":
                         return npub.CmdResult(0, "0.2.1\n", "")
                     if field == "dist.tarball":
-                        if pkg_arg.startswith("@agy-companion/win32-x64@"):
+                        if pkg_arg.startswith("@antibuddy/win32-x64@"):
                             return npub.CmdResult(0, "https://registry.npmjs.org/win32.tgz\n", "")
                         return npub.CmdResult(0, "https://registry.npmjs.org/plat.tgz\n", "")
                 raise AssertionError(argv)
@@ -836,7 +836,7 @@ class PublishMetaTests(unittest.TestCase):
                 any(c[:2] == ["npm", "publish"] for c in cmds2),
                 msg=f"Meta package must not be published when platform gate fails: {cmds2!r}",
             )
-            self.assertIn("aborting before publishing agy-companion", out2.getvalue())
+            self.assertIn("aborting before publishing antibuddy", out2.getvalue())
             self.assertIn("FAIL", out2.getvalue())
 
     def test_publish_meta_concurrent_newer_latest_warns_without_dist_tag(self) -> None:
@@ -849,13 +849,13 @@ class PublishMetaTests(unittest.TestCase):
             def fake_run(argv: list[str], env: dict[str, str]) -> npub.CmdResult:
                 cmds.append(argv)
                 if argv[:2] == ["npm", "publish"]:
-                    return npub.CmdResult(0, "+ agy-companion@0.2.1", "")
+                    return npub.CmdResult(0, "+ antibuddy@0.2.1", "")
                 if argv[:2] == ["npm", "view"]:
                     pkg_arg, field = argv[2], argv[3]
-                    if pkg_arg == "agy-companion":
+                    if pkg_arg == "antibuddy":
                         if field == "dist-tags.latest":
                             return npub.CmdResult(0, f"{state['latest']}\n", "")
-                    if pkg_arg == "agy-companion@0.2.1":
+                    if pkg_arg == "antibuddy@0.2.1":
                         state["poll"] += 1
                         if state["poll"] >= 2:
                             state["latest"] = "0.2.2"  # newer release landed concurrently!
@@ -863,7 +863,7 @@ class PublishMetaTests(unittest.TestCase):
                             return npub.CmdResult(0, "0.2.1\n", "")
                         if field == "dist.tarball":
                             return npub.CmdResult(0, "https://registry.npmjs.org/meta.tgz\n", "")
-                    if pkg_arg.startswith("@agy-companion/"):
+                    if pkg_arg.startswith("@antibuddy/"):
                         if field == "dist-tags.latest":
                             return npub.CmdResult(0, "0.2.1\n", "")
                         if field == "version":
@@ -901,24 +901,24 @@ class PublishMetaTests(unittest.TestCase):
                     return npub.CmdResult(0, "", "")
                 if argv[:2] == ["npm", "view"]:
                     pkg_arg, field = argv[2], argv[3]
-                    if pkg_arg == "agy-companion" and field == "dist-tags.latest":
+                    if pkg_arg == "antibuddy" and field == "dist-tags.latest":
                         val = "0.2.1" if state["meta_published"] else "0.2.0"
                         return npub.CmdResult(0, f"{val}\n", "")
-                    if pkg_arg == "agy-companion@0.2.1":
+                    if pkg_arg == "antibuddy@0.2.1":
                         if not state["meta_published"]:
                             return npub.CmdResult(1, "", "E404")
                         if field == "version":
                             return npub.CmdResult(0, "0.2.1\n", "")
                         if field == "dist.tarball":
                             return npub.CmdResult(0, "https://registry.npmjs.org/m.tgz\n", "")
-                    if pkg_arg.startswith("@agy-companion/win32-x64@"):
+                    if pkg_arg.startswith("@antibuddy/win32-x64@"):
                         if state["meta_published"]:
                             return npub.CmdResult(1, "", "transient CDN miss")
                         if field == "version":
                             return npub.CmdResult(0, "0.2.1\n", "")
                         if field == "dist.tarball":
                             return npub.CmdResult(0, "https://registry.npmjs.org/p.tgz\n", "")
-                    if pkg_arg.startswith("@agy-companion/"):
+                    if pkg_arg.startswith("@antibuddy/"):
                         if field == "dist-tags.latest":
                             return npub.CmdResult(0, "0.2.0\n", "")
                         if field == "version":
@@ -940,15 +940,15 @@ class PublishMetaTests(unittest.TestCase):
             )
             self.assertEqual(rc_ok, 0)
             self._assert_no_dist_tag_cmds(cmds)
-            self.assertIn("@agy-companion/win32-x64", out_ok.getvalue())
+            self.assertIn("@antibuddy/win32-x64", out_ok.getvalue())
             self.assertIn("FAIL", out_ok.getvalue())
             self.assertIn("PASS", out_ok.getvalue())
 
     def test_publish_meta_downgrade_guard_on_platform_or_meta_aborts_without_publish(self) -> None:
         for pkg_target, bad_latest, expected_msg in (
-            ("@agy-companion/linux-x64", "0.3.0", "predates the current release"),
-            ("agy-companion", "0.3.0", "predates the current release"),
-            ("agy-companion", "not-semver", "invalid SemVer"),
+            ("@antibuddy/linux-x64", "0.3.0", "predates the current release"),
+            ("antibuddy", "0.3.0", "predates the current release"),
+            ("antibuddy", "not-semver", "invalid SemVer"),
         ):
             with self.subTest(pkg_target=pkg_target, bad_latest=bad_latest):
                 with tempfile.TemporaryDirectory() as td:
@@ -996,20 +996,20 @@ class PublishMetaTests(unittest.TestCase):
                         cmds.append(argv)
                         if argv[:2] == ["npm", "publish"]:
                             state["meta_published"] = True
-                            return npub.CmdResult(0, "+ agy-companion@0.2.1\n", "")
+                            return npub.CmdResult(0, "+ antibuddy@0.2.1\n", "")
                         if argv[:2] == ["npm", "view"]:
                             pkg_arg, field = argv[2], argv[3]
                             if field == "dist-tags.latest":
                                 val = "0.2.1" if state["meta_published"] else "0.2.0"
                                 return npub.CmdResult(0, f"{val}\n", "")
-                            if pkg_arg.startswith("@agy-companion/"):
+                            if pkg_arg.startswith("@antibuddy/"):
                                 if field == "version":
                                     return npub.CmdResult(0, "0.2.1\n", "")
                                 if field == "dist.tarball":
                                     return npub.CmdResult(
                                         0, "https://registry.npmjs.org/plat.tgz\n", ""
                                     )
-                            if pkg_arg == "agy-companion@0.2.1":
+                            if pkg_arg == "antibuddy@0.2.1":
                                 if not state["meta_published"]:
                                     return npub.CmdResult(1, "", "E404")
                                 if mode == "version_404":
@@ -1057,7 +1057,7 @@ class PublishMetaTests(unittest.TestCase):
                 seen_userconfigs.append(pathlib.Path(env["NPM_CONFIG_USERCONFIG"]))
                 if argv[:2] == ["npm", "view"]:
                     pkg_arg, field = argv[2], argv[3]
-                    if pkg_arg.startswith("@agy-companion/"):
+                    if pkg_arg.startswith("@antibuddy/"):
                         if field == "version":
                             return npub.CmdResult(0, "0.2.1\n", "")
                         if field == "dist.tarball":
@@ -1092,15 +1092,15 @@ class PublishMetaTests(unittest.TestCase):
                     return npub.CmdResult(0, "", "")
                 if argv[:2] == ["npm", "view"]:
                     pkg_arg, field = argv[2], argv[3]
-                    if pkg_arg == "agy-companion" and field == "dist-tags.latest":
+                    if pkg_arg == "antibuddy" and field == "dist-tags.latest":
                         return npub.CmdResult(0, "\n", "")
-                    if pkg_arg == "agy-companion@0.2.1" and field == "version":
+                    if pkg_arg == "antibuddy@0.2.1" and field == "version":
                         return npub.CmdResult(0, "0.2.1\n", "")
-                    if pkg_arg == "agy-companion@0.2.1" and field == "dist.tarball":
+                    if pkg_arg == "antibuddy@0.2.1" and field == "dist.tarball":
                         return npub.CmdResult(0, "https://registry.npmjs.org/m.tgz\n", "")
-                    if pkg_arg.startswith("@agy-companion/") and field == "version":
+                    if pkg_arg.startswith("@antibuddy/") and field == "version":
                         return npub.CmdResult(0, "0.2.1\n", "")
-                    if pkg_arg.startswith("@agy-companion/") and field == "dist.tarball":
+                    if pkg_arg.startswith("@antibuddy/") and field == "dist.tarball":
                         return npub.CmdResult(0, "https://registry.npmjs.org/p.tgz\n", "")
                     return npub.CmdResult(0, "0.2.1\n", "")
                 raise AssertionError(argv)
@@ -1133,21 +1133,21 @@ class PublishMetaTests(unittest.TestCase):
                         cmds.append(argv)
                         if argv[:2] == ["npm", "publish"]:
                             state["published"] = True
-                            return npub.CmdResult(0, "+ agy-companion@0.2.1\n", "")
+                            return npub.CmdResult(0, "+ antibuddy@0.2.1\n", "")
                         if argv[:2] == ["npm", "view"]:
                             pkg_arg, field = argv[2], argv[3]
-                            if pkg_arg == "agy-companion" and field == "dist-tags.latest":
+                            if pkg_arg == "antibuddy" and field == "dist-tags.latest":
                                 val = stale_latest if state["published"] else "0.2.0"
                                 return npub.CmdResult(0, f"{val}\n", "")
-                            if pkg_arg == "agy-companion@0.2.1" and field == "version":
+                            if pkg_arg == "antibuddy@0.2.1" and field == "version":
                                 return (
                                     npub.CmdResult(0, "0.2.1\n", "")
                                     if state["published"]
                                     else npub.CmdResult(1, "", "E404")
                                 )
-                            if pkg_arg == "agy-companion@0.2.1" and field == "dist.tarball":
+                            if pkg_arg == "antibuddy@0.2.1" and field == "dist.tarball":
                                 return npub.CmdResult(0, "http://127.0.0.1:4873/m.tgz\n", "")
-                            if pkg_arg.startswith("@agy-companion/") and field == "dist.tarball":
+                            if pkg_arg.startswith("@antibuddy/") and field == "dist.tarball":
                                 return npub.CmdResult(0, "http://127.0.0.1:4873/p.tgz\n", "")
                             return npub.CmdResult(0, "0.2.1\n", "")
                         raise AssertionError(argv)
@@ -1167,7 +1167,7 @@ class PublishMetaTests(unittest.TestCase):
                     self.assertEqual(rc, 1)
                     self._assert_no_dist_tag_cmds(cmds)
                     self.assertIn(
-                        f"::error::agy-companion latest is {stale_latest}, expected 0.2.1 after publish.",
+                        f"::error::antibuddy latest is {stale_latest}, expected 0.2.1 after publish.",
                         out.getvalue(),
                     )
                     self.assertNotIn("a newer release owns it", out.getvalue())

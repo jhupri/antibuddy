@@ -27,7 +27,7 @@ pub const OUTBOUND_POOL_IDLE_TIMEOUT: Duration = Duration::from_secs(30);
 pub const OUTBOUND_TCP_KEEPALIVE: Duration = Duration::from_secs(15);
 
 /// Canonical `User-Agent` header sent by all outbound provider and helper HTTP clients.
-pub const OUTBOUND_USER_AGENT: &str = concat!("agy-companion/", env!("CARGO_PKG_VERSION"));
+pub const OUTBOUND_USER_AGENT: &str = concat!("antibuddy/", env!("CARGO_PKG_VERSION"));
 
 /// HTTP/2 PING keepalive interval for outbound ALPN clients (Gemini AI Studio & Codex).
 pub const OUTBOUND_H2_KEEPALIVE_INTERVAL: Duration = Duration::from_secs(15);

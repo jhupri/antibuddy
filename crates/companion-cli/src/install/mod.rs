@@ -228,7 +228,7 @@ pub async fn run_install<W: Write>(opts: InstallOptions, out: &mut W) -> Result<
             Ok(PathLeafKind::Directory) => {
                 if !opts.force && !is_companion_plugin_dir(&plugin_target)? {
                     return Err(CliError::Install(format!(
-                        "refusing to overwrite '{}' because it does not contain a valid agy-companion plugin.json (re-run with --force to override)",
+                        "refusing to overwrite '{}' because it does not contain a valid antibuddy plugin.json (re-run with --force to override)",
                         plugin_target.display()
                     )));
                 }
@@ -461,7 +461,7 @@ pub async fn run_install<W: Write>(opts: InstallOptions, out: &mut W) -> Result<
         let _ = &home;
         if is_plugin_upgrade {
             // Decision 5: update plugin_target BEFORE stable_bin/.version on Windows upgrades
-            // so a plugin lock failure never leaves agy-companion.exe / .version ahead of plugin.json.
+            // so a plugin lock failure never leaves antibuddy.exe / .version ahead of plugin.json.
             windows_plugin::apply_windows_plugin_install(
                 prepared_plugin,
                 &plugins_root,
@@ -569,7 +569,7 @@ pub async fn run_install<W: Write>(opts: InstallOptions, out: &mut W) -> Result<
     let uninstall_command = if is_binary_on_path(STABLE_BIN_NAME) {
         format!("{BINARY_NAME} uninstall")
     } else {
-        "npx -y agy-companion@latest uninstall".to_string()
+        "npx -y antibuddy@latest uninstall".to_string()
     };
     let antigravity_running = detect_antigravity_running();
 

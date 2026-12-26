@@ -1,4 +1,4 @@
-"""Shared stdlib-only SemVer parser and PEP 440 helper for agy-companion scripts.
+"""Shared stdlib-only SemVer parser and PEP 440 helper for antibuddy scripts.
 
 Supports:
   - Final releases:    MAJOR.MINOR.PATCH        (e.g. 0.1.0, 0.2.0)

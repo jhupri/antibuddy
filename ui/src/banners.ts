@@ -24,7 +24,7 @@ export interface BannerActions {
 }
 
 const DEFAULT_MANUAL_SNIPPET =
-  '[ -r "$HOME/.local/share/agy-companion/env.sh" ] && . "$HOME/.local/share/agy-companion/env.sh"';
+  '[ -r "$HOME/.local/share/antibuddy/env.sh" ] && . "$HOME/.local/share/antibuddy/env.sh"';
 
 export function computeBannerSignature(
   state: AppState,
@@ -127,7 +127,7 @@ export function buildBannerNode(
       el(
         "span",
         "sub",
-        "Open Antigravity Companion from Antigravity to manage live settings and local proxy telemetry.",
+        "Open AntiBuddy from Antigravity to manage live settings and local proxy telemetry.",
       ),
     );
     b.append(ic, txt);
@@ -145,7 +145,7 @@ export function buildBannerNode(
       el(
         "span",
         "sub",
-        "Close and reopen the Antigravity Companion panel to reconnect with a fresh session token.",
+        "Close and reopen the AntiBuddy panel to reconnect with a fresh session token.",
       ),
     );
     if (actions.onReloadPanel) {
@@ -170,11 +170,11 @@ export function buildBannerNode(
     ic.append(createIcon("warn"));
     const txt = el("div", "txt");
     txt.append(
-      el("b", null, "Companion sidecar unreachable"),
+      el("b", null, "AntiBuddy sidecar unreachable"),
       el(
         "span",
         "sub",
-        "Unable to reach the companion sidecar. Retrying in the background.",
+        "Unable to reach the AntiBuddy sidecar. Retrying in the background.",
       ),
     );
     const act = el("div", "b-act");
@@ -196,7 +196,7 @@ export function buildBannerNode(
     ic.append(createIcon("warn"));
     const txt = el("div", "txt");
     txt.append(
-      el("b", null, "Unable to load companion state"),
+      el("b", null, "Unable to load AntiBuddy state"),
       el("span", "sub", state.loadError),
     );
     const act = el("div", "b-act");
@@ -420,7 +420,7 @@ function buildWindowsReopenBanner(
       kbd("File \u2192 Exit"),
       " or tray icon \u2192 ",
       kbd("Quit"),
-      "). Companion will reopen it with your models automatically.",
+      "). AntiBuddy will reopen it with your models automatically.",
     );
     txt.append(el("b", null, "Waiting for Antigravity to quit\u2026"), sub);
     const cancelBtn = el("button", "btn btn-sm", "Cancel");
@@ -438,10 +438,10 @@ function buildWindowsReopenBanner(
     el(
       "span",
       "sub",
-      "This Antigravity window was opened from the taskbar or the regular Antigravity shortcut, which skips Companion.",
+      "This Antigravity window was opened from the taskbar or the regular Antigravity shortcut, which skips AntiBuddy.",
     ),
   );
-  const reopenBtn = el("button", "btn btn-primary btn-sm", "Reopen with Companion");
+  const reopenBtn = el("button", "btn btn-primary btn-sm", "Reopen with AntiBuddy");
   reopenBtn.type = "button";
   reopenBtn.disabled = disabled;
   reopenBtn.addEventListener("click", () => actions.onReopenWithCompanion());
@@ -462,7 +462,7 @@ function buildWindowsReopenBanner(
     ".",
   );
   const open = el("li");
-  open.append("Open ", kbd("Antigravity (Companion)"), " from the Start Menu.");
+  open.append("Open ", kbd("Antigravity (AntiBuddy)"), " from the Start Menu.");
   const pin = el("li");
   pin.append(
     "Tip: right-click that shortcut \u2192 ",

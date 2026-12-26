@@ -226,7 +226,7 @@ async fn serve_replace_stale_hands_off_port_without_dropping_active_sse_or_clobb
     // 1. Spawn stale-version daemon using debug test health version override.
     let (old_guard, port, old_resp) = spawn_serve_and_wait_healthy(client, &cfg_path, |port| {
         let mut cmd = isolated_cli_command(temp.path());
-        cmd.env("AGY_COMPANION_TEST_HEALTH_VERSION", "0.0.1-stale")
+        cmd.env("ANTIBUDDY_TEST_HEALTH_VERSION", "0.0.1-stale")
             .args(["serve", "--port", &port.to_string(), "--config"])
             .arg(&cfg_path);
         cmd
@@ -429,7 +429,7 @@ async fn sidecar_adopt_running_spawns_detached_replacement_on_version_skew_with_
     // 1. Spawn stale-version daemon.
     let (old_guard, port, old_resp) = spawn_serve_and_wait_healthy(client, &cfg_path, |port| {
         let mut cmd = isolated_cli_command(temp.path());
-        cmd.env("AGY_COMPANION_TEST_HEALTH_VERSION", "0.0.1-stale")
+        cmd.env("ANTIBUDDY_TEST_HEALTH_VERSION", "0.0.1-stale")
             .args(["serve", "--port", &port.to_string(), "--config"])
             .arg(&cfg_path);
         cmd
@@ -538,7 +538,7 @@ async fn sidecar_plugin_manifest_version_change_triggers_binary_poll_handoff_and
     let manifest_path = plugin_dir.join("plugin.json");
     std::fs::write(
         &manifest_path,
-        r#"{"name":"agy-companion","version":"0.0.2-old"}"#,
+        r#"{"name":"antibuddy","version":"0.0.2-old"}"#,
     )
     .expect("write initial manifest");
 
@@ -548,7 +548,7 @@ async fn sidecar_plugin_manifest_version_change_triggers_binary_poll_handoff_and
     // 1. Start vOld bootstrap daemon on :port.
     let (old_guard, port, old_resp) = spawn_serve_and_wait_healthy(client, &cfg_path, |port| {
         let mut cmd = isolated_cli_command(temp.path());
-        cmd.env("AGY_COMPANION_TEST_HEALTH_VERSION", "0.0.2-old")
+        cmd.env("ANTIBUDDY_TEST_HEALTH_VERSION", "0.0.2-old")
             .args(["serve", "--port", &port.to_string(), "--config"])
             .arg(&cfg_path);
         cmd
@@ -561,9 +561,9 @@ async fn sidecar_plugin_manifest_version_change_triggers_binary_poll_handoff_and
     // 2. Start vOld sidecar (--adopt-running) watching plugin_dir.
     let mut sidecar_cmd = isolated_cli_command(temp.path());
     sidecar_cmd
-        .env("AGY_COMPANION_TEST_HEALTH_VERSION", "0.0.2-old")
-        .env("AGY_COMPANION_PLUGIN_DIR", &plugin_dir)
-        .env("AGY_COMPANION_TEST_PLUGIN_POLL_MS", "100")
+        .env("ANTIBUDDY_TEST_HEALTH_VERSION", "0.0.2-old")
+        .env("ANTIBUDDY_PLUGIN_DIR", &plugin_dir)
+        .env("ANTIBUDDY_TEST_PLUGIN_POLL_MS", "100")
         .args(["serve", "--port", &port.to_string(), "--config"])
         .arg(&cfg_path)
         .arg("--adopt-running");
@@ -584,7 +584,7 @@ async fn sidecar_plugin_manifest_version_change_triggers_binary_poll_handoff_and
     // plugin.json -> 0.0.99-unbuilt; no local binary matches -> must NOT spawn or kill bootstrap.
     std::fs::write(
         &manifest_path,
-        r#"{"name":"agy-companion","version":"0.0.99-unbuilt"}"#,
+        r#"{"name":"antibuddy","version":"0.0.99-unbuilt"}"#,
     )
     .expect("write unbuilt manifest");
     tokio::time::sleep(Duration::from_millis(400)).await;
@@ -605,7 +605,7 @@ async fn sidecar_plugin_manifest_version_change_triggers_binary_poll_handoff_and
     std::fs::write(
         &manifest_path,
         format!(
-            r#"{{"name":"agy-companion","version":"{}"}}"#,
+            r#"{{"name":"antibuddy","version":"{}"}}"#,
             env!("CARGO_PKG_VERSION")
         ),
     )
@@ -771,11 +771,8 @@ async fn sidecar_fails_closed_on_invalid_or_attacked_plugin_manifest_without_dow
     let plugin_dir = temp.path().join("plugin");
     std::fs::create_dir_all(&plugin_dir).expect("mkdir plugin");
     let manifest_path = plugin_dir.join("plugin.json");
-    std::fs::write(
-        &manifest_path,
-        r#"{"name":"agy-companion","version":"0.0.4"}"#,
-    )
-    .expect("write valid vNext manifest");
+    std::fs::write(&manifest_path, r#"{"name":"antibuddy","version":"0.0.4"}"#)
+        .expect("write valid vNext manifest");
 
     let client = loopback_http_client();
     let _detached_cleanup = DetachedPidFileGuard::new(pid_path.clone());
@@ -784,7 +781,7 @@ async fn sidecar_fails_closed_on_invalid_or_attacked_plugin_manifest_without_dow
     let (mut bootstrap_guard, port, bootstrap_resp) =
         spawn_serve_and_wait_healthy(client, &cfg_path, |port| {
             let mut cmd = isolated_cli_command(temp.path());
-            cmd.env("AGY_COMPANION_TEST_HEALTH_VERSION", "0.0.4")
+            cmd.env("ANTIBUDDY_TEST_HEALTH_VERSION", "0.0.4")
                 .args(["serve", "--port", &port.to_string(), "--config"])
                 .arg(&cfg_path);
             cmd
@@ -798,8 +795,8 @@ async fn sidecar_fails_closed_on_invalid_or_attacked_plugin_manifest_without_dow
     // 2. Start vOld sidecar (0.0.3 / CARGO_PKG_VERSION) kept alive per Q2=B.
     let mut sidecar_cmd = isolated_cli_command(temp.path());
     sidecar_cmd
-        .env("AGY_COMPANION_PLUGIN_DIR", &plugin_dir)
-        .env("AGY_COMPANION_TEST_PLUGIN_POLL_MS", "75")
+        .env("ANTIBUDDY_PLUGIN_DIR", &plugin_dir)
+        .env("ANTIBUDDY_TEST_PLUGIN_POLL_MS", "75")
         .args(["serve", "--port", &port.to_string(), "--config"])
         .arg(&cfg_path)
         .arg("--adopt-running");
@@ -818,13 +815,10 @@ async fn sidecar_fails_closed_on_invalid_or_attacked_plugin_manifest_without_dow
     // 3. Apply S6 / schema / transient-absence attacks to plugin.json.
     //    Sidecar MUST fail closed and NEVER spawn a replacement or downgrade vNext bootstrap.
     let target_json = temp.path().join("symlink_target.json");
-    std::fs::write(
-        &target_json,
-        r#"{"name":"agy-companion","version":"0.0.4"}"#,
-    )
-    .expect("write symlink target");
+    std::fs::write(&target_json, r#"{"name":"antibuddy","version":"0.0.4"}"#)
+        .expect("write symlink target");
     let oversized_json = format!(
-        r#"{{"name":"agy-companion","version":"0.0.4","pad":"{}"}}"#,
+        r#"{{"name":"antibuddy","version":"0.0.4","pad":"{}"}}"#,
         "x".repeat(65 * 1024)
     );
 
@@ -837,7 +831,7 @@ async fn sidecar_fails_closed_on_invalid_or_attacked_plugin_manifest_without_dow
         ),
         (
             "path_traversal_ver",
-            Some(r#"{"name":"agy-companion","version":"../0.0.4"}"#),
+            Some(r#"{"name":"antibuddy","version":"../0.0.4"}"#),
         ),
         ("transient_absent", None),
     ];
@@ -900,7 +894,7 @@ async fn concurrent_replace_stale_racers_converge_to_one_winner_and_zero_nonzero
     // 1. Spawn stale-version daemon.
     let (stale_guard, port, stale_resp) = spawn_serve_and_wait_healthy(client, &cfg_path, |port| {
         let mut cmd = isolated_cli_command(temp.path());
-        cmd.env("AGY_COMPANION_TEST_HEALTH_VERSION", "0.0.1-stale")
+        cmd.env("ANTIBUDDY_TEST_HEALTH_VERSION", "0.0.1-stale")
             .args(["serve", "--port", &port.to_string(), "--config"])
             .arg(&cfg_path);
         cmd
@@ -1050,7 +1044,7 @@ async fn replace_stale_carries_over_catalog_refresh_metadata() {
     //    `last_catalog_refresh_at_ms` and `last_catalog_included_proxy_models`.
     let (old_guard, port, _) = spawn_serve_and_wait_healthy(client, &cfg_path, |port| {
         let mut cmd = isolated_cli_command(temp.path());
-        cmd.env("AGY_COMPANION_TEST_HEALTH_VERSION", "0.0.1-old")
+        cmd.env("ANTIBUDDY_TEST_HEALTH_VERSION", "0.0.1-old")
             .args(["serve", "--port", &port.to_string(), "--config"])
             .arg(&cfg_path);
         cmd
@@ -1142,7 +1136,7 @@ async fn sidecar_self_execs_in_place_after_bootstrap_upgrade_preserving_pid_and_
     let manifest_path = plugin_dir.join("plugin.json");
     std::fs::write(
         &manifest_path,
-        r#"{"name":"agy-companion","version":"0.0.2-old"}"#,
+        r#"{"name":"antibuddy","version":"0.0.2-old"}"#,
     )
     .expect("write initial manifest");
 
@@ -1152,7 +1146,7 @@ async fn sidecar_self_execs_in_place_after_bootstrap_upgrade_preserving_pid_and_
     // 1. Start vOld bootstrap daemon on :port.
     let (old_guard, port, _) = spawn_serve_and_wait_healthy(client, &cfg_path, |port| {
         let mut cmd = isolated_cli_command(temp.path());
-        cmd.env("AGY_COMPANION_TEST_HEALTH_VERSION", "0.0.2-old")
+        cmd.env("ANTIBUDDY_TEST_HEALTH_VERSION", "0.0.2-old")
             .args(["serve", "--port", &port.to_string(), "--config"])
             .arg(&cfg_path);
         cmd
@@ -1164,9 +1158,9 @@ async fn sidecar_self_execs_in_place_after_bootstrap_upgrade_preserving_pid_and_
     let ui_token = "sidecar-self-exec-test-token";
     let mut sidecar_cmd = isolated_cli_command(temp.path());
     sidecar_cmd
-        .env("AGY_COMPANION_TEST_HEALTH_VERSION", "0.0.2-old")
-        .env("AGY_COMPANION_PLUGIN_DIR", &plugin_dir)
-        .env("AGY_COMPANION_TEST_PLUGIN_POLL_MS", "75")
+        .env("ANTIBUDDY_TEST_HEALTH_VERSION", "0.0.2-old")
+        .env("ANTIBUDDY_PLUGIN_DIR", &plugin_dir)
+        .env("ANTIBUDDY_TEST_PLUGIN_POLL_MS", "75")
         .env("ANTIGRAVITY_SIDECAR_WEB_PORT", ui_port.to_string())
         .env("ANTIGRAVITY_SIDECAR_UI_TOKEN", ui_token)
         .args(["serve", "--port", &port.to_string(), "--config"])
@@ -1202,7 +1196,7 @@ async fn sidecar_self_execs_in_place_after_bootstrap_upgrade_preserving_pid_and_
     std::fs::write(
         &manifest_path,
         format!(
-            r#"{{"name":"agy-companion","version":"{}"}}"#,
+            r#"{{"name":"antibuddy","version":"{}"}}"#,
             env!("CARGO_PKG_VERSION")
         ),
     )
@@ -1291,14 +1285,14 @@ async fn sidecar_self_execs_in_place_on_same_version_binary_rebuild_preserving_p
     std::fs::write(
         &manifest_path,
         format!(
-            r#"{{"name":"agy-companion","version":"{}"}}"#,
+            r#"{{"name":"antibuddy","version":"{}"}}"#,
             env!("CARGO_PKG_VERSION")
         ),
     )
     .expect("write matching manifest");
 
     let bin_dir = temp.path().join("bin");
-    let sidecar_exe = bin_dir.join("agy-companion");
+    let sidecar_exe = bin_dir.join("antibuddy");
     copy_cli_binary(&sidecar_exe);
 
     let client = loopback_http_client();
@@ -1319,8 +1313,8 @@ async fn sidecar_self_execs_in_place_on_same_version_binary_rebuild_preserving_p
     let ui_token = "same-version-self-exec-test-token";
     let mut sidecar_cmd = isolated_cli_command_for_exe(&sidecar_exe, temp.path());
     sidecar_cmd
-        .env("AGY_COMPANION_PLUGIN_DIR", &plugin_dir)
-        .env("AGY_COMPANION_TEST_PLUGIN_POLL_MS", "75")
+        .env("ANTIBUDDY_PLUGIN_DIR", &plugin_dir)
+        .env("ANTIBUDDY_TEST_PLUGIN_POLL_MS", "75")
         .env("ANTIGRAVITY_SIDECAR_WEB_PORT", ui_port.to_string())
         .env("ANTIGRAVITY_SIDECAR_UI_TOKEN", ui_token)
         .args(["serve", "--port", &port.to_string(), "--config"])
@@ -1353,7 +1347,7 @@ async fn sidecar_self_execs_in_place_on_same_version_binary_rebuild_preserving_p
     assert!(ui_ready, "initial sidecar Web UI must be listening");
 
     // 3. Atomically replace the copied binary (new inode, identical CARGO_PKG_VERSION).
-    let staged_exe = bin_dir.join("agy-companion.rebuilt");
+    let staged_exe = bin_dir.join("antibuddy.rebuilt");
     copy_cli_binary(&staged_exe);
     std::fs::rename(&staged_exe, &sidecar_exe).expect("atomically replace sidecar binary");
 
@@ -1675,7 +1669,7 @@ impl Drop for UnixPidCleanupGuard {
             .ok()
             .filter(|o| o.status.success())
             .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
-            .is_some_and(|cmdline| cmdline.contains("agy-companion"));
+            .is_some_and(|cmdline| cmdline.contains("antibuddy"));
         if !is_companion {
             return;
         }

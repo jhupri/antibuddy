@@ -361,8 +361,8 @@ mod tests {
     fn api_key_hint_and_redacted_quarantine_proxy_placeholder_sentinel() {
         for raw in [
             PROXY_PLACEHOLDER_API_KEY,
-            "  agy-companion-local  ",
-            "\tagy-companion-local\n",
+            "  antibuddy-local  ",
+            "\tantibuddy-local\n",
         ] {
             assert_eq!(
                 api_key_hint(Some(raw)),
@@ -372,7 +372,7 @@ mod tests {
         }
 
         let cfg = Config::default();
-        for raw in [PROXY_PLACEHOLDER_API_KEY, "  agy-companion-local  "] {
+        for raw in [PROXY_PLACEHOLDER_API_KEY, "  antibuddy-local  "] {
             let json = format!(r#"{{"schema_version":1,"api_key":"{raw}"}}"#);
             let creds =
                 GeminiCredentials::from_json_str(&json, std::path::Path::new("gemini.json"))

@@ -6,7 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 
-const shim = require('../bin/agy-companion.js');
+const shim = require('../bin/antibuddy.js');
 
 const TARGET = shim.SUPPORTED_TARGETS.get('darwin:arm64');
 
@@ -27,7 +27,7 @@ function writeInstalledBinary(prefix, version) {
     JSON.stringify({ name: TARGET.pkg, version }),
     'utf8'
   );
-  const bin = path.join(pkgDir, 'bin', 'agy-companion');
+  const bin = path.join(pkgDir, 'bin', 'antibuddy');
   fs.writeFileSync(bin, '#!/bin/sh\nexit 0\n', 'utf8');
   fs.chmodSync(bin, 0o755);
   return bin;
@@ -64,7 +64,7 @@ test('repair installs the platform package into a private prefix and returns its
   });
 
   assert.equal(out.failure, null);
-  assert.ok(out.binaryPath.endsWith(path.join('bin', 'agy-companion')));
+  assert.ok(out.binaryPath.endsWith(path.join('bin', 'antibuddy')));
   assert.ok(seenCommand, 'must spawn something');
   assert.ok(seenArgs.includes('--ignore-scripts'));
   assert.ok(seenArgs.includes('--fetch-retries=0'));
@@ -174,7 +174,7 @@ test('opt-out and dev versions skip the repair entirely', () => {
   const optedOut = shim.repairMissingBinary({
     target: TARGET,
     version: '1.2.3',
-    env: { AGY_COMPANION_NO_SELF_HEAL: '1' },
+    env: { ANTIBUDDY_NO_SELF_HEAL: '1' },
     spawn,
     log: silentLog(),
   });
@@ -192,7 +192,7 @@ test('opt-out and dev versions skip the repair entirely', () => {
 });
 
 test('a candidate resolved outside the temp prefix is rejected', () => {
-  const evil = path.join(os.tmpdir(), 'node_modules', '@agy-companion', 'darwin-arm64', 'bin', 'agy-companion');
+  const evil = path.join(os.tmpdir(), 'node_modules', '@antibuddy', 'darwin-arm64', 'bin', 'antibuddy');
   const out = shim.repairMissingBinary({
     target: TARGET,
     version: '1.2.3',

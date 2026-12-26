@@ -1,6 +1,6 @@
 """OpenAI Codex provider end-to-end opaque-box CUJ (`--suite cuj`).
 
-Exercises the real compiled `agy-companion serve` binary (proxy + Sidecar Web UI
+Exercises the real compiled `antibuddy serve` binary (proxy + Sidecar Web UI
 sharing one `CodexAuthManager`) against hermetic loopback mock OAuth, Codex
 Responses SSE, and CloudCode servers:
 1. Initial `/_api/get_settings` shows `codex.authenticated == False`, 4 curated
@@ -127,7 +127,7 @@ class TestCujCodex(E2ETestCase):
         return data
 
     def test_cuj_codex_oauth_hot_reload_streaming_usage_and_disconnect(self) -> None:
-        """Full Codex lifecycle via real `agy-companion serve` + Sidecar Web UI: OAuth loopback callback, test_connection, hot-reload M351+ slots, Responses SSE translation, usage telemetry, and disconnect."""
+        """Full Codex lifecycle via real `antibuddy serve` + Sidecar Web UI: OAuth loopback callback, test_connection, hot-reload M351+ slots, Responses SSE translation, usage telemetry, and disconnect."""
         self.require_binary()
         env = self.make_env()
 
@@ -220,8 +220,8 @@ class TestCujCodex(E2ETestCase):
             extra_env={
                 "ANTIGRAVITY_SIDECAR_WEB_PORT": str(sidecar_port),
                 "ANTIGRAVITY_SIDECAR_UI_TOKEN": token,
-                "AGY_COMPANION_CODEX_OAUTH_ISSUER": mock.base_url,
-                "AGY_COMPANION_CODEX_CALLBACK_PORT": "0",
+                "ANTIBUDDY_CODEX_OAUTH_ISSUER": mock.base_url,
+                "ANTIBUDDY_CODEX_CALLBACK_PORT": "0",
             },
         )
 

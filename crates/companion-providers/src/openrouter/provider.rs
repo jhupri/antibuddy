@@ -25,12 +25,12 @@ use crate::{
 };
 
 /// S3-safe `HTTP-Referer` attribution header sent to OpenRouter.
-pub const OPENROUTER_HTTP_REFERER: &str = "https://github.com/Jacksunwei/agy-companion";
+pub const OPENROUTER_HTTP_REFERER: &str = "https://github.com/jhupri/antibuddy";
 /// S3-safe `X-Title` attribution header sent to OpenRouter.
-pub const OPENROUTER_X_TITLE: &str = "Antigravity Companion";
+pub const OPENROUTER_X_TITLE: &str = "AntiBuddy";
 
 const OPENROUTER_NOT_AUTHENTICATED_MSG: &str =
-    "OpenRouter API key is not configured — add it in Antigravity Companion settings";
+    "OpenRouter API key is not configured — add it in AntiBuddy settings";
 
 #[derive(Clone)]
 pub(crate) enum OpenRouterAuthSource {

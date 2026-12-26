@@ -507,17 +507,17 @@ mod dev_debug_enabled_tests {
         fs::create_dir_all(&home).expect("mkdir home");
         fs::create_dir_all(&plugins_dir).expect("mkdir plugins");
 
-        let cfg_path = xdg_config.join("agy-companion").join("config.json");
+        let cfg_path = xdg_config.join("antibuddy").join("config.json");
         let cfg = config_with_port(free_loopback_port());
         cfg.save_secure(&cfg_path).expect("save config");
-        let debug_cfg_path = xdg_config.join("agy-companion").join("debug.json");
+        let debug_cfg_path = xdg_config.join("antibuddy").join("debug.json");
         fs::write(
             &debug_cfg_path,
             r#"{"schema_version":1,"enabled":true,"ttl_secs":86400}"#,
         )
         .expect("write debug.json");
 
-        let debug_dir = xdg_data.join("agy-companion").join("debug");
+        let debug_dir = xdg_data.join("antibuddy").join("debug");
         fs::create_dir_all(&debug_dir).expect("mkdir debug");
         let capture_file = debug_dir.join("llm-debug-1-p1-000001-gemini.json");
         fs::write(&capture_file, "{}\n").expect("write capture");

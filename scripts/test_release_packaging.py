@@ -39,15 +39,15 @@ def _make_fake_wheel(
     wheel_path = wheels_dir / wheel_name
     entry_ver = raw_entry_version if raw_entry_version is not None else versioning.to_pep440(version)
     with zipfile.ZipFile(wheel_path, "w") as zf:
-        zf.writestr("agy_companion/__init__.py", "__all__ = []\n")
-        zf.writestr(f"agy_companion-{entry_ver}.data/scripts/{exe_name}", payload)
+        zf.writestr("antibuddy/__init__.py", "__all__ = []\n")
+        zf.writestr(f"antibuddy-{entry_ver}.data/scripts/{exe_name}", payload)
     return wheel_path
 
 
 class PackageReleaseAssetTests(unittest.TestCase):
     def test_package_unix_wheel_and_launcher_verification(self) -> None:
         version = "0.0.12"
-        payload = f"#!/bin/sh\necho 'agy-companion {version}'\n".encode("utf-8")
+        payload = f"#!/bin/sh\necho 'antibuddy {version}'\n".encode("utf-8")
 
         with tempfile.TemporaryDirectory() as td:
             root = pathlib.Path(td)
@@ -56,9 +56,9 @@ class PackageReleaseAssetTests(unittest.TestCase):
             release_dir = root / "release"
             _make_fake_wheel(
                 wheels_dir,
-                f"agy_companion-{version}-py3-none-linux_x86_64.whl",
+                f"antibuddy-{version}-py3-none-linux_x86_64.whl",
                 version,
-                "agy-companion",
+                "antibuddy",
                 payload,
             )
 
@@ -71,23 +71,23 @@ class PackageReleaseAssetTests(unittest.TestCase):
                 skip_smoke_test=(os.name == "nt"),
             )
 
-            self.assertEqual(binary_path, bin_dir / "linux-x64" / "agy-companion")
-            self.assertEqual(archive_path.name, f"agy-companion-v{version}-linux-x64.tar.gz")
-            self.assertEqual(sha_path.name, f"agy-companion-v{version}-linux-x64.tar.gz.sha256")
+            self.assertEqual(binary_path, bin_dir / "linux-x64" / "antibuddy")
+            self.assertEqual(archive_path.name, f"antibuddy-v{version}-linux-x64.tar.gz")
+            self.assertEqual(sha_path.name, f"antibuddy-v{version}-linux-x64.tar.gz.sha256")
 
             with tarfile.open(archive_path, "r:gz") as tf:
                 names = tf.getnames()
-                self.assertEqual(names, ["agy-companion"])
-                member = tf.getmember("agy-companion")
+                self.assertEqual(names, ["antibuddy"])
+                member = tf.getmember("antibuddy")
                 self.assertEqual(member.mode, 0o755)
                 self.assertEqual(tf.extractfile(member).read(), payload)  # type: ignore[union-attr]
 
-            # On POSIX, verify plugin/scripts/run-companion.sh accepts the archive & checksums format.
+            # On POSIX, verify plugin/scripts/run-antibuddy.sh accepts the archive & checksums format.
             if os.name != "nt":
                 checksums_file = release_dir / "checksums.txt"
                 checksums_file.write_text(sha_path.read_text(encoding="utf-8"), encoding="utf-8")
                 extract_dir = root / "extract"
-                launcher = REPO_ROOT / "plugin" / "scripts" / "run-companion.sh"
+                launcher = REPO_ROOT / "plugin" / "scripts" / "run-antibuddy.sh"
                 script = (
                     f"source {shlex.quote(str(launcher))}\n"
                     f"verify_sha256 {shlex.quote(str(archive_path))} "
@@ -115,7 +115,7 @@ class PackageReleaseAssetTests(unittest.TestCase):
                 wdir = root / f"wheels-{target}"
                 _make_fake_wheel(
                     wdir,
-                    f"agy_companion-{version}-py3-none-{target.replace('-', '_')}.whl",
+                    f"antibuddy-{version}-py3-none-{target.replace('-', '_')}.whl",
                     version,
                     exe_name,
                     f"fake-binary-{target}".encode("utf-8"),
@@ -129,9 +129,9 @@ class PackageReleaseAssetTests(unittest.TestCase):
                     skip_smoke_test=True,
                 )
 
-            win_zip = release_dir / f"agy-companion-v{version}-win32-x64.zip"
+            win_zip = release_dir / f"antibuddy-v{version}-win32-x64.zip"
             with zipfile.ZipFile(win_zip, "r") as zf:
-                self.assertEqual(zf.namelist(), ["agy-companion.exe"])
+                self.assertEqual(zf.namelist(), ["antibuddy.exe"])
 
             out_file = release_dir / "checksums.txt"
             pra.assemble_checksums(release_dir=release_dir, version=version, out_file=out_file)
@@ -148,9 +148,9 @@ class PackageReleaseAssetTests(unittest.TestCase):
             wdir = root / "wheels"
             _make_fake_wheel(
                 wdir,
-                f"agy_companion-{version}-py3-none-linux_x86_64.whl",
+                f"antibuddy-{version}-py3-none-linux_x86_64.whl",
                 version,
-                "agy-companion",
+                "antibuddy",
                 b"fake",
             )
             _, archive_path, sha_path = pra.package_wheel(
@@ -181,21 +181,21 @@ class PackageReleaseAssetTests(unittest.TestCase):
         payload = b"deterministic-binary-payload-1234567890"
         with tempfile.TemporaryDirectory() as td:
             root = pathlib.Path(td)
-            bin_path = root / "agy-companion"
+            bin_path = root / "antibuddy"
             bin_path.write_bytes(payload)
 
-            tar_a = root / "run1" / "agy-companion-v0.0.12-linux-x64.tar.gz"
+            tar_a = root / "run1" / "antibuddy-v0.0.12-linux-x64.tar.gz"
             tar_b = root / "run2" / "other-dir-name.tar.gz"
-            pra.create_release_archive(bin_path, tar_a, "agy-companion", "tar.gz")
-            pra.create_release_archive(bin_path, tar_b, "agy-companion", "tar.gz")
+            pra.create_release_archive(bin_path, tar_a, "antibuddy", "tar.gz")
+            pra.create_release_archive(bin_path, tar_b, "antibuddy", "tar.gz")
 
             self.assertEqual(tar_a.read_bytes(), tar_b.read_bytes())
             self.assertEqual(pra.sha256_file(tar_a), pra.sha256_file(tar_b))
 
-            zip_a = root / "run1" / "agy-companion-v0.0.12-win32-x64.zip"
+            zip_a = root / "run1" / "antibuddy-v0.0.12-win32-x64.zip"
             zip_b = root / "run2" / "other-dir-name.zip"
-            pra.create_release_archive(bin_path, zip_a, "agy-companion.exe", "zip")
-            pra.create_release_archive(bin_path, zip_b, "agy-companion.exe", "zip")
+            pra.create_release_archive(bin_path, zip_a, "antibuddy.exe", "zip")
+            pra.create_release_archive(bin_path, zip_b, "antibuddy.exe", "zip")
 
             self.assertEqual(zip_a.read_bytes(), zip_b.read_bytes())
             self.assertEqual(pra.sha256_file(zip_a), pra.sha256_file(zip_b))
@@ -207,9 +207,9 @@ class PackageReleaseAssetTests(unittest.TestCase):
             wdir = root / "wheels"
             _make_fake_wheel(
                 wdir,
-                "agy_companion-0.0.12-py3-none-linux_x86_64.whl",
+                "antibuddy-0.0.12-py3-none-linux_x86_64.whl",
                 "0.0.12",
-                "agy-companion",
+                "antibuddy",
                 b"fake",
             )
             for bad in bad_versions:
@@ -252,10 +252,10 @@ class PackageReleaseAssetTests(unittest.TestCase):
             # 2 wheels
             two_dir = root / "two_wheels"
             _make_fake_wheel(
-                two_dir, "agy_companion-0.0.12-py3-none-a.whl", version, "agy-companion", b"a"
+                two_dir, "antibuddy-0.0.12-py3-none-a.whl", version, "antibuddy", b"a"
             )
             _make_fake_wheel(
-                two_dir, "agy_companion-0.0.12-py3-none-b.whl", version, "agy-companion", b"b"
+                two_dir, "antibuddy-0.0.12-py3-none-b.whl", version, "antibuddy", b"b"
             )
             with self.assertRaisesRegex(ValueError, "expected exactly 1 .whl"):
                 pra.package_wheel(
@@ -270,19 +270,19 @@ class PackageReleaseAssetTests(unittest.TestCase):
             # Missing binary entry
             missing_whl = root / "missing.whl"
             with zipfile.ZipFile(missing_whl, "w") as zf:
-                zf.writestr("agy_companion/__init__.py", "__all__ = []\n")
+                zf.writestr("antibuddy/__init__.py", "__all__ = []\n")
             with self.assertRaisesRegex(ValueError, "expected exactly 1 binary entry"):
                 pra.extract_binary_from_wheel(
-                    missing_whl, root / "out" / "bin", "agy-companion", expected_version=version
+                    missing_whl, root / "out" / "bin", "antibuddy", expected_version=version
                 )
 
             # Empty binary entry
             empty_bin_dir = root / "empty_bin_wheels"
             _make_fake_wheel(
                 empty_bin_dir,
-                "agy_companion-0.0.12-py3-none-linux_x86_64.whl",
+                "antibuddy-0.0.12-py3-none-linux_x86_64.whl",
                 version,
-                "agy-companion",
+                "antibuddy",
                 b"",
             )
             with self.assertRaisesRegex(ValueError, "is empty"):
@@ -299,12 +299,12 @@ class PackageReleaseAssetTests(unittest.TestCase):
             wrong_ver_dir = root / "wrong_ver_wheels"
             _make_fake_wheel(
                 wrong_ver_dir,
-                "agy_companion-0.0.12-py3-none-linux_x86_64.whl",
+                "antibuddy-0.0.12-py3-none-linux_x86_64.whl",
                 "9.9.9",
-                "agy-companion",
+                "antibuddy",
                 b"fake",
             )
-            with self.assertRaisesRegex(ValueError, "agy_companion-0.0.12.data/scripts/agy-companion"):
+            with self.assertRaisesRegex(ValueError, "antibuddy-0.0.12.data/scripts/antibuddy"):
                 pra.package_wheel(
                     wheels_dir=wrong_ver_dir,
                     target="linux-x64",
@@ -318,23 +318,23 @@ class PackageReleaseAssetTests(unittest.TestCase):
             nested_whl = root / "nested.whl"
             with zipfile.ZipFile(nested_whl, "w") as zf:
                 zf.writestr(
-                    f"nested/agy_companion-{version}.data/scripts/agy-companion",
+                    f"nested/antibuddy-{version}.data/scripts/antibuddy",
                     b"fake",
                 )
             with self.assertRaisesRegex(ValueError, "expected exactly 1 binary entry"):
                 pra.extract_binary_from_wheel(
-                    nested_whl, root / "out" / "bin", "agy-companion", expected_version=version
+                    nested_whl, root / "out" / "bin", "antibuddy", expected_version=version
                 )
 
             # Zip symlink entry must be rejected
             symlink_whl = root / "symlink.whl"
             with zipfile.ZipFile(symlink_whl, "w") as zf:
-                zi = zipfile.ZipInfo(f"agy_companion-{version}.data/scripts/agy-companion")
+                zi = zipfile.ZipInfo(f"antibuddy-{version}.data/scripts/antibuddy")
                 zi.external_attr = (stat.S_IFLNK | 0o777) << 16
                 zf.writestr(zi, b"/etc/passwd")
             with self.assertRaisesRegex(ValueError, "symlink"):
                 pra.extract_binary_from_wheel(
-                    symlink_whl, root / "out" / "bin", "agy-companion", expected_version=version
+                    symlink_whl, root / "out" / "bin", "antibuddy", expected_version=version
                 )
 
     def test_smoke_test_binary_failure_paths(self) -> None:
@@ -350,7 +350,7 @@ class PackageReleaseAssetTests(unittest.TestCase):
                 pra.smoke_test_binary(fail_bin, "0.0.12")
 
             wrong_ver = root / "wrong-ver"
-            wrong_ver.write_text("#!/bin/sh\necho 'agy-companion 0.0.11'\n", encoding="utf-8")
+            wrong_ver.write_text("#!/bin/sh\necho 'antibuddy 0.0.11'\n", encoding="utf-8")
             wrong_ver.chmod(0o755)
             with self.assertRaisesRegex(RuntimeError, "unexpected --version output"):
                 pra.smoke_test_binary(wrong_ver, "0.0.12")
@@ -365,7 +365,7 @@ class PackageReleaseAssetTests(unittest.TestCase):
                 wdir = base / f"wheels-{target}"
                 _make_fake_wheel(
                     wdir,
-                    f"agy_companion-{version}-py3-none-{target.replace('-', '_')}.whl",
+                    f"antibuddy-{version}-py3-none-{target.replace('-', '_')}.whl",
                     version,
                     exe_name,
                     f"fake-{target}".encode("utf-8"),
@@ -401,7 +401,7 @@ class PackageReleaseAssetTests(unittest.TestCase):
         # Mismatched .sha256 filename
         with tempfile.TemporaryDirectory() as td:
             rdir = _populate_all_five(pathlib.Path(td))
-            orig = rdir / f"agy-companion-v{version}-linux-x64.tar.gz.sha256"
+            orig = rdir / f"antibuddy-v{version}-linux-x64.tar.gz.sha256"
             renamed = rdir / "wrong-name.tar.gz.sha256"
             orig.rename(renamed)
             with self.assertRaisesRegex(ValueError, "does not match"):
@@ -412,7 +412,7 @@ class PackageReleaseAssetTests(unittest.TestCase):
         # Extra .sha256 for unknown archive
         with tempfile.TemporaryDirectory() as td:
             rdir = _populate_all_five(pathlib.Path(td))
-            extra_arc = rdir / f"agy-companion-v{version}-freebsd-x64.tar.gz"
+            extra_arc = rdir / f"antibuddy-v{version}-freebsd-x64.tar.gz"
             extra_arc.write_bytes(b"extra")
             digest = pra.sha256_file(extra_arc)
             (rdir / f"{extra_arc.name}.sha256").write_text(
@@ -426,7 +426,7 @@ class PackageReleaseAssetTests(unittest.TestCase):
         # Malformed checksum line
         with tempfile.TemporaryDirectory() as td:
             rdir = _populate_all_five(pathlib.Path(td))
-            sha_file = rdir / f"agy-companion-v{version}-linux-x64.tar.gz.sha256"
+            sha_file = rdir / f"antibuddy-v{version}-linux-x64.tar.gz.sha256"
             sha_file.write_text("not-a-valid-sha256-line\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "invalid checksum line format"):
                 pra.assemble_checksums(
@@ -436,7 +436,7 @@ class PackageReleaseAssetTests(unittest.TestCase):
         # Multi-line .sha256
         with tempfile.TemporaryDirectory() as td:
             rdir = _populate_all_five(pathlib.Path(td))
-            sha_file = rdir / f"agy-companion-v{version}-linux-x64.tar.gz.sha256"
+            sha_file = rdir / f"antibuddy-v{version}-linux-x64.tar.gz.sha256"
             line = sha_file.read_text(encoding="utf-8").strip()
             sha_file.write_text(f"{line}\n{line}\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "expected exactly 1 checksum line"):
@@ -447,7 +447,7 @@ class PackageReleaseAssetTests(unittest.TestCase):
         # Missing referenced archive
         with tempfile.TemporaryDirectory() as td:
             rdir = _populate_all_five(pathlib.Path(td))
-            (rdir / f"agy-companion-v{version}-linux-x64.tar.gz").unlink()
+            (rdir / f"antibuddy-v{version}-linux-x64.tar.gz").unlink()
             with self.assertRaisesRegex(ValueError, "missing archive"):
                 pra.assemble_checksums(
                     release_dir=rdir, version=version, out_file=rdir / "checksums.txt"
@@ -458,7 +458,7 @@ class PackageReleaseAssetTests(unittest.TestCase):
             with tempfile.TemporaryDirectory() as td:
                 base = pathlib.Path(td)
                 rdir = _populate_all_five(base)
-                arc = rdir / f"agy-companion-v{version}-linux-x64.tar.gz"
+                arc = rdir / f"antibuddy-v{version}-linux-x64.tar.gz"
                 real_copy = base / "real.tar.gz"
                 real_copy.write_bytes(arc.read_bytes())
                 arc.unlink()
@@ -478,7 +478,7 @@ class PackageReleaseAssetTests(unittest.TestCase):
                 wdir = root / f"wheels-{target}"
                 _make_fake_wheel(
                     wdir,
-                    f"agy_companion-{version}-py3-none-{target.replace('-', '_')}.whl",
+                    f"antibuddy-{version}-py3-none-{target.replace('-', '_')}.whl",
                     version,
                     exe_name,
                     f"cli-binary-{target}".encode("utf-8"),
@@ -519,7 +519,7 @@ class PackageReleaseAssetTests(unittest.TestCase):
     def test_package_dev_prerelease_wheel_pep440_and_checksums(self) -> None:
         version = "0.2.0-dev.0"
         pep440 = "0.2.0.dev0"
-        payload = f"#!/bin/sh\necho 'agy-companion {version}'\n".encode("utf-8")
+        payload = f"#!/bin/sh\necho 'antibuddy {version}'\n".encode("utf-8")
 
         with tempfile.TemporaryDirectory() as td:
             root = pathlib.Path(td)
@@ -530,14 +530,14 @@ class PackageReleaseAssetTests(unittest.TestCase):
             bad_wdir = root / "wheels-bad"
             _make_fake_wheel(
                 bad_wdir,
-                f"agy_companion-{pep440}-py3-none-linux_x86_64.whl",
+                f"antibuddy-{pep440}-py3-none-linux_x86_64.whl",
                 version,
-                "agy-companion",
+                "antibuddy",
                 payload,
                 raw_entry_version=version,
             )
             with self.assertRaisesRegex(
-                ValueError, f"agy_companion-{pep440}\\.data/scripts/agy-companion"
+                ValueError, f"antibuddy-{pep440}\\.data/scripts/antibuddy"
             ):
                 pra.package_wheel(
                     wheels_dir=bad_wdir,
@@ -554,7 +554,7 @@ class PackageReleaseAssetTests(unittest.TestCase):
                 wdir = root / f"wheels-{target}"
                 _make_fake_wheel(
                     wdir,
-                    f"agy_companion-{pep440}-py3-none-{target.replace('-', '_')}.whl",
+                    f"antibuddy-{pep440}-py3-none-{target.replace('-', '_')}.whl",
                     version,
                     exe_name,
                     payload if target == "linux-x64" else f"fake-{target}".encode("utf-8"),
@@ -572,18 +572,18 @@ class PackageReleaseAssetTests(unittest.TestCase):
 
             self.assertIsNotNone(linux_archive)
             assert linux_archive is not None
-            self.assertEqual(linux_archive.name, f"agy-companion-v{version}-linux-x64.tar.gz")
+            self.assertEqual(linux_archive.name, f"antibuddy-v{version}-linux-x64.tar.gz")
 
             checksums_file = release_dir / "checksums.txt"
             pra.assemble_checksums(release_dir=release_dir, version=version, out_file=checksums_file)
             lines = checksums_file.read_text(encoding="utf-8").splitlines()
             self.assertEqual(len(lines), 5)
             for line in lines:
-                self.assertIn(f"agy-companion-v{version}-", line)
+                self.assertIn(f"antibuddy-v{version}-", line)
 
             if os.name != "nt":
                 extract_dir = root / "extract-dev"
-                launcher = REPO_ROOT / "plugin" / "scripts" / "run-companion.sh"
+                launcher = REPO_ROOT / "plugin" / "scripts" / "run-antibuddy.sh"
                 script = (
                     f"source {shlex.quote(str(launcher))}\n"
                     f"verify_sha256 {shlex.quote(str(linux_archive))} "

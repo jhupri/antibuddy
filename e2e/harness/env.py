@@ -58,16 +58,16 @@ STRIPPED_ENV_VARS: tuple[str, ...] = (
     "https_proxy",
     "all_proxy",
     "no_proxy",
-    "AGY_COMPANION_CONFIG",
-    "AGY_COMPANION_UI_HTML",
-    "AGY_COMPANION_CODEX_OAUTH_ISSUER",
-    "AGY_COMPANION_CODEX_CALLBACK_PORT",
-    "AGY_COMPANION_BIN",
-    "AGY_COMPANION_E2E_BIN",
-    "AGY_COMPANION_HOOK_ACTIVE",
-    "AGY_COMPANION_ALLOW_REMOTE_SSH",
-    "AGY_COMPANION_NO_UPDATE_CHECK",
-    "AGY_COMPANION_INSTALL_CHANNEL",
+    "ANTIBUDDY_CONFIG",
+    "ANTIBUDDY_UI_HTML",
+    "ANTIBUDDY_CODEX_OAUTH_ISSUER",
+    "ANTIBUDDY_CODEX_CALLBACK_PORT",
+    "ANTIBUDDY_BIN",
+    "ANTIBUDDY_E2E_BIN",
+    "ANTIBUDDY_HOOK_ACTIVE",
+    "ANTIBUDDY_ALLOW_REMOTE_SSH",
+    "ANTIBUDDY_NO_UPDATE_CHECK",
+    "ANTIBUDDY_INSTALL_CHANNEL",
     "JETSKI_MCP_ENV_RESTORE_PREFIX",
     "JETSKI_MCP_ENV_RESTORE_VARS",
     "ANTIGRAVITY_EXECUTABLE_DATA_DIR",
@@ -111,21 +111,22 @@ def resolve_binary(
     repo_root: str | Path | None = None,
     env: dict[str, str] | None = None,
 ) -> Path:
-    """Resolve `agy-companion` binary path.
+    """Resolve `antibuddy` binary path.
 
     Precedence:
       1. `--binary` CLI argument
-      2. `AGY_COMPANION_E2E_BIN` environment variable
-      3. `<repo-root>/target/debug/agy-companion`
+      2. `ANTIBUDDY_E2E_BIN` environment variable
+      3. `<repo-root>/target/debug/antibuddy`
     """
     if cli_binary is not None and str(cli_binary).strip():
         return Path(cli_binary).expanduser().resolve()
     source_env = os.environ if env is None else env
-    env_bin = source_env.get("AGY_COMPANION_E2E_BIN", "").strip()
+    env_bin = source_env.get("ANTIBUDDY_E2E_BIN", "").strip()
     if env_bin:
         return Path(env_bin).expanduser().resolve()
     root = Path(repo_root).expanduser().resolve() if repo_root is not None else DEFAULT_REPO_ROOT
-    return root / "target" / "debug" / "agy-companion"
+    bin_name = "antibuddy.exe" if os.name == "nt" else "antibuddy"
+    return root / "target" / "debug" / bin_name
 
 
 RESERVED_PORT_RANGE = range(24140, 24161)
@@ -186,7 +187,7 @@ def find_all_values_recursive(obj: Any, target_key: str) -> list[Any]:
 
 
 def extract_models_list(data: Any) -> list[dict[str, Any]]:
-    """Extract `customModels` array from `agy-companion models --json` output (Guard A6)."""
+    """Extract `customModels` array from `antibuddy models --json` output (Guard A6)."""
     if not isinstance(data, dict):
         return []
     if isinstance(data.get("customModelsConfig"), dict):
@@ -206,12 +207,12 @@ class IsolatedEnv:
         self.root = Path(self._tempdir.name).resolve()
         self.home_dir = self.root / "home"
         self.config_root = self.root / "config"
-        self.config_dir = self.config_root / "agy-companion"
+        self.config_dir = self.config_root / "antibuddy"
         self.config_path = self.config_dir / "config.json"
         self.auth_dir = self.config_dir / "auth"
         self.gemini_auth_path = self.auth_dir / "gemini.json"
         self.data_root = self.root / "data"
-        self.data_dir = self.data_root / "agy-companion"
+        self.data_dir = self.data_root / "antibuddy"
         self.usage_dir = self.data_dir / "usage"
         self.cache_root = self.root / "cache"
         self.tmp_dir = self.root / "tmp"
@@ -246,9 +247,9 @@ class IsolatedEnv:
         env["LOCALAPPDATA"] = str(self.data_root)
         env["USERPROFILE"] = str(self.home_dir)
         env["PYTHONDONTWRITEBYTECODE"] = "1"
-        env["AGY_COMPANION_NO_UPDATE_CHECK"] = "1"
+        env["ANTIBUDDY_NO_UPDATE_CHECK"] = "1"
         if set_config_env:
-            env["AGY_COMPANION_CONFIG"] = str(self.config_path)
+            env["ANTIBUDDY_CONFIG"] = str(self.config_path)
 
         if extra:
             for key, val in extra.items():

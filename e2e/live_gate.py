@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Opt-in live E2E release gate runner for agy-companion (never run in offline CI)."""
+"""Opt-in live E2E release gate runner for antibuddy (never run in offline CI)."""
 
 from __future__ import annotations
 
@@ -81,7 +81,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--binary",
-        help="Path to agy-companion executable (defaults to target/debug or PATH).",
+        help="Path to antibuddy executable (defaults to target/debug or PATH).",
     )
     parser.add_argument(
         "--out-dir",

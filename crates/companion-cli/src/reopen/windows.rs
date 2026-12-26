@@ -11,9 +11,9 @@ use winsafe::{HPROCESS, co};
 use super::{AntigravityMain, ProcessRow, ReopenPlatform, SpawnedHelper, find_antigravity_main_in};
 use crate::process::CREATE_NO_WINDOW;
 
-const CMDLINE_ENV: &str = "AGY_COMPANION_REOPEN_CMDLINE";
-const CWD_ENV: &str = "AGY_COMPANION_REOPEN_CWD";
-const TOKEN_ENV: &str = "AGY_COMPANION_REOPEN_TOKEN";
+const CMDLINE_ENV: &str = "ANTIBUDDY_REOPEN_CMDLINE";
+const CWD_ENV: &str = "ANTIBUDDY_REOPEN_CWD";
+const TOKEN_ENV: &str = "ANTIBUDDY_REOPEN_TOKEN";
 
 /// `Win32_Process.Create` runs the helper as a child of `WmiPrvSE.exe`: outside Antigravity's
 /// kill-on-close job, with the user's default environment (no inherited proxy/sidecar vars or
@@ -21,7 +21,7 @@ const TOKEN_ENV: &str = "AGY_COMPANION_REOPEN_TOKEN";
 /// The command line and cwd arrive via env vars, so nothing is interpolated into the script.
 const SPAWN_SCRIPT: &str = r#"$ErrorActionPreference = 'Stop'
 $su = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ ShowWindow = [uint16]0; CreateFlags = [uint32]8 }
-$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $env:AGY_COMPANION_REOPEN_CMDLINE; CurrentDirectory = $env:AGY_COMPANION_REOPEN_CWD; ProcessStartupInformation = $su }
+$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $env:ANTIBUDDY_REOPEN_CMDLINE; CurrentDirectory = $env:ANTIBUDDY_REOPEN_CWD; ProcessStartupInformation = $su }
 if ($r.ReturnValue -ne 0) { [pscustomobject]@{ error = [uint32]$r.ReturnValue } | ConvertTo-Json -Compress; exit 0 }
 $p = Get-CimInstance Win32_Process -Filter ('ProcessId = ' + [uint32]$r.ProcessId)
 if ($null -eq $p -or $null -eq $p.CreationDate) { [pscustomobject]@{ pid = [uint32]$r.ProcessId; start_token = $null } | ConvertTo-Json -Compress } else { [pscustomobject]@{ pid = [uint32]$r.ProcessId; start_token = [string]$p.CreationDate.ToFileTimeUtc() } | ConvertTo-Json -Compress }"#;

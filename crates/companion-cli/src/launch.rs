@@ -25,8 +25,8 @@ const SCRUBBED_LAUNCH_ENV_VARS: &[&str] = &[
     "ANTIGRAVITY_SIDECAR_UI_TOKEN",
     "ANTIGRAVITY_LS_ADDRESS",
     "ANTIGRAVITY_CSRF_TOKEN",
-    "AGY_COMPANION_PLUGIN_DIR",
-    "AGY_COMPANION_HOOK_ACTIVE",
+    "ANTIBUDDY_PLUGIN_DIR",
+    "ANTIBUDDY_HOOK_ACTIVE",
 ];
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -394,13 +394,13 @@ pub async fn run_launch_with_env<W: Write>(
             WaitHealthyOutcome::Ready(_) => {}
             WaitHealthyOutcome::ExitedEarly { status, .. } => {
                 return Err(CliError::Io(std::io::Error::other(format!(
-                    "agy-companion proxy exited early ({status}) before becoming healthy on 127.0.0.1:{port}"
+                    "antibuddy proxy exited early ({status}) before becoming healthy on 127.0.0.1:{port}"
                 ))));
             }
             WaitHealthyOutcome::TimedOut { .. } => {
                 return Err(CliError::Io(std::io::Error::new(
                     std::io::ErrorKind::TimedOut,
-                    format!("timed out waiting for agy-companion proxy on 127.0.0.1:{port}"),
+                    format!("timed out waiting for antibuddy proxy on 127.0.0.1:{port}"),
                 )));
             }
         }
@@ -440,9 +440,9 @@ mod tests {
         );
         assert!(rendered.contains("CLOUD_CODE_URL=\"http://127.0.0.1:4141\""));
         assert!(rendered.contains("GOOGLE_GEMINI_BASE_URL=\"http://127.0.0.1:4141\""));
-        assert!(rendered.contains("AGY_COMPANION_PARENT_HYBRID_ACTIVE=\"1\""));
-        assert!(rendered.contains("GEMINI_API_KEY=\"agy-companion-local\""));
-        assert!(rendered.contains("JETSKI_MCP_ENV_RESTORE_PREFIX=\"AGY_COMPANION_ORIG_\""));
+        assert!(rendered.contains("ANTIBUDDY_PARENT_HYBRID_ACTIVE=\"1\""));
+        assert!(rendered.contains("GEMINI_API_KEY=\"antibuddy-local\""));
+        assert!(rendered.contains("JETSKI_MCP_ENV_RESTORE_PREFIX=\"ANTIBUDDY_ORIG_\""));
         assert!(rendered.contains(
             "JETSKI_MCP_ENV_RESTORE_VARS=\"CLOUD_CODE_URL,GOOGLE_GEMINI_BASE_URL,GEMINI_API_KEY\""
         ));
@@ -461,7 +461,7 @@ mod tests {
             .unwrap();
         assert!(
             !restore_vars.contains(companion_core::integration::PARENT_HYBRID_ACTIVE_ENV),
-            "AGY_COMPANION_PARENT_HYBRID_ACTIVE must stay outside JETSKI_MCP_ENV_RESTORE_VARS"
+            "ANTIBUDDY_PARENT_HYBRID_ACTIVE must stay outside JETSKI_MCP_ENV_RESTORE_VARS"
         );
 
         let quoted = format_hybrid_launch_command(4242, Path::new("/tmp/My App/Antigravity"));
@@ -521,7 +521,7 @@ mod tests {
         assert!(rendered.contains("CUSTOM_CLOUD_CODE_URL='https://orig.example/$(id)'"));
         assert!(rendered.contains("CUSTOM_GOOGLE_GEMINI_BASE_URL='https://gen.example'"));
 
-        // Invalid prefix falls back to AGY_COMPANION_ORIG_
+        // Invalid prefix falls back to ANTIBUDDY_ORIG_
         for bad_prefix in ["$(evil)", "123BAD", "BAD-PREFIX", ""] {
             let bad = LaunchEnvSnapshot {
                 existing_restore_prefix: Some(bad_prefix.to_string()),
@@ -590,8 +590,8 @@ mod tests {
         let out = String::from_utf8(buf).expect("utf8");
         assert!(out.contains("CLOUD_CODE_URL=\"http://127.0.0.1:4321\""));
         assert!(out.contains("GOOGLE_GEMINI_BASE_URL=\"http://127.0.0.1:4321\""));
-        assert!(out.contains("GEMINI_API_KEY=\"agy-companion-local\""));
-        assert!(out.contains("JETSKI_MCP_ENV_RESTORE_PREFIX=\"AGY_COMPANION_ORIG_\""));
+        assert!(out.contains("GEMINI_API_KEY=\"antibuddy-local\""));
+        assert!(out.contains("JETSKI_MCP_ENV_RESTORE_PREFIX=\"ANTIBUDDY_ORIG_\""));
         assert!(out.contains("/opt/antigravity"));
     }
 

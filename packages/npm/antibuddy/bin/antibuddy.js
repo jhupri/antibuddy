@@ -18,36 +18,36 @@ const SUPPORTED_TARGETS = new Map([
   [
     'darwin:arm64',
     Object.freeze({
-      pkg: '@agy-companion/darwin-arm64',
-      specifier: '@agy-companion/darwin-arm64/bin/agy-companion',
+      pkg: '@antibuddy/darwin-arm64',
+      specifier: '@antibuddy/darwin-arm64/bin/antibuddy',
     }),
   ],
   [
     'darwin:x64',
     Object.freeze({
-      pkg: '@agy-companion/darwin-x64',
-      specifier: '@agy-companion/darwin-x64/bin/agy-companion',
+      pkg: '@antibuddy/darwin-x64',
+      specifier: '@antibuddy/darwin-x64/bin/antibuddy',
     }),
   ],
   [
     'linux:x64',
     Object.freeze({
-      pkg: '@agy-companion/linux-x64',
-      specifier: '@agy-companion/linux-x64/bin/agy-companion',
+      pkg: '@antibuddy/linux-x64',
+      specifier: '@antibuddy/linux-x64/bin/antibuddy',
     }),
   ],
   [
     'linux:arm64',
     Object.freeze({
-      pkg: '@agy-companion/linux-arm64',
-      specifier: '@agy-companion/linux-arm64/bin/agy-companion',
+      pkg: '@antibuddy/linux-arm64',
+      specifier: '@antibuddy/linux-arm64/bin/antibuddy',
     }),
   ],
   [
     'win32:x64',
     Object.freeze({
-      pkg: '@agy-companion/win32-x64',
-      specifier: '@agy-companion/win32-x64/bin/agy-companion.exe',
+      pkg: '@antibuddy/win32-x64',
+      specifier: '@antibuddy/win32-x64/bin/antibuddy.exe',
     }),
   ],
 ]);
@@ -66,7 +66,7 @@ function targetKey(platform = process.platform, arch = process.arch) {
 }
 
 function binaryName(platform = process.platform) {
-  return platform === 'win32' ? 'agy-companion.exe' : 'agy-companion';
+  return platform === 'win32' ? 'antibuddy.exe' : 'antibuddy';
 }
 
 function isExecutableFile(candidate) {
@@ -87,17 +87,17 @@ function isExecutableFile(candidate) {
   }
 }
 
-// An explicit AGY_COMPANION_BIN always wins: it is the same override the Rust launcher
-// (plugin/scripts/run-companion.sh) honours, so users have one escape hatch on both paths.
+// An explicit ANTIBUDDY_BIN always wins: it is the same override the Rust launcher
+// (plugin/scripts/run-antibuddy.sh) honours, so users have one escape hatch on both paths.
 // Like the launcher, a set-but-unusable value is an error rather than a silent fallback.
 function overrideBinary(env = process.env) {
-  const candidate = env && env.AGY_COMPANION_BIN;
+  const candidate = env && env.ANTIBUDDY_BIN;
   if (!candidate) {
     return null;
   }
   if (!isExecutableFile(candidate)) {
     const err = new Error(
-      `AGY_COMPANION_BIN is set to ${candidate}, which is not an executable file.`
+      `ANTIBUDDY_BIN is set to ${candidate}, which is not an executable file.`
     );
     err.code = 'INVALID_BINARY_OVERRIDE';
     throw err;
@@ -138,7 +138,7 @@ function resolveBinaryPath({
     const key = targetKey(platform, arch);
     const err = new Error(
       [
-        `agy-companion ${PACKAGE_VERSION} cannot find its platform binary for ${key}.`,
+        `antibuddy ${PACKAGE_VERSION} cannot find its platform binary for ${key}.`,
         '',
         'npm installs optional dependencies best-effort and stays silent when one is',
         'missing, so this is usually a partial install or a registry/mirror that did not',
@@ -146,10 +146,10 @@ function resolveBinaryPath({
         '',
         'Try one of:',
         `  npm install ${target.pkg}@${PACKAGE_VERSION}`,
-        `  npm install agy-companion@${PACKAGE_VERSION} --include=optional`,
+        `  npm install antibuddy@${PACKAGE_VERSION} --include=optional`,
         '',
         'Or use a binary you already have:',
-        '  AGY_COMPANION_BIN=/path/to/agy-companion agy-companion --version',
+        '  ANTIBUDDY_BIN=/path/to/antibuddy antibuddy --version',
       ].join('\n')
     );
     err.code = 'MISSING_BINARY';
@@ -203,7 +203,7 @@ function repairMissingBinary({
   if (!target || !version || version === 'unknown' || version.includes('-')) {
     return { binaryPath: null, failure: null };
   }
-  if (env && env.AGY_COMPANION_NO_SELF_HEAL === '1') {
+  if (env && env.ANTIBUDDY_NO_SELF_HEAL === '1') {
     return { binaryPath: null, failure: null };
   }
 
@@ -211,13 +211,13 @@ function repairMissingBinary({
   // Never fall back to bare os.tmpdir(): require.resolve would then trust /tmp/node_modules.
   let prefix;
   try {
-    prefix = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-companion-npm-'));
+    prefix = fs.mkdtempSync(path.join(os.tmpdir(), 'antibuddy-npm-'));
   } catch {
     return { binaryPath: null, failure: 'temp directory' };
   }
 
   log.write(
-    `agy-companion: fetching missing platform package ${target.pkg}@${version} (one-time)…\n`
+    `antibuddy: fetching missing platform package ${target.pkg}@${version} (one-time)…\n`
   );
 
   let result;
@@ -302,8 +302,8 @@ function isNpxInvocation(env = process.env, dir = __dirname) {
 }
 
 function buildChildEnv(env = process.env, dir = __dirname) {
-  if (env && !env.AGY_COMPANION_INSTALL_CHANNEL && isNpxInvocation(env, dir)) {
-    return { ...env, AGY_COMPANION_INSTALL_CHANNEL: 'npx' };
+  if (env && !env.ANTIBUDDY_INSTALL_CHANNEL && isNpxInvocation(env, dir)) {
+    return { ...env, ANTIBUDDY_INSTALL_CHANNEL: 'npx' };
   }
   return env;
 }
@@ -323,11 +323,11 @@ function run(argv = process.argv.slice(2), deps = {}) {
         binaryPath = repair.binaryPath;
       } else {
         const note = repair && repair.failure ? `\n(self-heal failed: ${repair.failure})` : '';
-        process.stderr.write(`agy-companion: ${err.message}${note}\n`);
+        process.stderr.write(`antibuddy: ${err.message}${note}\n`);
         process.exit(1);
       }
     } else {
-      process.stderr.write(`agy-companion: ${err.message}\n`);
+      process.stderr.write(`antibuddy: ${err.message}\n`);
       process.exit(1);
     }
   }
@@ -353,7 +353,7 @@ function run(argv = process.argv.slice(2), deps = {}) {
       process.exit(typeof sigNum === 'number' ? 128 + sigNum : 1);
     }
     const detail = err && err.message ? err.message : String(err);
-    process.stderr.write(`agy-companion: failed to launch native binary: ${detail}\n`);
+    process.stderr.write(`antibuddy: failed to launch native binary: ${detail}\n`);
     process.exit(1);
   }
 }

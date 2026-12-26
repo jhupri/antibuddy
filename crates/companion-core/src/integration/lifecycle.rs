@@ -92,7 +92,7 @@ pub(super) fn read_process_env_inputs() -> Result<ProcessEnvInputs, CoreError> {
 pub(super) fn build_unsupported_status(hybrid_active: bool) -> IntegrationStatus {
     IntegrationStatus::unsupported(
         hybrid_active,
-        "Login-shell RC integration is only used on macOS and Linux. Use `agy-companion launch` or the Windows Start Menu shortcut instead.",
+        "Login-shell RC integration is only used on macOS and Linux. Use `antibuddy launch` or the Windows Start Menu shortcut instead.",
     )
 }
 

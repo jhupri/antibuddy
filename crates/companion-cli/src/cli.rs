@@ -4,10 +4,10 @@ use clap::{Parser, Subcommand};
 
 #[derive(Parser, Debug, PartialEq, Eq)]
 #[command(
-    name = "agy-companion",
-    bin_name = "agy-companion",
+    name = "antibuddy",
+    bin_name = "antibuddy",
     version = env!("CARGO_PKG_VERSION"),
-    about = "Antigravity Companion: local Gemini pass-through proxy and Aux Pane Sidecar Web UI"
+    about = "AntiBuddy: local Gemini pass-through proxy and Aux Pane Sidecar Web UI"
 )]
 pub struct Cli {
     #[command(subcommand)]
@@ -21,7 +21,7 @@ pub enum Commands {
         /// Loopback listen port (1-65535; overrides config.proxy.port).
         #[arg(long, value_parser = parse_nonzero_port)]
         port: Option<u16>,
-        /// Path to config.json (overrides AGY_COMPANION_CONFIG).
+        /// Path to config.json (overrides ANTIBUDDY_CONFIG).
         #[arg(long)]
         config: Option<PathBuf>,
         /// Run in sidecar adopt/supervise mode: never bind the proxy port directly; monitor
@@ -40,14 +40,14 @@ pub enum Commands {
         /// drain to zero (intended for bootstrap daemons tied to Antigravity.app).
         #[arg(long = "watch-pid", value_parser = parse_watch_pid)]
         watch_pid: Option<u32>,
-        /// If a stale-version agy-companion proxy occupies the port, gracefully signal it and
+        /// If a stale-version antibuddy proxy occupies the port, gracefully signal it and
         /// reclaim the port as it drains; exit 0 if a matching version is already running.
         #[arg(long = "replace-stale", conflicts_with = "adopt_running")]
         replace_stale: bool,
     },
     /// Inspect local config permissions, proxy /health, version skew, and environment.
     Doctor {
-        /// Path to config.json (overrides AGY_COMPANION_CONFIG).
+        /// Path to config.json (overrides ANTIBUDDY_CONFIG).
         #[arg(long)]
         config: Option<PathBuf>,
         /// Proxy port to probe (1-65535; overrides config.proxy.port).
@@ -65,7 +65,7 @@ pub enum Commands {
         /// Proxy port to embed in model URLs (1-65535; overrides config.proxy.port).
         #[arg(long, value_parser = parse_nonzero_port)]
         port: Option<u16>,
-        /// Path to config.json (overrides AGY_COMPANION_CONFIG).
+        /// Path to config.json (overrides ANTIBUDDY_CONFIG).
         #[arg(long)]
         config: Option<PathBuf>,
     },
@@ -74,7 +74,7 @@ pub enum Commands {
         /// Proxy port (1-65535; overrides config.proxy.port).
         #[arg(long, value_parser = parse_nonzero_port)]
         port: Option<u16>,
-        /// Path to config.json (overrides AGY_COMPANION_CONFIG).
+        /// Path to config.json (overrides ANTIBUDDY_CONFIG).
         #[arg(long)]
         config: Option<PathBuf>,
         /// Override path to the Antigravity executable.
@@ -99,7 +99,7 @@ pub enum Commands {
         /// Proxy port (1-65535; overrides config.proxy.port).
         #[arg(long, value_parser = parse_nonzero_port)]
         port: Option<u16>,
-        /// Path to config.json (overrides AGY_COMPANION_CONFIG).
+        /// Path to config.json (overrides ANTIBUDDY_CONFIG).
         #[arg(long)]
         config: Option<PathBuf>,
         /// Override Antigravity plugins directory (defaults to ~/.gemini/config/plugins).
@@ -113,7 +113,7 @@ pub enum Commands {
     },
     /// Install the embedded Antigravity plugin, stable binary, Dock/Launcher hook, and local proxy.
     Install {
-        /// Path to config.json (overrides AGY_COMPANION_CONFIG).
+        /// Path to config.json (overrides ANTIBUDDY_CONFIG).
         #[arg(long)]
         config: Option<PathBuf>,
         /// Override Antigravity plugins directory (defaults to ~/.gemini/config/plugins).
@@ -135,15 +135,15 @@ pub enum Commands {
         #[arg(long)]
         json: bool,
     },
-    /// Uninstall Antigravity Companion plugin, launcher hooks, proxy daemon, and managed binary.
+    /// Uninstall AntiBuddy plugin, launcher hooks, proxy daemon, and managed binary.
     Uninstall {
-        /// Path to config.json (overrides AGY_COMPANION_CONFIG).
+        /// Path to config.json (overrides ANTIBUDDY_CONFIG).
         #[arg(long)]
         config: Option<PathBuf>,
         /// Override Antigravity plugins directory (defaults to ~/.gemini/config/plugins).
         #[arg(long = "plugins-dir")]
         plugins_dir: Option<PathBuf>,
-        /// Also delete config.json, usage/ database, proxy.log, and sidecar_data/agy-companion.
+        /// Also delete config.json, usage/ database, proxy.log, and sidecar_data/antibuddy.
         #[arg(long)]
         purge: bool,
         /// Report what would be removed without modifying any files or stopping processes.
@@ -201,13 +201,13 @@ pub enum IntegrationCommands {
         /// Override shell RC file path.
         #[arg(long = "rc-file")]
         rc_file: Option<PathBuf>,
-        /// Override agy-companion binary path embedded in env.sh.
+        /// Override antibuddy binary path embedded in env.sh.
         #[arg(long)]
         binary: Option<PathBuf>,
         /// Follow a symlinked RC file and edit its regular-file target.
         #[arg(long = "follow-rc-symlink")]
         follow_rc_symlink: bool,
-        /// Path to config.json (overrides AGY_COMPANION_CONFIG).
+        /// Path to config.json (overrides ANTIBUDDY_CONFIG).
         #[arg(long)]
         config: Option<PathBuf>,
         /// Emit machine-readable JSON status to stdout.
@@ -225,7 +225,7 @@ pub enum IntegrationCommands {
         /// Follow a symlinked RC file and edit its regular-file target.
         #[arg(long = "follow-rc-symlink")]
         follow_rc_symlink: bool,
-        /// Path to config.json (overrides AGY_COMPANION_CONFIG).
+        /// Path to config.json (overrides ANTIBUDDY_CONFIG).
         #[arg(long)]
         config: Option<PathBuf>,
         /// Emit machine-readable JSON status to stdout.
@@ -240,7 +240,7 @@ pub enum IntegrationCommands {
         /// Override shell RC file path.
         #[arg(long = "rc-file")]
         rc_file: Option<PathBuf>,
-        /// Path to config.json (overrides AGY_COMPANION_CONFIG).
+        /// Path to config.json (overrides ANTIBUDDY_CONFIG).
         #[arg(long)]
         config: Option<PathBuf>,
         /// Emit machine-readable JSON status to stdout.
@@ -291,19 +291,19 @@ mod tests {
         let rendered_version = Cli::command().render_version();
         assert_eq!(
             rendered_version.trim(),
-            format!("agy-companion {}", env!("CARGO_PKG_VERSION"))
+            format!("antibuddy {}", env!("CARGO_PKG_VERSION"))
         );
 
         assert!(
-            Cli::try_parse_from(["agy-companion", "serve", "--host", "0.0.0.0"]).is_err(),
+            Cli::try_parse_from(["antibuddy", "serve", "--host", "0.0.0.0"]).is_err(),
             "S1: non-loopback --host flag must not exist"
         );
         assert!(
-            Cli::try_parse_from(["agy-companion"]).is_err(),
+            Cli::try_parse_from(["antibuddy"]).is_err(),
             "missing subcommand must fail"
         );
         assert!(
-            Cli::try_parse_from(["agy-companion", "integration"]).is_err(),
+            Cli::try_parse_from(["antibuddy", "integration"]).is_err(),
             "integration without action must fail"
         );
 
@@ -311,7 +311,7 @@ mod tests {
         for subcmd in ["serve", "doctor", "models", "launch", "hook-env"] {
             for bad_port in ["0", "abc", "65536"] {
                 assert!(
-                    Cli::try_parse_from(["agy-companion", subcmd, "--port", bad_port]).is_err(),
+                    Cli::try_parse_from(["antibuddy", subcmd, "--port", bad_port]).is_err(),
                     "{subcmd} --port {bad_port} must fail during CLI parsing"
                 );
             }
@@ -319,49 +319,37 @@ mod tests {
 
         for bad_idle in ["abc", "-1"] {
             assert!(
-                Cli::try_parse_from(["agy-companion", "serve", "--idle-shutdown-secs", bad_idle])
+                Cli::try_parse_from(["antibuddy", "serve", "--idle-shutdown-secs", bad_idle])
                     .is_err(),
                 "invalid --idle-shutdown-secs '{bad_idle}' must fail"
             );
         }
         for bad_pid in ["0", "1", "abc", "-5", "2147483648"] {
             assert!(
-                Cli::try_parse_from(["agy-companion", "serve", "--watch-pid", bad_pid]).is_err(),
+                Cli::try_parse_from(["antibuddy", "serve", "--watch-pid", bad_pid]).is_err(),
                 "invalid --watch-pid '{bad_pid}' must fail"
             );
             assert!(
-                Cli::try_parse_from(["agy-companion", "launch", "--after-exit", bad_pid]).is_err(),
+                Cli::try_parse_from(["antibuddy", "launch", "--after-exit", bad_pid]).is_err(),
                 "invalid --after-exit '{bad_pid}' must fail"
             );
         }
         assert!(
-            Cli::try_parse_from([
-                "agy-companion",
-                "launch",
-                "--print-env",
-                "--after-exit",
-                "4242"
-            ])
-            .is_err(),
+            Cli::try_parse_from(["antibuddy", "launch", "--print-env", "--after-exit", "4242"])
+                .is_err(),
             "--print-env and --after-exit must conflict"
         );
         assert!(
-            Cli::try_parse_from([
-                "agy-companion",
-                "serve",
-                "--adopt-running",
-                "--replace-stale"
-            ])
-            .is_err(),
+            Cli::try_parse_from(["antibuddy", "serve", "--adopt-running", "--replace-stale"])
+                .is_err(),
             "--adopt-running and --replace-stale must conflict"
         );
         assert!(
-            Cli::try_parse_from(["agy-companion", "integration", "enable", "--shell", "tcsh"])
-                .is_err(),
+            Cli::try_parse_from(["antibuddy", "integration", "enable", "--shell", "tcsh"]).is_err(),
             "unsupported --shell must fail"
         );
         assert!(
-            Cli::try_parse_from(["agy-companion", "install", "--channel", "brew"]).is_err(),
+            Cli::try_parse_from(["antibuddy", "install", "--channel", "brew"]).is_err(),
             "unsupported --channel must fail"
         );
     }
@@ -370,7 +358,7 @@ mod tests {
     fn cli_supports_equals_form_and_key_flag_contracts() {
         assert_eq!(
             Cli::try_parse_from([
-                "agy-companion",
+                "antibuddy",
                 "serve",
                 "--port=5151",
                 "--config=/tmp/c.json",
@@ -393,7 +381,7 @@ mod tests {
 
         assert_eq!(
             Cli::try_parse_from([
-                "agy-companion",
+                "antibuddy",
                 "serve",
                 "--watch-pid=4242",
                 "--replace-stale",
@@ -414,7 +402,7 @@ mod tests {
 
         assert_eq!(
             Cli::try_parse_from([
-                "agy-companion",
+                "antibuddy",
                 "launch",
                 "--port=4321",
                 "--config=/tmp/c.json",
@@ -434,7 +422,7 @@ mod tests {
 
         assert_eq!(
             Cli::try_parse_from([
-                "agy-companion",
+                "antibuddy",
                 "hook-env",
                 "--ensure-running",
                 "--print-port",
@@ -455,7 +443,7 @@ mod tests {
 
         assert_eq!(
             Cli::try_parse_from([
-                "agy-companion",
+                "antibuddy",
                 "integration",
                 "disable",
                 "--shell",
@@ -482,7 +470,7 @@ mod tests {
 
         assert_eq!(
             Cli::try_parse_from([
-                "agy-companion",
+                "antibuddy",
                 "install",
                 "--config=/tmp/c.json",
                 "--plugins-dir=/tmp/p",
@@ -524,7 +512,7 @@ mod tests {
             ("direct", CliInstallChannel::Direct),
             ("local", CliInstallChannel::Local),
         ] {
-            let parsed = Cli::try_parse_from(["agy-companion", "install", "--channel", raw])
+            let parsed = Cli::try_parse_from(["antibuddy", "install", "--channel", raw])
                 .expect("install channel variant");
             assert!(matches!(
                 parsed.command,
@@ -534,7 +522,7 @@ mod tests {
 
         assert_eq!(
             Cli::try_parse_from([
-                "agy-companion",
+                "antibuddy",
                 "uninstall",
                 "--config=/tmp/c.json",
                 "--plugins-dir=/tmp/p",
@@ -556,7 +544,7 @@ mod tests {
 
     #[test]
     fn rejects_nonexistent_auth_codex_cli_subcommand() {
-        assert!(Cli::try_parse_from(["agy-companion", "auth", "codex"]).is_err());
-        assert!(Cli::try_parse_from(["agy-companion", "auth"]).is_err());
+        assert!(Cli::try_parse_from(["antibuddy", "auth", "codex"]).is_err());
+        assert!(Cli::try_parse_from(["antibuddy", "auth"]).is_err());
     }
 }

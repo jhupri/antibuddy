@@ -1,6 +1,6 @@
 # `companion-core`
 
-Shared domain types, config/auth persistence, quota stores, usage accounting, and login-shell integration for `agy-companion`.
+Shared domain types, config/auth persistence, quota stores, usage accounting, and login-shell integration for `antibuddy`.
 
 ## Modules
 

@@ -39,7 +39,7 @@ describe("createFooterController health-only popover, RAM indicator & interactio
 
     const popTitle = popover.querySelector(".pop-hdr")?.children[0];
     const popTag = popover.querySelector(".pop-hdr .tag");
-    assert.equal(popTitle?.textContent, "Companion");
+    assert.equal(popTitle?.textContent, "AntiBuddy");
     assert.equal(popTag?.textContent, "Live");
 
     const rows = popover.querySelectorAll(".kv-row");
@@ -79,7 +79,7 @@ describe("createFooterController health-only popover, RAM indicator & interactio
     assert.ok(repo, "repo link button should exist");
     assert.equal(
       repo.getAttribute("aria-label"),
-      "Open the Antigravity Companion repository on GitHub",
+      "Open the AntiBuddy repository on GitHub",
     );
     // Icon-only: inline SVG (S5-safe, no text label eating footer width)
     assert.ok(repo.querySelector("svg"));
@@ -94,8 +94,8 @@ describe("createFooterController health-only popover, RAM indicator & interactio
     repo.click();
     assert.deepEqual(opened, [
       {
-        url: "https://github.com/Jacksunwei/agy-companion",
-        displayUrl: "github.com/Jacksunwei/agy-companion",
+        url: "https://github.com/jhupri/antibuddy",
+        displayUrl: "github.com/jhupri/antibuddy",
       },
     ]);
   });
@@ -114,7 +114,7 @@ describe("createFooterController health-only popover, RAM indicator & interactio
     // Connecting (!snap, !standalone) -> Connecting… pill, Companion | Connecting, Auto-detect, —
     ctrl.update(makeState({ snapshot: null, standalone: false }));
     assert.equal(footer.querySelector(".status-trigger")?.textContent, "Connecting\u2026");
-    assert.equal(popTitle(), "Companion");
+    assert.equal(popTitle(), "AntiBuddy");
     assert.equal(popTag(), "Connecting");
     assert.equal(kvVal(1), "Auto-detect");
     assert.equal(kvVal(2), "\u2014");
@@ -122,7 +122,7 @@ describe("createFooterController health-only popover, RAM indicator & interactio
     // Preview (!snap, standalone) -> Preview pill, Companion | Preview
     ctrl.update(makeState({ snapshot: null, standalone: true }));
     assert.equal(footer.querySelector(".status-trigger")?.textContent, "Preview");
-    assert.equal(popTitle(), "Companion");
+    assert.equal(popTitle(), "AntiBuddy");
     assert.equal(popTag(), "Preview");
 
     // proxy_rss_bytes: null -> RAM hidden, Memory shows em-dash
@@ -154,7 +154,7 @@ describe("createFooterController health-only popover, RAM indicator & interactio
     ctrl.update(makeState({ snapshot: loadOfflineSnapshot() }));
     assert.equal(footer.querySelector(".status-trigger")?.textContent, "Proxy offline \u00b7 Retrying\u2026");
     assert.equal(footer.querySelector(".footer-ram")?.hidden, true);
-    assert.equal(popTitle(), "Companion");
+    assert.equal(popTitle(), "AntiBuddy");
     assert.equal(popTag(), "Offline");
     assert.equal(kvVal(2), `v${loadOfflineSnapshot().binary_version}`);
     const issueRow = popover.querySelectorAll(".kv-row")[4];
@@ -191,7 +191,7 @@ describe("createFooterController health-only popover, RAM indicator & interactio
       }),
     );
     assert.equal(footer.querySelector(".status-trigger")?.textContent, "Proxy disabled");
-    assert.equal(popTitle(), "Companion");
+    assert.equal(popTitle(), "AntiBuddy");
     assert.equal(popTag(), "Disabled");
 
     // Version skew -> Reopen needed pill & badge, Version shows both, Issue row uses platform reopen copy
@@ -207,7 +207,7 @@ describe("createFooterController health-only popover, RAM indicator & interactio
       }),
     );
     assert.equal(footer.querySelector(".status-trigger")?.textContent, "Reopen needed");
-    assert.equal(popTitle(), "Companion");
+    assert.equal(popTitle(), "AntiBuddy");
     assert.equal(popTag(), "Reopen needed");
     assert.equal(kvVal(2), "v0.1.0 (CLI v0.2.0)");
     assert.equal(issueRow.hidden, false);
@@ -472,7 +472,7 @@ function fakeSvgToTree(node: FakeElement): ParsedSvgNode {
 }
 
 describe("createBrandMarkSvg parity with plugin/assets/logo.svg", () => {
-  it("renders the exact twin-arch aurora SVG structure and attributes as plugin/assets/logo.svg", () => {
+  it("renders the exact dual-buddy geometric SVG structure and attributes as plugin/assets/logo.svg", () => {
     const logoUrl = new URL("../../plugin/assets/logo.svg", import.meta.url);
     const expected = parseSvgXml(fs.readFileSync(logoUrl, "utf8"));
     // Root <svg> in the UI is sized by CSS (.brand-mark svg) and decorative.

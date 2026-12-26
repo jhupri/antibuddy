@@ -50,7 +50,7 @@ const MAX_OAUTH_ERROR_BODY_BYTES: usize = 16 * 1024;
 
 const CODEX_SESSION_EXPIRED_MSG: &str = "OpenAI Codex session expired — sign in again";
 const CODEX_NOT_SIGNED_IN_MSG: &str =
-    "OpenAI Codex is not signed in — sign in with ChatGPT in Antigravity Companion settings";
+    "OpenAI Codex is not signed in — sign in with ChatGPT in AntiBuddy settings";
 const CODEX_NO_ACTIVE_LOGIN_MSG: &str =
     "No active OpenAI Codex sign-in session — start sign-in again";
 

@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Jacksunwei/agy-companion/main/plugin/assets/logo.svg" width="88" height="88" alt="Antigravity Companion logo" />
+  <img src="https://raw.githubusercontent.com/jhupri/antibuddy/main/plugin/assets/logo.svg" width="88" height="88" alt="AntiBuddy logo" />
 </p>
 
-<h1 align="center">Antigravity Companion</h1>
+<h1 align="center">AntiBuddy</h1>
 
 <p align="center">
   <strong>A tiny, Rust-implemented Google Antigravity (<code>agy</code>) plugin for third-party AI subscriptions and BYOM/BYOK models.</strong><br />
@@ -10,20 +10,20 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Jacksunwei/agy-companion/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License: Apache-2.0" /></a>
-  <a href="https://github.com/Jacksunwei/agy-companion/stargazers"><img src="https://img.shields.io/github/stars/Jacksunwei/agy-companion.svg" alt="GitHub stars" /></a>
-  <a href="https://www.npmjs.com/package/agy-companion"><img src="https://img.shields.io/npm/v/agy-companion.svg" alt="npm version" /></a>
-  <a href="https://pypi.org/project/agy-companion/"><img src="https://img.shields.io/pypi/v/agy-companion.svg" alt="PyPI version" /></a>
-  <a href="https://github.com/Jacksunwei/agy-companion/blob/main/Cargo.toml"><img src="https://img.shields.io/badge/Rust-2024%20%7C%20forbid%28unsafe__code%29-orange.svg" alt="Rust 2024 forbid(unsafe_code)" /></a>
+  <a href="https://github.com/jhupri/antibuddy/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License: Apache-2.0" /></a>
+  <a href="https://github.com/jhupri/antibuddy/stargazers"><img src="https://img.shields.io/github/stars/jhupri/antibuddy.svg" alt="GitHub stars" /></a>
+  <a href="https://www.npmjs.com/package/antibuddy"><img src="https://img.shields.io/npm/v/antibuddy.svg" alt="npm version" /></a>
+  <a href="https://pypi.org/project/antibuddy/"><img src="https://img.shields.io/pypi/v/antibuddy.svg" alt="PyPI version" /></a>
+  <a href="https://github.com/jhupri/antibuddy/blob/main/Cargo.toml"><img src="https://img.shields.io/badge/Rust-2024%20%7C%20forbid%28unsafe__code%29-orange.svg" alt="Rust 2024 forbid(unsafe_code)" /></a>
   <img src="https://img.shields.io/badge/binary-one%20static%20native%20executable-orange.svg" alt="One static native executable" />
   <img src="https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey.svg" alt="Platforms: macOS, Linux, Windows" />
-  <a href="https://github.com/Jacksunwei/agy-companion/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush"><img src="https://github.com/Jacksunwei/agy-companion/actions/workflows/ci.yml/badge.svg?branch=main&amp;event=push" alt="CI status on main" /></a>
-  <a href="https://github.com/Jacksunwei/agy-companion/blob/main/CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg" alt="PRs Welcome" /></a>
+  <a href="https://github.com/jhupri/antibuddy/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush"><img src="https://github.com/jhupri/antibuddy/actions/workflows/ci.yml/badge.svg?branch=main&amp;event=push" alt="CI status on main" /></a>
+  <a href="https://github.com/jhupri/antibuddy/blob/main/CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg" alt="PRs Welcome" /></a>
 </p>
 
 <p align="center">
   <strong>English</strong> ·
-  <a href="https://github.com/Jacksunwei/agy-companion/blob/main/README.zh-CN.md">简体中文</a>
+  <a href="https://github.com/jhupri/antibuddy/blob/main/README.zh-CN.md">简体中文</a>
 </p>
 
 <p align="center">
@@ -37,7 +37,7 @@
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Jacksunwei/agy-companion/main/docs/assets/demo.webp" width="840" alt="Animated walkthrough of Antigravity Companion: 10-second install, connecting Gemini API, ChatGPT Codex, Ollama Cloud, OpenCode Go, and OpenRouter with ZDR, switching models in Antigravity's native picker, and watching live context, prompt-cache, and cost tracking" />
+  <img src="https://raw.githubusercontent.com/jhupri/antibuddy/main/docs/assets/demo.webp" width="840" alt="Animated walkthrough of AntiBuddy: 10-second install, connecting Gemini API, ChatGPT Codex, Ollama Cloud, OpenCode Go, and OpenRouter with ZDR, switching models in Antigravity's native picker, and watching live context, prompt-cache, and cost tracking" />
 </p>
 
 <table>
@@ -54,10 +54,10 @@
     </tr>
     <tr valign="middle">
       <td align="center" width="50%">
-        <img src="https://raw.githubusercontent.com/Jacksunwei/agy-companion/main/docs/assets/model-picker.png" width="370" alt="Antigravity's native model picker showing built-in Gemini and Claude models alongside AI Studio, OpenAI Codex, and Ollama Cloud models with provider icons and a checkmark on the selected Ollama Cloud model" />
+        <img src="https://raw.githubusercontent.com/jhupri/antibuddy/main/docs/assets/model-picker.png" width="370" alt="Antigravity's native model picker showing built-in Gemini and Claude models alongside AI Studio, OpenAI Codex, and Ollama Cloud models with provider icons and a checkmark on the selected Ollama Cloud model" />
       </td>
       <td align="center" width="50%">
-        <img src="https://raw.githubusercontent.com/Jacksunwei/agy-companion/main/docs/assets/settings.png" width="420" alt="Settings tab — connect ChatGPT, Ollama Cloud, Local Ollama, OpenRouter, OpenCode Go, and Gemini API, check your usage allowance and spend limits, and choose enabled models" />
+        <img src="https://raw.githubusercontent.com/jhupri/antibuddy/main/docs/assets/settings.png" width="420" alt="Settings tab — connect ChatGPT, Ollama Cloud, Local Ollama, OpenRouter, OpenCode Go, and Gemini API, check your usage allowance and spend limits, and choose enabled models" />
       </td>
     </tr>
     <tr valign="top">
@@ -72,10 +72,10 @@
     </tr>
     <tr valign="middle">
       <td align="center" width="50%">
-        <img src="https://raw.githubusercontent.com/Jacksunwei/agy-companion/main/docs/assets/monitor.png" width="420" alt="Monitor tab — live context fill, prompt cache hit rate, call health, provider usage limits, and per-model breakdown" />
+        <img src="https://raw.githubusercontent.com/jhupri/antibuddy/main/docs/assets/monitor.png" width="420" alt="Monitor tab — live context fill, prompt cache hit rate, call health, provider usage limits, and per-model breakdown" />
       </td>
       <td align="center" width="50%">
-        <img src="https://raw.githubusercontent.com/Jacksunwei/agy-companion/main/docs/assets/usage.png" width="420" alt="Usage tab — 7-day token and cost chart with model and provider breakdown" />
+        <img src="https://raw.githubusercontent.com/jhupri/antibuddy/main/docs/assets/usage.png" width="420" alt="Usage tab — 7-day token and cost chart with model and provider breakdown" />
       </td>
     </tr>
   </tbody>
@@ -83,20 +83,20 @@
 
 ---
 
-## Why Antigravity Companion?
+## Why AntiBuddy?
 
 - **One model picker for every subscription** — Your **ChatGPT** plan, **Ollama Cloud** account, local **Ollama** models, **OpenRouter** key, **OpenCode Go** subscription, and **Gemini API** key appear in Antigravity's native model picker, right beside the built-in Antigravity models. Switch between them mid-project instead of leaving your editor. *(Microsoft Copilot and other OpenAI-compatible endpoints are next.)*
 - **Tiny and fast by construction** — One static Rust executable, with the entire side-panel UI compiled into the binary. Nothing else to install — no Node, Python, or Electron at runtime. It starts with Antigravity and answers on loopback.
 - **Cache-preserving Gemini & direct adapters** — Gemini API requests use deterministic canonical normalization and isolated thought signatures (with a zero-copy streaming fast-path when no signature is attached), so implicit prompt caching keeps working across turns and cache discounts still apply. Connected third-party models are translated in one hop and metered for input, cached, and output tokens.
 - **Live context, cache, and spend** — A native **Monitor | Usage | Settings** panel shows context-window fill, prompt-cache savings, per-model breakdowns, and daily/monthly cost. It records traffic for built-in Antigravity models even before you connect an account.
 - **No middleman** — Requests go straight from your machine to the provider you configured, through a local plugin sidecar that binds `127.0.0.1` only. Credentials stay in local owner-only files.
-- **Save frontier quota with `/lead-worker`** — Use the bundled [`lead-worker`](https://github.com/Jacksunwei/agy-companion/blob/main/plugin/skills/lead-worker/SKILL.md) skill (and companion [`worker`](https://github.com/Jacksunwei/agy-companion/blob/main/plugin/skills/worker/SKILL.md) skill) to pair a frontier Lead session with a fast, low-cost Worker session (such as `DeepSeek V4.1 Flash` via OpenCode Go, Ollama Cloud, or OpenRouter) for coding and test loops, with structured handoffs and independent read-only review.
+- **Save frontier quota with `/lead-worker`** — Use the bundled [`lead-worker`](https://github.com/jhupri/antibuddy/blob/main/plugin/skills/lead-worker/SKILL.md) skill (and companion [`worker`](https://github.com/jhupri/antibuddy/blob/main/plugin/skills/worker/SKILL.md) skill) to pair a frontier Lead session with a fast, low-cost Worker session (such as `DeepSeek V4.1 Flash` via OpenCode Go, Ollama Cloud, or OpenRouter) for coding and test loops, with structured handoffs and independent read-only review.
 
 ---
 
 ## How it works
 
-Antigravity speaks the Gemini API. Antigravity Companion runs as a local Antigravity plugin sidecar on loopback: Gemini API traffic runs through a deterministic canonical Gemini dialect with isolated thought signatures and a zero-copy streaming fast-path (preserving implicit prompt caching), while OpenAI Codex, Ollama Cloud, Local Ollama, OpenRouter, and OpenCode Go turns are translated in one hop. The same stream feeds the side panel, which is how model picker entries, token usage, prompt-cache hits, and cost stay in sync. One Rust process, one loopback port, no cloud service in the middle.
+Antigravity speaks the Gemini API. AntiBuddy runs as a local Antigravity plugin sidecar on loopback: Gemini API traffic runs through a deterministic canonical Gemini dialect with isolated thought signatures and a zero-copy streaming fast-path (preserving implicit prompt caching), while OpenAI Codex, Ollama Cloud, Local Ollama, OpenRouter, and OpenCode Go turns are translated in one hop. The same stream feeds the side panel, which is how model picker entries, token usage, prompt-cache hits, and cost stay in sync. One Rust process, one loopback port, no cloud service in the middle.
 
 ---
 
@@ -126,35 +126,35 @@ Local Ollama models are discovered live from your local Ollama daemon at `http:/
 
 ```bash
 # One-command install (Node >= 18)
-npx -y agy-companion@latest install
+npx -y antibuddy@latest install
 
 # Or install globally via npm
-npm i -g agy-companion && agy-companion install
+npm i -g antibuddy && antibuddy install
 
 # Or via uv
-uvx --refresh agy-companion install
+uvx --refresh antibuddy install
 ```
 
-> **Release channels:** Prebuilt binaries for macOS (`arm64`/`x64`), Linux (`x64`/`arm64`), and Windows (`x64`) are published via [GitHub Releases](https://github.com/Jacksunwei/agy-companion/releases), [npm](https://www.npmjs.com/package/agy-companion), and [PyPI](https://pypi.org/project/agy-companion/) on each `v*.*.*` tag (see [`docs/design/release-pipeline.md`](https://github.com/Jacksunwei/agy-companion/blob/main/docs/design/release-pipeline.md)). To run from a local checkout instead, see [Build from Source](https://github.com/Jacksunwei/agy-companion/blob/main/CONTRIBUTING.md#build-from-source).
+> **Release channels:** Prebuilt binaries for macOS (`arm64`/`x64`), Linux (`x64`/`arm64`), and Windows (`x64`) are published via [GitHub Releases](https://github.com/jhupri/antibuddy/releases), [npm](https://www.npmjs.com/package/antibuddy), and [PyPI](https://pypi.org/project/antibuddy/) on each `v*.*.*` tag (see [`docs/design/release-pipeline.md`](https://github.com/jhupri/antibuddy/blob/main/docs/design/release-pipeline.md)). To run from a local checkout instead, see [Build from Source](https://github.com/jhupri/antibuddy/blob/main/CONTRIBUTING.md#build-from-source).
 
 <details>
 <summary>Upgrade, Uninstall, Full Purge &amp; Troubleshooting</summary>
 
-- **Upgrade:** Antigravity Companion checks for updates hourly while running (including after laptop sleep/wake) and shows **Update Available** in the panel header for one-click upgrades on `npx`/`uvx` installs. Click **Check for updates** (or the version pill) to check anytime, toggle **Settings → Advanced → Auto-check for updates** to turn off hourly background checks while keeping manual checks available, or set `AGY_COMPANION_NO_UPDATE_CHECK=1` to disable all update checks. You can also upgrade from the terminal with `npx -y agy-companion@latest install` or `uvx --refresh agy-companion install`.
+- **Upgrade:** AntiBuddy checks for updates hourly while running (including after laptop sleep/wake) and shows **Update Available** in the panel header for one-click upgrades on `npx`/`uvx` installs. Click **Check for updates** (or the version pill) to check anytime, toggle **Settings → Advanced → Auto-check for updates** to turn off hourly background checks while keeping manual checks available, or set `ANTIBUDDY_NO_UPDATE_CHECK=1` to disable all update checks. You can also upgrade from the terminal with `npx -y antibuddy@latest install` or `uvx --refresh antibuddy install`.
 - **Uninstall (keeps your config and usage history):**
   ```bash
-  npx -y agy-companion@latest uninstall
+  npx -y antibuddy@latest uninstall
   # or, if already on $PATH:
-  agy-companion uninstall
+  antibuddy uninstall
   ```
 - **Full purge (also removes config, credentials, usage history, and logs):**
   ```bash
-  npx -y agy-companion@latest uninstall --purge
+  npx -y antibuddy@latest uninstall --purge
   ```
-- **One-shot launch (without shell hook):** `agy-companion launch`
-- **Diagnostics:** `agy-companion doctor`
+- **One-shot launch (without shell hook):** `antibuddy launch`
+- **Diagnostics:** `antibuddy doctor`
 
-See [`docs/design/dock-launcher-and-install.md`](https://github.com/Jacksunwei/agy-companion/blob/main/docs/design/dock-launcher-and-install.md) and [`plugin/README.md`](https://github.com/Jacksunwei/agy-companion/blob/main/plugin/README.md) for lifecycle details and troubleshooting.
+See [`docs/design/dock-launcher-and-install.md`](https://github.com/jhupri/antibuddy/blob/main/docs/design/dock-launcher-and-install.md) and [`plugin/README.md`](https://github.com/jhupri/antibuddy/blob/main/plugin/README.md) for lifecycle details and troubleshooting.
 
 </details>
 
@@ -163,12 +163,12 @@ See [`docs/design/dock-launcher-and-install.md`](https://github.com/Jacksunwei/a
 ## Usage
 
 1. **Open Antigravity** from your Dock, Spotlight, or launcher *(if it's already running, quit completely first — `Cmd+Q` on macOS — and reopen it; on Windows, launch **Antigravity (Companion)** from the Start Menu)*.
-2. **Open the panel** — click the **page button** to open the page menu, then **Plugins → Antigravity Companion** (or open **Plugins** in the left sidebar for the full-page view). You can also just ask Antigravity: *"Open the Antigravity Companion settings panel"*.
+2. **Open the panel** — click the **page button** to open the page menu, then **Plugins → AntiBuddy** (or open **Plugins** in the left sidebar for the full-page view). You can also just ask Antigravity: *"Open the AntiBuddy settings panel"*.
 
    <p align="center">
-     <img src="https://raw.githubusercontent.com/Jacksunwei/agy-companion/main/docs/assets/open-panel.png" width="420" alt="Antigravity page menu → Plugins → Antigravity Companion" />
+     <img src="https://raw.githubusercontent.com/jhupri/antibuddy/main/docs/assets/open-panel.png" width="420" alt="Antigravity page menu → Plugins → AntiBuddy" />
      <br />
-     <sub><strong>Open it from the page menu → Plugins → Antigravity Companion</strong></sub>
+     <sub><strong>Open it from the page menu → Plugins → AntiBuddy</strong></sub>
    </p>
 
 3. **Connect your subscriptions** (or watch live **Monitor** & **Usage** stats for your built-in models right away):
@@ -184,9 +184,9 @@ See [`docs/design/dock-launcher-and-install.md`](https://github.com/Jacksunwei/a
 
 ## Privacy & Security
 
-Antigravity Companion runs strictly locally — the plugin sidecar binds `127.0.0.1` only and re-checks its bound address before serving. Provider API keys are stored outside your main config in owner-only files, local usage tracking records token counts, model and provider attribution, latency, and identifiers for correlating requests — never prompt or response text — and there is no companion cloud service between you and the provider. See [`SECURITY.md`](https://github.com/Jacksunwei/agy-companion/blob/main/SECURITY.md) for vulnerability reporting and security details.
+AntiBuddy runs strictly locally — the plugin sidecar binds `127.0.0.1` only and re-checks its bound address before serving. Provider API keys are stored outside your main config in owner-only files, local usage tracking records token counts, model and provider attribution, latency, and identifiers for correlating requests — never prompt or response text — and there is no companion cloud service between you and the provider. See [`SECURITY.md`](https://github.com/jhupri/antibuddy/blob/main/SECURITY.md) for vulnerability reporting and security details.
 
-> **Local Ollama privacy boundary:** When you chat with an `(Ollama Local)` model, every prompt, code snippet, tool call/output, and model completion stays strictly on `127.0.0.1` (`Antigravity → agy-companion → Local Ollama`) with zero content retention in Companion. Note that in Antigravity Desktop, Companion injects model-picker entries by merging into Google's model-catalog response (`/v1internal:fetchAvailableModels`, metadata only) and passes other host-initiated `/v1internal` calls through; Antigravity itself may also make direct non-proxied network calls (authentication, telemetry, or built-in helper calls). If you need strict air-gapped isolation, pair `agy` CLI (`agy-companion models --json` + `GOOGLE_GEMINI_BASE_URL`) with OS-level network isolation.
+> **Local Ollama privacy boundary:** When you chat with an `(Ollama Local)` model, every prompt, code snippet, tool call/output, and model completion stays strictly on `127.0.0.1` (`Antigravity → antibuddy → Local Ollama`) with zero content retention in Companion. Note that in Antigravity Desktop, Companion injects model-picker entries by merging into Google's model-catalog response (`/v1internal:fetchAvailableModels`, metadata only) and passes other host-initiated `/v1internal` calls through; Antigravity itself may also make direct non-proxied network calls (authentication, telemetry, or built-in helper calls). If you need strict air-gapped isolation, pair `agy` CLI (`antibuddy models --json` + `GOOGLE_GEMINI_BASE_URL`) with OS-level network isolation.
 
 ---
 
@@ -194,11 +194,11 @@ Antigravity Companion runs strictly locally — the plugin sidecar binds `127.0.
 
 ### How do I bring my own model or third-party AI subscription into Google Antigravity?
 
-Antigravity Companion connects external **third-party AI subscriptions and API keys** directly inside Google Antigravity's native model picker, right next to your built-in Antigravity models. It is separate from Google's built-in Google AI Pro / Ultra plans and does not replace them — you choose per turn whether to run a built-in model or an external provider. Install it in about 10 seconds with `npx -y agy-companion@latest install` (or `uvx --refresh agy-companion install`), then reopen Antigravity.
+AntiBuddy connects external **third-party AI subscriptions and API keys** directly inside Google Antigravity's native model picker, right next to your built-in Antigravity models. It is separate from Google's built-in Google AI Pro / Ultra plans and does not replace them — you choose per turn whether to run a built-in model or an external provider. Install it in about 10 seconds with `npx -y antibuddy@latest install` (or `uvx --refresh antibuddy install`), then reopen Antigravity.
 
 ### Can I use my ChatGPT Plus or Pro (OpenAI Codex) subscription in Google Antigravity?
 
-Yes. Open **Plugins → Antigravity Companion → Settings**, click **Sign in with ChatGPT** to complete the local OAuth PKCE flow (`127.0.0.1`), and toggle the `GPT-6.x` Codex models (`GPT-6.3 Astra`, `GPT-6.2 Sol`, `GPT-6.1 Terra`, `GPT-6 Luna`) with `Low`–`XHigh` reasoning effort. The OpenAI Codex card also displays your remaining 5-hour and weekly quotas and reset times when reported.
+Yes. Open **Plugins → AntiBuddy → Settings**, click **Sign in with ChatGPT** to complete the local OAuth PKCE flow (`127.0.0.1`), and toggle the `GPT-6.x` Codex models (`GPT-6.3 Astra`, `GPT-6.2 Sol`, `GPT-6.1 Terra`, `GPT-6 Luna`) with `Low`–`XHigh` reasoning effort. The OpenAI Codex card also displays your remaining 5-hour and weekly quotas and reset times when reported.
 
 ### How do I use OpenRouter (including Zero Data Retention / ZDR) in Google Antigravity?
 
@@ -210,30 +210,30 @@ Create a key at [`openrouter.ai/keys`](https://openrouter.ai/keys), paste it int
 - **Ollama Local:** Toggle **Settings → Ollama Local** on with your local Ollama daemon running at `http://127.0.0.1:11434` (or a remote `https://` Ollama endpoint) — no API key required. Companion discovers installed chat models live via `/api/tags` + `/api/show`, filters out embedding-only models, surfaces thinking controls and optional `num_ctx` overrides, and tracks local usage at `$0.00` independently alongside Ollama Cloud.
 - **OpenCode Go:** Paste your API key from [`opencode.ai/console/go`](https://opencode.ai/console/go), click **Save** and **Test**, and pick models from the live catalog (refreshed every 6 hours). OpenCode Go routes across OpenAI Chat Completions, OpenAI Responses, and Anthropic Messages APIs with prompt caching, `cache_write_tokens` accounting, and 5-hour / weekly / monthly usage limits.
 
-### How does Antigravity Companion track token usage, prompt-cache hits, and costs?
+### How does AntiBuddy track token usage, prompt-cache hits, and costs?
 
 Tracking works automatically from day one — including for **built-in Antigravity models** before you connect any external account. The **Monitor** tab shows live context-window fill, prompt-cache hit rates, call health dots, `Main session` list-price estimates, and `Overall usage` across sub-agent trees. The **Usage** tab aggregates local SQLite (`usage.db`) history over `Today`, `7 days`, and `30 days` with `$` / `Tokens` toggles, estimated cache savings, and `Provider` / `Project` / `Model` breakdowns.
 
-### Does Antigravity Companion read or store my prompts or send traffic through a third-party cloud?
+### Does AntiBuddy read or store my prompts or send traffic through a third-party cloud?
 
-No. The Rust sidecar binds `127.0.0.1` loopback only and routes requests directly from your machine to the provider you configured — there is no companion cloud relay. Credentials live in owner-only (`0700`/`0600`) files under `auth/` outside Antigravity's `config.json`, and under Project Charter rule `C1`, Antigravity Companion never logs, caches, or persists prompts, responses, thinking text, or tool payloads.
+No. The Rust sidecar binds `127.0.0.1` loopback only and routes requests directly from your machine to the provider you configured — there is no companion cloud relay. Credentials live in owner-only (`0700`/`0600`) files under `auth/` outside Antigravity's `config.json`, and under Project Charter rule `C1`, AntiBuddy never logs, caches, or persists prompts, responses, thinking text, or tool payloads.
 
 ---
 
 ## Contributing
 
-Contributions are welcome — especially new provider adapters (generic OpenAI-compatible endpoints, Microsoft Copilot), UX improvements, and platform polish. OpenRouter (built on our reusable `ChatCompletionAdapter`) and Ollama Cloud / Local are good references for what a new provider needs. See [`CONTRIBUTING.md`](https://github.com/Jacksunwei/agy-companion/blob/main/CONTRIBUTING.md) for setup, architecture, and development guidelines, or open a [Provider Adapter proposal](https://github.com/Jacksunwei/agy-companion/issues/new?template=provider_adapter.yml).
+Contributions are welcome — especially new provider adapters (generic OpenAI-compatible endpoints, Microsoft Copilot), UX improvements, and platform polish. OpenRouter (built on our reusable `ChatCompletionAdapter`) and Ollama Cloud / Local are good references for what a new provider needs. See [`CONTRIBUTING.md`](https://github.com/jhupri/antibuddy/blob/main/CONTRIBUTING.md) for setup, architecture, and development guidelines, or open a [Provider Adapter proposal](https://github.com/jhupri/antibuddy/issues/new?template=provider_adapter.yml).
 
 ---
 
 <p align="center">
-  <strong>Finding Antigravity Companion useful?</strong><br />
-  <a href="https://github.com/Jacksunwei/agy-companion"><strong>★ Star the repo</strong></a> to follow future changes and releases.<br /><br />
-  <a href="https://github.com/Jacksunwei/agy-companion/stargazers"><img src="https://img.shields.io/github/stars/Jacksunwei/agy-companion.svg?style=social" alt="Star Jacksunwei/agy-companion on GitHub" /></a>
+  <strong>Finding AntiBuddy useful?</strong><br />
+  <a href="https://github.com/jhupri/antibuddy"><strong>★ Star the repo</strong></a> to follow future changes and releases.<br /><br />
+  <a href="https://github.com/jhupri/antibuddy/stargazers"><img src="https://img.shields.io/github/stars/jhupri/antibuddy.svg?style=social" alt="Star jhupri/antibuddy on GitHub" /></a>
 </p>
 
 ---
 
 ## License
 
-Licensed under the [Apache License 2.0](https://github.com/Jacksunwei/agy-companion/blob/main/LICENSE).
+Licensed under the [Apache License 2.0](https://github.com/jhupri/antibuddy/blob/main/LICENSE).

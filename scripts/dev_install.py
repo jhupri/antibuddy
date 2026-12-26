@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cross-platform local dev builder and installer for agy-companion."""
+"""Cross-platform local dev builder and installer for antibuddy."""
 
 from __future__ import annotations
 
@@ -19,8 +19,8 @@ sys.dont_write_bytecode = True
 USAGE_TEXT = """\
 Usage: scripts/dev_install.py [OPTIONS]
 
-Build agy-companion locally (UI + Rust binary) and deploy the compiled binary
-and embedded plugin bundle via `agy-companion install` (real files, no repo
+Build antibuddy locally (UI + Rust binary) and deploy the compiled binary
+and embedded plugin bundle via `antibuddy install` (real files, no repo
 symlinks) without modifying user Antigravity settings.
 
 Options:
@@ -28,19 +28,19 @@ Options:
   --skip-ui             Skip npm UI build; still run cargo build unless --no-build
   --release             Build/deploy release binary (cargo build --release -p companion-cli)
   --dry-run             Print planned build and install commands (or delegate uninstall --dry-run)
-  --uninstall           Uninstall via `agy-companion uninstall`
-  --config <path>       Pass --config <path> to agy-companion install/uninstall
+  --uninstall           Uninstall via `antibuddy uninstall`
+  --config <path>       Pass --config <path> to antibuddy install/uninstall
   --plugins-dir <dir>   Override target plugins directory
                         (default: $AGY_PLUGINS_DIR or ~/.gemini/config/plugins)
   --no-launcher-hook    Skip configuring the Dock/Launcher shell hook
   --no-start-proxy      Skip starting or restarting the background local proxy
-  --force               Pass --force to `agy-companion install`
-  --purge               Pass --purge to `agy-companion uninstall` (with --uninstall)
+  --force               Pass --force to `antibuddy install`
+  --purge               Pass --purge to `antibuddy uninstall` (with --uninstall)
   --json                Emit machine-readable JSON report from install/uninstall
   -h, --help            Show this help message and exit
 
 Environment:
-  AGY_COMPANION_BIN     Override binary used with --no-build or --uninstall (fails if invalid)
+  ANTIBUDDY_BIN         Override binary used with --no-build or --uninstall (fails if invalid)
   AGY_PLUGINS_DIR       Default plugins directory override (forwarded via --plugins-dir)
   CARGO_TARGET_DIR      Cargo target directory override (default: <repo>/target)
 """
@@ -231,7 +231,7 @@ def _has_valid_companion_manifest(plugin_target: pathlib.Path) -> bool:
         data = json.loads(text)
     except (OSError, UnicodeDecodeError, json.JSONDecodeError):
         return False
-    return isinstance(data, dict) and data.get("name") == "agy-companion"
+    return isinstance(data, dict) and data.get("name") == "antibuddy"
 
 
 def _default_home_dir(env: Mapping[str, str], os_name: str) -> str:
@@ -267,22 +267,22 @@ def _resolve_uninstall_bin(
         if _is_blank(local_app):
             home = _default_home_dir(env, os_name)
             if home:
-                data_bin = pathlib.Path(home) / "AppData" / "Local" / "agy-companion" / "bin" / bin_name
+                data_bin = pathlib.Path(home) / "AppData" / "Local" / "antibuddy" / "bin" / bin_name
         else:
-            data_bin = pathlib.Path(local_app) / "agy-companion" / "bin" / bin_name
+            data_bin = pathlib.Path(local_app) / "antibuddy" / "bin" / bin_name
     else:
         xdg_data = env.get("XDG_DATA_HOME", "")
         if xdg_data and xdg_data.startswith("/"):
-            data_bin = pathlib.Path(xdg_data.rstrip("/")) / "agy-companion" / "bin" / bin_name
+            data_bin = pathlib.Path(xdg_data.rstrip("/")) / "antibuddy" / "bin" / bin_name
         else:
             home = env.get("HOME", "")
             if home:
-                data_bin = pathlib.Path(home.rstrip("/")) / ".local" / "share" / "agy-companion" / "bin" / bin_name
+                data_bin = pathlib.Path(home.rstrip("/")) / ".local" / "share" / "antibuddy" / "bin" / bin_name
 
     if data_bin is not None and _is_usable_bin(data_bin, self_paths, os_name):
         return data_bin
 
-    path_bin = which("agy-companion")
+    path_bin = which("antibuddy")
     if path_bin:
         cand = pathlib.Path(path_bin)
         if _is_usable_bin(cand, self_paths, os_name):
@@ -347,7 +347,7 @@ def main(
                 raise _CliError("--purge can only be used with --uninstall")
             if opts.dry_run and opts.json_out:
                 raise _CliError(
-                    "--dry-run cannot be combined with --json on install (agy-companion install has no --dry-run mode)",
+                    "--dry-run cannot be combined with --json on install (antibuddy install has no --dry-run mode)",
                     code=2,
                 )
 
@@ -377,7 +377,7 @@ def main(
             raise _CliError(f"refusing to traverse symlinked plugins directory: {plugins_dir}")
         if plugins_dir.exists() and not plugins_dir.is_dir():
             raise _CliError(f"plugins directory path exists and is not a directory: {plugins_dir}")
-        plugin_target = plugins_dir / "agy-companion"
+        plugin_target = plugins_dir / "antibuddy"
 
         if "CARGO_TARGET_DIR" in env_map:
             raw_target = env_map["CARGO_TARGET_DIR"]
@@ -388,7 +388,7 @@ def main(
         else:
             target_dir = root / "target"
 
-        bin_name = "agy-companion.exe" if cur_os == "nt" else "agy-companion"
+        bin_name = "antibuddy.exe" if cur_os == "nt" else "antibuddy"
         if opts.release:
             built_bin = target_dir / "release" / bin_name
             alt_built_bin = target_dir / "debug" / bin_name
@@ -397,17 +397,17 @@ def main(
             alt_built_bin = target_dir / "release" / bin_name
 
         override_bin: pathlib.Path | None = None
-        if "AGY_COMPANION_BIN" in env_map:
-            raw_bin = env_map["AGY_COMPANION_BIN"]
+        if "ANTIBUDDY_BIN" in env_map:
+            raw_bin = env_map["ANTIBUDDY_BIN"]
             if _is_blank(raw_bin):
-                raise _CliError("AGY_COMPANION_BIN is set but empty")
+                raise _CliError("ANTIBUDDY_BIN is set but empty")
             cand_bin = (
                 pathlib.Path(raw_bin)
                 if ("/" in raw_bin or "\\" in raw_bin)
                 else pathlib.Path(".") / raw_bin
             )
             if not _is_usable_bin(cand_bin, self_paths, cur_os):
-                raise _CliError(f"AGY_COMPANION_BIN is not a usable executable binary: {raw_bin}")
+                raise _CliError(f"ANTIBUDDY_BIN is not a usable executable binary: {raw_bin}")
             override_bin = cand_bin
             if opts.uninstall or opts.no_build:
                 built_bin = override_bin
@@ -458,7 +458,7 @@ def main(
                 return 0
 
             raise _CliError(
-                "no agy-companion binary found to run uninstall; build companion-cli first (cargo build -p companion-cli)"
+                "no antibuddy binary found to run uninstall; build companion-cli first (cargo build -p companion-cli)"
             )
 
         # Fail fast before builds on non-dir files, foreign symlinks/junctions, or non-companion dirs.
@@ -472,7 +472,7 @@ def main(
                 raise _CliError(f"plugin path '{plugin_target}' exists and is not a directory")
             if not opts.force and not _has_valid_companion_manifest(plugin_target):
                 raise _CliError(
-                    f"refusing to overwrite '{plugin_target}' without a valid agy-companion plugin.json; re-run with --force to override"
+                    f"refusing to overwrite '{plugin_target}' without a valid antibuddy plugin.json; re-run with --force to override"
                 )
 
         def run_build_step(tool: str, step_args: Sequence[str]) -> None:

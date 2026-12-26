@@ -1316,7 +1316,7 @@ pub fn sanitize_ollama_error_json(status: u16, upstream_body: &[u8]) -> (u16, Va
         401 => (
             401,
             "UNAUTHENTICATED",
-            "Ollama API key was rejected — check your key in Antigravity Companion settings",
+            "Ollama API key was rejected — check your key in AntiBuddy settings",
         ),
         403 => (
             403,
@@ -1341,7 +1341,7 @@ pub fn sanitize_ollama_error_json(status: u16, upstream_body: &[u8]) -> (u16, Va
         400 if is_ollama_context_length_error(upstream_body) => (
             400,
             "INVALID_ARGUMENT",
-            "Prompt exceeds Ollama's context length — increase Context override (num_ctx) in Antigravity Companion settings",
+            "Prompt exceeds Ollama's context length — increase Context override (num_ctx) in AntiBuddy settings",
         ),
         400 => (
             400,

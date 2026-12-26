@@ -1,17 +1,17 @@
 ---
 name: companion
-description: Open Antigravity Companion (Monitor, Usage, Settings), configure Gemini/Codex/Ollama/Ollama Local/OpenRouter/OpenCode Go providers and quotas, manage install/uninstall and local proxy hooks, generate customModelsConfig with models, and diagnose setup with doctor.
+description: Open AntiBuddy (Monitor, Usage, Settings), configure Gemini/Codex/Ollama/Ollama Local/OpenRouter/OpenCode Go providers and quotas, manage install/uninstall and local proxy hooks, generate customModelsConfig with models, and diagnose setup with doctor.
 ---
 
-# Antigravity Companion (`agy-companion`)
+# AntiBuddy (`antibuddy`)
 
-Use this skill when the user wants to open the Antigravity Companion panel (**Monitor**, **Usage**, and **Settings**), install or uninstall the plugin, configure **Google AI Studio**, **OpenAI Codex**, **Ollama Cloud**, **Local Ollama**, **OpenRouter**, or **OpenCode Go** providers, inspect live context/cache or multi-day usage and quotas, generate `customModelsConfig` for `agy` CLI, or troubleshoot setup with `agy-companion doctor`.
+Use this skill when the user wants to open the AntiBuddy panel (**Monitor**, **Usage**, and **Settings**), install or uninstall the plugin, configure **Google AI Studio**, **OpenAI Codex**, **Ollama Cloud**, **Local Ollama**, **OpenRouter**, or **OpenCode Go** providers, inspect live context/cache or multi-day usage and quotas, generate `customModelsConfig` for `agy` CLI, or troubleshoot setup with `antibuddy doctor`.
 
 - **Cross-session Lead–Worker collaboration:** Use `/lead-worker` (`plugin/skills/lead-worker/SKILL.md`, paired with `/worker` at `plugin/skills/worker/SKILL.md`) to pair a frontier Lead session with a cheaper/faster Worker session to save frontier quota and tokens with structured task/evidence handoffs and independent read-only review.
 
-## 1. Open Antigravity Companion (3-Tab Sidecar Web UI)
+## 1. Open AntiBuddy (3-Tab Sidecar Web UI)
 
-Open the bundled Sidecar Web UI in Antigravity's auxiliary pane with `[Antigravity Companion](sidecar://agy-companion/proxy/)` (or from **Plugins → Antigravity Companion**). It renders a full-width, single-column 3-tab interface that automatically lands on **Monitor** once Antigravity telemetry or any provider is active, and on **Settings** on Day-0 before setup.
+Open the bundled Sidecar Web UI in Antigravity's auxiliary pane with `[AntiBuddy](sidecar://antibuddy/proxy/)` (or from **Plugins → AntiBuddy**). It renders a full-width, single-column 3-tab interface that automatically lands on **Monitor** once Antigravity telemetry or any provider is active, and on **Settings** on Day-0 before setup.
 
 - **Monitor** — live active-session dashboard with two-scope SQLite-backed tracking:
   - **Provider usage limits:** Compact 5-hour, weekly, and monthly quota windows (plus OpenRouter credit cap and spend) for enabled providers directly on Monitor, kept in sync with Settings.
@@ -51,37 +51,37 @@ Open the bundled Sidecar Web UI in Antigravity's auxiliary pane with `[Antigravi
 
 - **Install or upgrade (macOS, Linux & Windows):**
   ```bash
-  npx -y agy-companion@latest install
+  npx -y antibuddy@latest install
   ```
-  Alternatives: `npm i -g agy-companion && agy-companion install` or `uvx --refresh agy-companion install`.
+  Alternatives: `npm i -g antibuddy && antibuddy install` or `uvx --refresh antibuddy install`.
 - **Uninstall:**
   ```bash
-  npx -y agy-companion@latest uninstall [--purge]
+  npx -y antibuddy@latest uninstall [--purge]
   ```
   Default keeps `config.json`, `auth/`, and usage/quota databases; `--purge` removes all companion data without ever touching `~/.gemini/config/config.json`.
 - **First-run local proxy hook & reopening Antigravity:**
-  - On macOS/Linux, the sidecar auto-enables the login-shell hook once on first run (`~/.zlogin`, `~/.profile` / existing Bash login profile, or `fish/conf.d/agy-companion.fish`) while isolating MCP servers and integrated terminals. Explicit opt-outs (`Disable proxy`, `install --no-launcher-hook`, `integration disable`) are always respected.
-  - On Windows, `install` writes direct-`.exe` manifests and creates the Start Menu shortcut **`Antigravity (Companion)`**.
-  - After installing or re-enabling the proxy hook, quit and reopen Antigravity completely (**macOS:** `⌘Q` and reopen; **Linux:** quit and reopen; **Windows:** close and launch **Antigravity (Companion)** from the Start Menu), or run `agy-companion launch` directly.
+  - On macOS/Linux, the sidecar auto-enables the login-shell hook once on first run (`~/.zlogin`, `~/.profile` / existing Bash login profile, or `fish/conf.d/antibuddy.fish`) while isolating MCP servers and integrated terminals. Explicit opt-outs (`Disable proxy`, `install --no-launcher-hook`, `integration disable`) are always respected.
+  - On Windows, `install` writes direct-`.exe` manifests and creates the Start Menu shortcut **`Antigravity (AntiBuddy)`**.
+  - After installing or re-enabling the proxy hook, quit and reopen Antigravity completely (**macOS:** `⌘Q` and reopen; **Linux:** quit and reopen; **Windows:** close and launch **Antigravity (AntiBuddy)** from the Start Menu), or run `antibuddy launch` directly.
 - **Antigravity CLI (`agy`) configuration:**
-  Run `agy-companion models --json` (optionally `--port <PORT>` or `--config <CONFIG>`) to print ready-to-paste `customModelsConfig` JSON for `~/.gemini/antigravity-cli/settings.json` (Gemini + Ollama Cloud, Local Ollama, and OpenCode Go models), or export `GOOGLE_GEMINI_BASE_URL="http://127.0.0.1:24141"`. When `modelProvider` is `"gemini"`, `agy` CLI requires `GEMINI_API_KEY` to be non-empty in the shell environment; if an API key is already saved in **Settings**, the proxy authenticates upstream with your saved key.
+  Run `antibuddy models --json` (optionally `--port <PORT>` or `--config <CONFIG>`) to print ready-to-paste `customModelsConfig` JSON for `~/.gemini/antigravity-cli/settings.json` (Gemini + Ollama Cloud, Local Ollama, and OpenCode Go models), or export `GOOGLE_GEMINI_BASE_URL="http://127.0.0.1:24141"`. When `modelProvider` is `"gemini"`, `agy` CLI requires `GEMINI_API_KEY` to be non-empty in the shell environment; if an API key is already saved in **Settings**, the proxy authenticates upstream with your saved key.
 
 ## 3. Essential CLI Commands & Troubleshooting
 
 | Command | Purpose |
 | --- | --- |
-| `npx -y agy-companion@latest install` | Install or upgrade plugin bundle, native binary, proxy hook, and background daemon |
-| `npx -y agy-companion@latest uninstall [--purge]` | Remove hooks, plugin, binary, and daemon (`--purge` also deletes config, `auth/`, and DBs) |
-| `agy-companion doctor [--json]` | Validate config permissions, schema, proxy `/health`, version match, and environment |
-| `agy-companion models --json` | Print `customModelsConfig` JSON for `~/.gemini/antigravity-cli/settings.json` |
-| `agy-companion integration status` | Inspect macOS/Linux login-shell hook state (`enable` / `disable` / `status`) |
-| `agy-companion launch` | Ensure local proxy is healthy and launch Antigravity App in Hybrid Mode |
+| `npx -y antibuddy@latest install` | Install or upgrade plugin bundle, native binary, proxy hook, and background daemon |
+| `npx -y antibuddy@latest uninstall [--purge]` | Remove hooks, plugin, binary, and daemon (`--purge` also deletes config, `auth/`, and DBs) |
+| `antibuddy doctor [--json]` | Validate config permissions, schema, proxy `/health`, version match, and environment |
+| `antibuddy models --json` | Print `customModelsConfig` JSON for `~/.gemini/antigravity-cli/settings.json` |
+| `antibuddy integration status` | Inspect macOS/Linux login-shell hook state (`enable` / `disable` / `status`) |
+| `antibuddy launch` | Ensure local proxy is healthy and launch Antigravity App in Hybrid Mode |
 
 - **Config & data locations:**
-  - **Config & `auth/`:** `~/.config/agy-companion/` on macOS/Linux (`$XDG_CONFIG_HOME/agy-companion/`) or `%APPDATA%\agy-companion\` on Windows (`config.json` + `0700`/`0600` `auth/{gemini,codex,ollama,openrouter,opencode-go}.json`; keyless Ollama Local settings live in `config.json`).
-  - **Usage, quotas & daemon state:** `~/.local/share/agy-companion/` on macOS/Linux (`$XDG_DATA_HOME/agy-companion/`) or `%LOCALAPPDATA%\agy-companion\` on Windows (`usage/usage.db`, `usage/codex-quota.db`, `usage/ollama-quota.db`, `usage/openrouter-quota.db`, `proxy.log`, `proxy.pid`, `env.sh`).
+  - **Config & `auth/`:** `~/.config/antibuddy/` on macOS/Linux (`$XDG_CONFIG_HOME/antibuddy/`) or `%APPDATA%\antibuddy\` on Windows (`config.json` + `0700`/`0600` `auth/{gemini,codex,ollama,openrouter,opencode-go}.json`; keyless Ollama Local settings live in `config.json`).
+  - **Usage, quotas & daemon state:** `~/.local/share/antibuddy/` on macOS/Linux (`$XDG_DATA_HOME/antibuddy/`) or `%LOCALAPPDATA%\antibuddy\` on Windows (`usage/usage.db`, `usage/codex-quota.db`, `usage/ollama-quota.db`, `usage/openrouter-quota.db`, `proxy.log`, `proxy.pid`, `env.sh`).
 - **Quick troubleshooting:**
-  1. Run `agy-companion doctor` and `agy-companion integration status`.
-  2. On symlinked/read-only dotfiles (Nix, Home Manager, Stow), `integration` returns `state: "manual_required"` with a 1-line snippet (or opt in with `agy-companion integration enable --follow-rc-symlink`).
-  3. On Unix permission warnings, run `chmod 600 ~/.config/agy-companion/config.json` and `chmod 700 ~/.config/agy-companion/auth && chmod 600 ~/.config/agy-companion/auth/*.json`.
+  1. Run `antibuddy doctor` and `antibuddy integration status`.
+  2. On symlinked/read-only dotfiles (Nix, Home Manager, Stow), `integration` returns `state: "manual_required"` with a 1-line snippet (or opt in with `antibuddy integration enable --follow-rc-symlink`).
+  3. On Unix permission warnings, run `chmod 600 ~/.config/antibuddy/config.json` and `chmod 700 ~/.config/antibuddy/auth && chmod 600 ~/.config/antibuddy/auth/*.json`.
   4. If a non-Gemini-3.8+/4+ tool call inside an agent subshell returns `400`, run `unset GOOGLE_GEMINI_BASE_URL` in that command to reach the Gemini API directly.

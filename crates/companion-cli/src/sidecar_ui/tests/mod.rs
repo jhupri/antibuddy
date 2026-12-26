@@ -18,7 +18,7 @@ fn isolated_ui_server(tmp: &TempDir) -> Arc<CompanionUiServer> {
         integration_options_override: Some(IntegrationOptions {
             shell: None,
             rc_file: Some(tmp.path().join(".zlogin")),
-            binary_path: Some(tmp.path().join("agy-companion")),
+            binary_path: Some(tmp.path().join("antibuddy")),
             data_dir: Some(tmp.path().join("data")),
             follow_rc_symlink: false,
         }),

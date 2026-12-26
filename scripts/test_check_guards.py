@@ -79,7 +79,7 @@ class TestMarkdownRelativeLinks(unittest.TestCase):
                 "- [HTTPS](https://example.com/missing)\n"
                 "- [Mail](mailto:dev@example.com)\n"
                 "- [Anchor](#local-heading)\n"
-                "- [Sidecar](sidecar://agy-companion/proxy/)\n"
+                "- [Sidecar](sidecar://antibuddy/proxy/)\n"
                 "Inline code span: `[broken](docs/does-not-exist.md)` and ``[x](nope.md)``\n\n"
                 "```markdown\n"
                 "[broken in backtick fence](docs/missing.md)\n"

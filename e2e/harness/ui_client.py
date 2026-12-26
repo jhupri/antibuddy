@@ -49,7 +49,7 @@ class E2ETestCase(unittest.TestCase):
             binary = resolve_binary(repo_root=self.cfg.repo_root)
         self.assertTrue(
             binary.is_file() and os.access(binary, os.X_OK),
-            f"agy-companion binary is missing or not executable: {binary}",
+            f"antibuddy binary is missing or not executable: {binary}",
         )
         return binary
 
@@ -165,7 +165,7 @@ class E2ETestCase(unittest.TestCase):
         token: str = "e2e-sidecar-token",
         cwd: Path | None = None,
     ) -> SidecarUiClient:
-        """Start `agy-companion serve --adopt-running` with the Sidecar Web UI enabled."""
+        """Start `antibuddy serve --adopt-running` with the Sidecar Web UI enabled."""
         binary = self.require_binary()
         env_obj._spawned_sidecar = True
         sidecar_port = find_free_port()
@@ -193,7 +193,7 @@ class E2ETestCase(unittest.TestCase):
 
 
 class SidecarUiClient:
-    """Client managing a real `agy-companion serve` Sidecar Web UI HTTP process."""
+    """Client managing a real `antibuddy serve` Sidecar Web UI HTTP process."""
 
     def __init__(
         self,

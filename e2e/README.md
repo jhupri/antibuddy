@@ -1,6 +1,6 @@
 # `e2e/` — Opaque-Box Intent-Named Parallel E2E Suite
 
-Pure Python 3 standard-library opaque-box E2E suite for `agy-companion`. Exercises the compiled `agy-companion` binary, runtime packaging/launcher shims, and compiled `ui/dist/index.html` without reading repo source/docs or invoking `scripts/agent_check.sh`.
+Pure Python 3 standard-library opaque-box E2E suite for `antibuddy`. Exercises the compiled `antibuddy` binary, runtime packaging/launcher shims, and compiled `ui/dist/index.html` without reading repo source/docs or invoking `scripts/agent_check.sh`.
 
 - **Zero external dependencies:** Uses only Python 3 stdlib (`unittest`, `concurrent.futures.ProcessPoolExecutor`, `http.server`, `http.client`, `sqlite3`, `subprocess`, `socket`, `threading`, `tempfile`, etc.). Always run with `python3 -B` so no `__pycache__` or `.pyc` files are created.
 - **Strict hermeticity:** Every test runs inside an `IsolatedEnv` (`HOME`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME`, `TMPDIR`, plus Windows profile vars), uses allowlist-scrubbed child envs with explicit `env=` on every `run_cli(...)` call, allocates ephemeral loopback ports outside the default companion port range, and tears down spawned processes/daemons via `ExitStack`, `reap_pidfile_daemon`, and `atexit` guards.
@@ -36,21 +36,21 @@ Always invoke with `python3 -B`:
 cargo build -p companion-cli
 
 # Run default opaque-box suite (cuj + boundary + shims) in parallel or serial
-python3 -B e2e/run_e2e.py --suite all --workers 4 --binary target/debug/agy-companion --repo-root . -v
-python3 -B e2e/run_e2e.py --suite all --workers 1 --binary target/debug/agy-companion --repo-root . -v
+python3 -B e2e/run_e2e.py --suite all --workers 4 --binary target/debug/antibuddy --repo-root . -v
+python3 -B e2e/run_e2e.py --suite all --workers 1 --binary target/debug/antibuddy --repo-root . -v
 
 # Run a single intent suite
-python3 -B e2e/run_e2e.py --suite cuj --binary target/debug/agy-companion --repo-root . -v
-python3 -B e2e/run_e2e.py --suite boundary --binary target/debug/agy-companion --repo-root . -v
-python3 -B e2e/run_e2e.py --suite shims --binary target/debug/agy-companion --repo-root . -v
+python3 -B e2e/run_e2e.py --suite cuj --binary target/debug/antibuddy --repo-root . -v
+python3 -B e2e/run_e2e.py --suite boundary --binary target/debug/antibuddy --repo-root . -v
+python3 -B e2e/run_e2e.py --suite shims --binary target/debug/antibuddy --repo-root . -v
 
 # List tests, filter by substring, fail fast, or emit JSON
 python3 -B e2e/run_e2e.py --suite all --list
-python3 -B e2e/run_e2e.py --suite cuj --filter test_cuj_ux_ --binary target/debug/agy-companion -x -v
-python3 -B e2e/run_e2e.py --suite all --binary target/debug/agy-companion --json
+python3 -B e2e/run_e2e.py --suite cuj --filter test_cuj_ux_ --binary target/debug/antibuddy -x -v
+python3 -B e2e/run_e2e.py --suite all --binary target/debug/antibuddy --json
 
 # Backwards-compatible --tier alias (1/3/4 -> cuj, 2 -> boundary, all -> all)
-python3 -B e2e/run_e2e.py --tier all --binary target/debug/agy-companion --repo-root . -v
+python3 -B e2e/run_e2e.py --tier all --binary target/debug/antibuddy --repo-root . -v
 
 # Dev-only harness self-test guardrails (no Rust binary needed)
 python3 -B e2e/run_e2e.py --self-test -v
@@ -74,20 +74,20 @@ Environment controls:
 `e2e/live_gate.py` (backed by `e2e/live/`) is an opt-in, cost-aware live E2E runner executed locally by the maintainer before releases when backend/proxy/provider paths changed (never discovered by `run_e2e.py --suite all` or run in offline CI):
 
 ```bash
-python3 -B e2e/live_gate.py --tier lean --binary target/debug/agy-companion
-python3 -B e2e/live_gate.py --tier standard --binary target/debug/agy-companion
-python3 -B e2e/live_gate.py --tier full --with-agy-cli --with-ui-live-smoke --with-desktop-smoke --binary target/debug/agy-companion
+python3 -B e2e/live_gate.py --tier lean --binary target/debug/antibuddy
+python3 -B e2e/live_gate.py --tier standard --binary target/debug/antibuddy
+python3 -B e2e/live_gate.py --tier full --with-agy-cli --with-ui-live-smoke --with-desktop-smoke --binary target/debug/antibuddy
 ```
 
-- Covers all 5 providers and 7 upstream adapters in an isolated sandbox (`>= 15m` Codex OAuth TTL check, scrubbed `refresh_token`, and loopback `AGY_COMPANION_CODEX_OAUTH_ISSUER` trap).
+- Covers all 5 providers and 7 upstream adapters in an isolated sandbox (`>= 15m` Codex OAuth TTL check, scrubbed `refresh_token`, and loopback `ANTIBUDDY_CODEX_OAUTH_ISSUER` trap).
 - Enforces Charter `C1`/`S9`/`S2` (metadata-only `scorecard.json` + `summary.md`, zero prompt/secret retention) and `C4` (unchanged host config SHA-256).
 
 ## Binary Resolution & Exit Codes
 
 Binary lookup precedence (skipped for `--self-test` and `--suite ui-smoke`):
 1. `--binary <path>`
-2. `AGY_COMPANION_E2E_BIN` environment variable
-3. `<repo-root>/target/debug/agy-companion`
+2. `ANTIBUDDY_E2E_BIN` environment variable
+3. `<repo-root>/target/debug/antibuddy`
 
 Exit codes:
 - `0`: All selected tests passed or cleanly skipped (or `--list` succeeded).

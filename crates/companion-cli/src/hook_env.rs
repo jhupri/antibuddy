@@ -67,8 +67,8 @@ async fn try_hook_env(opts: &HookEnvOptions) -> Result<Option<u16>, String> {
         None => companion_core::default_plugins_dir().map_err(|e| e.to_string())?,
     };
 
-    let plugin_json = plugins_dir.join("agy-companion").join("plugin.json");
-    // Use fs::metadata so legacy/manual plugin directory symlinks (`~/.gemini/config/plugins/agy-companion -> ./plugin`)
+    let plugin_json = plugins_dir.join("antibuddy").join("plugin.json");
+    // Use fs::metadata so legacy/manual plugin directory symlinks (`~/.gemini/config/plugins/antibuddy -> ./plugin`)
     // work transparently while missing/dangling symlinks, dirs, and FIFOs return false without blocking.
     if !fs::metadata(&plugin_json).is_ok_and(|meta| meta.is_file()) {
         return Err(format!(
@@ -140,7 +140,7 @@ async fn try_hook_env(opts: &HookEnvOptions) -> Result<Option<u16>, String> {
             "detached proxy daemon exited before becoming healthy on 127.0.0.1:{port}"
         )),
         WaitHealthyOutcome::TimedOut { .. } => Err(format!(
-            "timed out waiting for agy-companion proxy on 127.0.0.1:{port}"
+            "timed out waiting for antibuddy proxy on 127.0.0.1:{port}"
         )),
     }
 }
@@ -170,13 +170,9 @@ mod tests {
 
     fn setup_plugin_dir(tmp: &TempDir) -> PathBuf {
         let plugins_dir = tmp.path().join("plugins");
-        let plugin_root = plugins_dir.join("agy-companion");
+        let plugin_root = plugins_dir.join("antibuddy");
         fs::create_dir_all(&plugin_root).unwrap();
-        fs::write(
-            plugin_root.join("plugin.json"),
-            r#"{"name":"agy-companion"}"#,
-        )
-        .unwrap();
+        fs::write(plugin_root.join("plugin.json"), r#"{"name":"antibuddy"}"#).unwrap();
         plugins_dir
     }
 
@@ -214,14 +210,10 @@ mod tests {
         let tmp = TempDir::new().unwrap();
         let real_plugin = tmp.path().join("repo-plugin");
         fs::create_dir_all(&real_plugin).unwrap();
-        fs::write(
-            real_plugin.join("plugin.json"),
-            r#"{"name":"agy-companion"}"#,
-        )
-        .unwrap();
+        fs::write(real_plugin.join("plugin.json"), r#"{"name":"antibuddy"}"#).unwrap();
         let plugins_dir = tmp.path().join("plugins");
         fs::create_dir_all(&plugins_dir).unwrap();
-        symlink(&real_plugin, plugins_dir.join("agy-companion")).unwrap();
+        symlink(&real_plugin, plugins_dir.join("antibuddy")).unwrap();
 
         let router = axum::Router::new().route(
             "/health",

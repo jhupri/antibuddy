@@ -264,7 +264,7 @@ impl CompanionUiServer {
             return override_opts.clone();
         }
         // Keep data_dir = None so env.sh always resolves to default_data_dir()
-        // (${XDG_DATA_HOME:-~/.local/share}/agy-companion/env.sh).
+        // (${XDG_DATA_HOME:-~/.local/share}/antibuddy/env.sh).
         IntegrationOptions {
             shell: None,
             rc_file: None,

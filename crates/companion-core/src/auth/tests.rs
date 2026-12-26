@@ -9,8 +9,8 @@ use crate::validation::PROXY_PLACEHOLDER_API_KEY;
 #[test]
 fn auth_dir_for_config_path_derives_sibling_and_rejects_traversal_nul_empty() {
     assert_eq!(
-        auth_dir_for_config_path(Path::new("/tmp/agy-companion/config.json")).unwrap(),
-        PathBuf::from("/tmp/agy-companion/auth")
+        auth_dir_for_config_path(Path::new("/tmp/antibuddy/config.json")).unwrap(),
+        PathBuf::from("/tmp/antibuddy/auth")
     );
     assert_eq!(
         auth_dir_for_config_path(Path::new("config.json")).unwrap(),
@@ -114,7 +114,7 @@ fn gemini_credentials_disk_load_validation_schema_and_placeholder_quarantine() {
         r"AIzaSyBadSecret\tKey",
         "AIzaSyBadSecret Key",
         "AIzaSyBadSecret\u{00A0}Key",
-        r"\tagy-companion-local\n",
+        r"\tantibuddy-local\n",
     ] {
         let json = format!(r#"{{"schema_version": 1, "api_key": "{bad_key}"}}"#);
         let err = GeminiCredentials::from_json_str(&json, path)
@@ -141,7 +141,7 @@ fn gemini_credentials_disk_load_validation_schema_and_placeholder_quarantine() {
 #[test]
 fn file_auth_store_roundtrip_permissions_and_idempotent_clear() {
     let tmp = TempDir::new().expect("temp dir");
-    let cfg_path = tmp.path().join("agy-companion").join("config.json");
+    let cfg_path = tmp.path().join("antibuddy").join("config.json");
     let store = FileAuthStore::for_config_path(&cfg_path).expect("store");
     let auth_dir = store.auth_dir().expect("auth_dir").to_path_buf();
 
@@ -716,7 +716,7 @@ fn codex_credentials_json_roundtrip_wire_mode_redacted_debug_and_validation() {
 #[test]
 fn file_auth_store_codex_roundtrip_permissions_and_fail_closed_guards() {
     let tmp = TempDir::new().expect("temp dir");
-    let cfg_path = tmp.path().join("agy-companion").join("config.json");
+    let cfg_path = tmp.path().join("antibuddy").join("config.json");
     let store = FileAuthStore::for_config_path(&cfg_path).expect("store");
     let auth_dir = store.auth_dir().expect("auth_dir").to_path_buf();
 
@@ -1007,7 +1007,7 @@ fn ollama_credentials_parse_validation_disk_load_and_placeholder_quarantine() {
         "ol_secret key",
         "ol_secret\u{00A0}key",
         PROXY_PLACEHOLDER_API_KEY,
-        "  agy-companion-local  ",
+        "  antibuddy-local  ",
     ] {
         let err = OllamaCredentials::parse(bad_raw).expect_err("invalid raw key");
         let msg = err.to_string();
@@ -1081,7 +1081,7 @@ fn ollama_credentials_parse_validation_disk_load_and_placeholder_quarantine() {
         r"ol_bad_secret\t",
         "ol_bad_secret space",
         "ol_bad_secret\u{00A0}nb",
-        r"\tagy-companion-local\n",
+        r"\tantibuddy-local\n",
     ] {
         let json = format!(r#"{{"schema_version": 1, "api_key": "{bad_key}"}}"#);
         let err = OllamaCredentials::from_json_str(&json, path).expect_err("must fail");
@@ -1107,7 +1107,7 @@ fn ollama_credentials_parse_validation_disk_load_and_placeholder_quarantine() {
 #[test]
 fn file_auth_store_ollama_roundtrip_permissions_and_fail_closed_guards() {
     let tmp = TempDir::new().expect("temp dir");
-    let cfg_path = tmp.path().join("agy-companion").join("config.json");
+    let cfg_path = tmp.path().join("antibuddy").join("config.json");
     let store = FileAuthStore::for_config_path(&cfg_path).expect("store");
     let auth_dir = store.auth_dir().expect("auth_dir").to_path_buf();
 
@@ -1373,7 +1373,7 @@ fn memory_auth_store_ollama_roundtrip_and_validation() {
 fn opencode_go_key_errors_name_opencode_go_not_ollama() {
     let path = std::path::Path::new("/tmp/auth/opencode-go.json");
     let errors = [
-        OpenCodeGoCredentials::parse("agy-companion-local").unwrap_err(),
+        OpenCodeGoCredentials::parse("antibuddy-local").unwrap_err(),
         OpenCodeGoCredentials::parse("bad key").unwrap_err(),
         OpenCodeGoCredentials::from_json_str(r#"{"schema_version":1,"api_key":"a b"}"#, path)
             .unwrap_err(),
@@ -1450,8 +1450,8 @@ fn bearer_api_key_enforces_max_length_for_opencode_go_and_ollama() {
 #[test]
 fn openrouter_auth_path_and_credentials_validation_redaction_and_disk_parsing() {
     assert_eq!(
-        openrouter_auth_path(Path::new("/tmp/agy-companion/config.json")).unwrap(),
-        PathBuf::from("/tmp/agy-companion/auth/openrouter.json")
+        openrouter_auth_path(Path::new("/tmp/antibuddy/config.json")).unwrap(),
+        PathBuf::from("/tmp/antibuddy/auth/openrouter.json")
     );
     assert!(openrouter_auth_path(Path::new("../config.json")).is_err());
 
@@ -1474,7 +1474,7 @@ fn openrouter_auth_path_and_credentials_validation_redaction_and_disk_parsing() 
         "sk-or-v1\0key",
         "sk-or-v1-émoji",
         PROXY_PLACEHOLDER_API_KEY,
-        "  agy-companion-local  ",
+        "  antibuddy-local  ",
         too_long.as_str(),
     ] {
         let err =

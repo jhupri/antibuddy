@@ -1,6 +1,6 @@
-# Contributing to Antigravity Companion
+# Contributing to AntiBuddy
 
-Thanks for helping improve `agy-companion`! For large changes or new provider adapters, please open an issue first so we can align on the approach before you write code.
+Thanks for helping improve `antibuddy`! For large changes or new provider adapters, please open an issue first so we can align on the approach before you write code.
 
 ## Prerequisites
 
@@ -12,7 +12,7 @@ Thanks for helping improve `agy-companion`! For large changes or new provider ad
 ## Build from Source
 
 ```bash
-# Build UI + Rust debug binary and deploy via `agy-companion install` (real files, no symlinks)
+# Build UI + Rust debug binary and deploy via `antibuddy install` (real files, no symlinks)
 ./scripts/dev-install.sh                # macOS / Linux
 # Windows PowerShell: .\scripts\dev-install.ps1  (or: python -B scripts/dev_install.py)
 
@@ -23,10 +23,10 @@ cargo run -p companion-cli -- install
 cargo run -p companion-cli -- serve
 ```
 
-To iterate on the Sidecar Web UI without rebuilding Rust, point `AGY_COMPANION_UI_HTML` at the built bundle, rebuild, and reopen the panel:
+To iterate on the Sidecar Web UI without rebuilding Rust, point `ANTIBUDDY_UI_HTML` at the built bundle, rebuild, and reopen the panel:
 
 ```bash
-export AGY_COMPANION_UI_HTML="$(pwd)/ui/dist/index.html"
+export ANTIBUDDY_UI_HTML="$(pwd)/ui/dist/index.html"
 npm --prefix ui run build
 ```
 
@@ -43,7 +43,7 @@ npm --prefix ui ci && npm --prefix ui run typecheck && npm --prefix ui test && n
 
 # Opaque-box E2E suite (-B avoids __pycache__)
 cargo build -p companion-cli
-python3 -B e2e/run_e2e.py --suite all --workers 4 --binary target/debug/agy-companion --repo-root . -v
+python3 -B e2e/run_e2e.py --suite all --workers 4 --binary target/debug/antibuddy --repo-root . -v
 ```
 
 ## Architecture & Layout
@@ -69,10 +69,10 @@ flowchart LR
 | [`crates/companion-providers/`](crates/companion-providers/README.md) | `ProviderAdapter` trait, Gemini, OpenAI Codex & Ollama Cloud providers, Antigravity LS RPC client |
 | [`crates/companion-proxy/`](crates/companion-proxy/README.md) | Loopback Axum proxy, Hybrid Mode catalog bridge, hot-reload, SSE usage tee |
 | [`crates/companion-ui/`](crates/companion-ui/README.md) | Embedded UI asset loader and settings, OAuth, health, and usage backend service |
-| [`crates/companion-cli/`](crates/companion-cli/README.md) | Unified `agy-companion` binary (`install`, `uninstall`, `serve`, `doctor`, `launch`, `integration`) |
+| [`crates/companion-cli/`](crates/companion-cli/README.md) | Unified `antibuddy` binary (`install`, `uninstall`, `serve`, `doctor`, `launch`, `integration`) |
 | `ui/` | Zero-dependency Vite + TypeScript Sidecar Web UI compiled to `ui/dist/index.html` |
 | [`plugin/`](plugin/README.md) | 8-file Antigravity plugin bundle embedded into `companion-cli` |
-| `packages/` | npm (`agy-companion` / `agyc`) and Python (`maturin`) distribution wrappers |
+| `packages/` | npm (`antibuddy`) and Python (`maturin`) distribution wrappers |
 | [`e2e/`](e2e/README.md) | Python 3 stdlib parallel opaque-box E2E and headless Chrome UI smoke tests |
 | [`docs/`](docs/README.md) | Design specs and architecture decision records |
 
@@ -80,7 +80,7 @@ flowchart LR
 
 Want to add a new backend (OpenAI-compatible endpoints, OpenRouter, local Ollama, or Microsoft Copilot)?
 
-1. Open a [Provider Adapter proposal](https://github.com/Jacksunwei/agy-companion/issues/new?template=provider_adapter.yml) to align on config and streaming behavior.
+1. Open a [Provider Adapter proposal](https://github.com/jhupri/antibuddy/issues/new?template=provider_adapter.yml) to align on config and streaming behavior.
 2. Implement [`ProviderAdapter`](crates/companion-providers/src/lib.rs) under `crates/companion-providers/src/`:
    - Translate directly between Antigravity's inbound Gemini API and the upstream provider in a single hop.
    - Keep `reqwest` compression disabled (`gzip`/`brotli`/`deflate`/`zstd` off) so streaming pass-through preserves prompt caching.

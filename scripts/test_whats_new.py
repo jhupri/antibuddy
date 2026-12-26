@@ -23,7 +23,7 @@ def _valid_entry(minor: str = "0.1", prev_label: str = "0.1.0") -> dict[str, obj
     return {
         "minor": minor,
         "prevLabel": prev_label,
-        "compareUrl": f"https://github.com/Jacksunwei/agy-companion/compare/v{prev_label}...v{minor}.0",
+        "compareUrl": f"https://github.com/jhupri/antibuddy/compare/v{prev_label}...v{minor}.0",
         "highlights": [
             {
                 "kind": "new",
@@ -124,7 +124,7 @@ class TestValidateWhatsNewManifest(unittest.TestCase):
             ("empty_prev_label", [{**_valid_entry(), "prevLabel": "   "}]),
             (
                 "http_compare_url",
-                [{**_valid_entry(), "compareUrl": "http://github.com/Jacksunwei/agy-companion/releases"}],
+                [{**_valid_entry(), "compareUrl": "http://github.com/jhupri/antibuddy/releases"}],
             ),
             (
                 "wrong_repo_compare_url",
@@ -132,7 +132,7 @@ class TestValidateWhatsNewManifest(unittest.TestCase):
             ),
             (
                 "whitespace_compare_url",
-                [{**_valid_entry(), "compareUrl": "https://github.com/Jacksunwei/agy-companion/releases v0.1"}],
+                [{**_valid_entry(), "compareUrl": "https://github.com/jhupri/antibuddy/releases v0.1"}],
             ),
             ("empty_highlights", [{**_valid_entry(), "highlights": []}]),
             (

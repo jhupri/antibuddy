@@ -69,12 +69,12 @@ def _matches_expected_daemon(
     expected_binary: Path | None,
     expected_cmdline_substr: str | None,
 ) -> bool:
-    """Verify OS command line matches either an explicit test token or `agy-companion serve`."""
+    """Verify OS command line matches either an explicit test token or `antibuddy serve`."""
     if expected_cmdline_substr is not None:
         if not expected_cmdline_substr.strip():
             return False
         return expected_cmdline_substr in cmdline
-    if "agy-companion" not in cmdline or "serve" not in cmdline:
+    if "antibuddy" not in cmdline or "serve" not in cmdline:
         return False
     if expected_binary is not None:
         return str(expected_binary) in cmdline or expected_binary.name in cmdline
@@ -123,7 +123,7 @@ def _is_pid_alive(pid: int) -> bool:
 
 
 def _windows_process_image_name(pid: int) -> str | None:
-    """Return the Windows image name (e.g. `agy-companion.exe`) for `pid`, or None if gone."""
+    """Return the Windows image name (e.g. `antibuddy.exe`) for `pid`, or None if gone."""
     try:
         completed = subprocess.run(
             ["tasklist", "/FI", f"PID eq {pid}", "/FO", "CSV", "/NH"],
@@ -166,7 +166,7 @@ def _windows_matches_expected_daemon(
         exp = expected_binary.name.lower()
         exp_exe = exp if exp.endswith(".exe") else f"{exp}.exe"
         return img in (exp, exp_exe)
-    return "agy-companion" in img
+    return "antibuddy" in img
 
 
 def _windows_terminate_pid(pid: int) -> bool:
@@ -191,11 +191,11 @@ def _windows_terminate_pid(pid: int) -> bool:
 
 
 def _list_windows_companion_processes() -> list[tuple[int, str]]:
-    """Return `(pid, cmdline)` pairs for running Windows `agy-companion*` processes."""
+    """Return `(pid, cmdline)` pairs for running Windows `antibuddy*` processes."""
     if os.name != "nt":
         return []
     ps_cmd = (
-        "Get-CimInstance Win32_Process -Filter \"Name LIKE 'agy-companion%'\" | "
+        "Get-CimInstance Win32_Process -Filter \"Name LIKE 'antibuddy%'\" | "
         "ForEach-Object { \"$($_.ProcessId)`t$($_.CommandLine)\" }"
     )
     try:
@@ -545,7 +545,7 @@ def reap_port_daemons(
     expected_binary: str | Path | None = None,
     timeout: float = 3.0,
 ) -> int:
-    """Safely terminate detached `agy-companion serve` daemons started with `--port <port>`."""
+    """Safely terminate detached `antibuddy serve` daemons started with `--port <port>`."""
     port_str = str(int(port))
     self_pid = os.getpid()
     parent_pid = os.getppid()

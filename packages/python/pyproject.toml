@@ -3,8 +3,8 @@ requires = ["maturin>=1.7,<2.0"]
 build-backend = "maturin"
 
 [project]
-name = "agy-companion"
-version = "0.5.8-dev.0"
+name = "antibuddy"
+version = "0.1.0-dev.0"
 description = "A tiny, blazing-fast Rust plugin for Google Antigravity (agy) that connects ChatGPT Codex, Ollama Cloud, Local Ollama, OpenRouter, OpenCode Go, and Gemini API — with live context, prompt-cache, and cost tracking."
 readme = "../../README.md"
 license = { text = "Apache-2.0" }
@@ -30,7 +30,7 @@ keywords = [
   "prompt-caching",
   "usage",
   "cost",
-  "companion",
+  "antibuddy",
 ]
 classifiers = [
   "Development Status :: 3 - Alpha",
@@ -50,15 +50,15 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://jacksunwei.github.io/agy-companion/"
-Documentation = "https://github.com/Jacksunwei/agy-companion/blob/main/docs/README.md"
-Repository = "https://github.com/Jacksunwei/agy-companion"
-Changelog = "https://github.com/Jacksunwei/agy-companion/releases"
-Issues = "https://github.com/Jacksunwei/agy-companion/issues"
+Homepage = "https://jhupri.github.io/antibuddy/"
+Documentation = "https://github.com/jhupri/antibuddy/blob/main/docs/README.md"
+Repository = "https://github.com/jhupri/antibuddy"
+Changelog = "https://github.com/jhupri/antibuddy/releases"
+Issues = "https://github.com/jhupri/antibuddy/issues"
 
 [tool.maturin]
 bindings = "bin"
 manifest-path = "../../crates/companion-cli/Cargo.toml"
 python-source = "python"
-module-name = "agy_companion"
+module-name = "antibuddy"
 strip = true

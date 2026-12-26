@@ -11,8 +11,8 @@ use companion_core::{
     CONFIG_PATH_ENV_VAR, InstallChannel, default_config_path, default_plugins_dir,
 };
 
-const NPX_UPGRADE_ARGS: &[&str] = &["-y", "agy-companion@latest", "install", "--channel", "npx"];
-const UVX_UPGRADE_ARGS: &[&str] = &["--refresh", "agy-companion", "install", "--channel", "uvx"];
+const NPX_UPGRADE_ARGS: &[&str] = &["-y", "antibuddy@latest", "install", "--channel", "npx"];
+const UVX_UPGRADE_ARGS: &[&str] = &["--refresh", "antibuddy", "install", "--channel", "uvx"];
 
 #[cfg(unix)]
 const UNIX_STANDARD_SYSTEM_BIN_DIRS: &[&str] = &["/opt/homebrew/bin", "/usr/local/bin"];
@@ -41,7 +41,7 @@ const SCRUBBED_EXACT_ENV_VARS: &[&str] = &[
 const SCRUBBED_ENV_PREFIXES: &[&str] = &[
     "ANTIGRAVITY_SIDECAR_",
     "ANTIGRAVITY_LS_",
-    "AGY_COMPANION_",
+    "ANTIBUDDY_",
     "JETSKI_MCP_ENV_RESTORE_",
 ];
 

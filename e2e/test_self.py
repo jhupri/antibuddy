@@ -60,8 +60,8 @@ class TestHarnessGuardrails(E2ETestCase):
             "GOOGLE_API_KEY": "hostile-google-key",
             "GOOGLE_GEMINI_BASE_URL": "http://127.0.0.1:1",
             "CLOUD_CODE_URL": "http://127.0.0.1:1",
-            "AGY_COMPANION_CONFIG": "/nonexistent/hostile.json",
-            "AGY_COMPANION_UI_HTML": "/nonexistent/hostile.html",
+            "ANTIBUDDY_CONFIG": "/nonexistent/hostile.json",
+            "ANTIBUDDY_UI_HTML": "/nonexistent/hostile.html",
             "HTTP_PROXY": "http://127.0.0.1:1",
             "HTTPS_PROXY": "http://127.0.0.1:1",
             "ALL_PROXY": "http://127.0.0.1:1",
@@ -84,7 +84,7 @@ class TestHarnessGuardrails(E2ETestCase):
             "    cfg = inner.make_config_dict()\n"
             "    assert cfg['proxy']['port'] not in RESERVED_PORT_RANGE\n"
             "    for k in hostile_keys:\n"
-            "        if k == 'AGY_COMPANION_CONFIG':\n"
+            "        if k == 'ANTIBUDDY_CONFIG':\n"
             "            assert built[k] == str(inner.config_path)\n"
             "        else:\n"
             "            assert k not in built, f'leaked {k}'\n"
@@ -176,7 +176,7 @@ class TestHarnessGuardrails(E2ETestCase):
 
         unrelated_token = f"agy-self-unrelated-{os.getpid()}-{time.monotonic_ns()}"
         unrelated = subprocess.Popen(
-            [sys.executable, "-B", "-c", "import time; time.sleep(30)", "agy-companion", "serve", unrelated_token],
+            [sys.executable, "-B", "-c", "import time; time.sleep(30)", "antibuddy", "serve", unrelated_token],
             start_new_session=True,
         )
         writer: subprocess.Popen[bytes] | None = None
@@ -197,7 +197,7 @@ class TestHarnessGuardrails(E2ETestCase):
                 "    i += 1\n"
                 "    time.sleep(0.005)\n"
             )
-            # Simulate a detached `agy-companion serve --config <root>/skew/config.json`
+            # Simulate a detached `antibuddy serve --config <root>/skew/config.json`
             # process actively creating files in `iso.data_dir` without a `proxy.pid`.
             writer = subprocess.Popen(
                 [
@@ -206,7 +206,7 @@ class TestHarnessGuardrails(E2ETestCase):
                     "-c",
                     writer_code,
                     str(iso.data_dir),
-                    "agy-companion",
+                    "antibuddy",
                     "serve",
                     "--config",
                     str(root / "skew" / "config.json"),
@@ -422,7 +422,7 @@ class TestHarnessGuardrails(E2ETestCase):
                 self.assertIn("self-test-stderr-marker", str(ctx.exception))
                 self.assertIsNone(client._proc)
 
-        # Custom HTML override (no "Antigravity Companion" in body) succeeds with valid headers.
+        # Custom HTML override (no "AntiBuddy" in body) succeeds with valid headers.
         mode["status"] = 200
         mode["headers"] = {
             "X-Content-Type-Options": "nosniff",

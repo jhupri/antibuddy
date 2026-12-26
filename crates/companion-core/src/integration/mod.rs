@@ -34,16 +34,15 @@ pub use self::lock::{INTEGRATION_LOCK_FILENAME, IntegrationLock};
 pub use self::strip::strip_all_known_rc_files;
 pub use self::templates::render_rc_snippet;
 
-pub const HOOK_BEGIN_MARKER: &str =
-    "# >>> agy-companion (Antigravity Dock/Launcher integration) >>>";
-pub const HOOK_END_MARKER: &str = "# <<< agy-companion <<<";
+pub const HOOK_BEGIN_MARKER: &str = "# >>> antibuddy (Antigravity Dock/Launcher integration) >>>";
+pub const HOOK_END_MARKER: &str = "# <<< antibuddy <<<";
 pub(crate) const MAX_RC_FILE_BYTES: u64 = 1024 * 1024;
 pub const ENV_SCRIPT_FILENAME: &str = "env.sh";
-pub(crate) const FISH_DROPIN_FILENAME: &str = "agy-companion.fish";
-pub const DEFAULT_RESTORE_PREFIX: &str = "AGY_COMPANION_ORIG_";
-pub const PARENT_HYBRID_ACTIVE_ENV: &str = "AGY_COMPANION_PARENT_HYBRID_ACTIVE";
+pub(crate) const FISH_DROPIN_FILENAME: &str = "antibuddy.fish";
+pub const DEFAULT_RESTORE_PREFIX: &str = "ANTIBUDDY_ORIG_";
+pub const PARENT_HYBRID_ACTIVE_ENV: &str = "ANTIBUDDY_PARENT_HYBRID_ACTIVE";
 pub(crate) const PORTABLE_ENV_SCRIPT_EXPR: &str =
-    "${XDG_DATA_HOME:-$HOME/.local/share}/agy-companion/env.sh";
+    "${XDG_DATA_HOME:-$HOME/.local/share}/antibuddy/env.sh";
 
 pub(super) const ZDOTDIR_ENV_VAR: &str = "ZDOTDIR";
 pub(super) const SHELL_ENV_VAR: &str = "SHELL";
@@ -318,7 +317,7 @@ fn detect_hybrid_active_from(
 
 pub fn detect_hybrid_active() -> bool {
     let cloud_code_url = std::env::var("CLOUD_CODE_URL").ok();
-    let hook_active = std::env::var("AGY_COMPANION_HOOK_ACTIVE").ok();
+    let hook_active = std::env::var("ANTIBUDDY_HOOK_ACTIVE").ok();
     let parent_hybrid_active = std::env::var(PARENT_HYBRID_ACTIVE_ENV).ok();
     detect_hybrid_active_from(
         cloud_code_url.as_deref(),
@@ -372,9 +371,9 @@ where
 
     if let Some(dir) = resolved_data {
         let bin_name = if cfg!(windows) {
-            "agy-companion.exe"
+            "antibuddy.exe"
         } else {
-            "agy-companion"
+            "antibuddy"
         };
         let stable_bin = dir.join("bin").join(bin_name);
         if is_executable_regular_file(&stable_bin) {

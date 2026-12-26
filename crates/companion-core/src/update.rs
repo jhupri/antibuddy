@@ -15,7 +15,7 @@ pub const UPDATE_STATE_LOCK_FILENAME: &str = "update-state.lock";
 pub const UPDATE_CHECK_LOCK_FILENAME: &str = "update-check.lock";
 pub const MAX_UPDATE_STATE_BYTES: u64 = 64 * 1024;
 pub const MAX_ETAG_BYTES: usize = 256;
-pub const INSTALL_CHANNEL_ENV_VAR: &str = "AGY_COMPANION_INSTALL_CHANNEL";
+pub const INSTALL_CHANNEL_ENV_VAR: &str = "ANTIBUDDY_INSTALL_CHANNEL";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "kebab-case")]
@@ -51,8 +51,8 @@ impl InstallChannel {
 
     pub const fn fallback_command(self) -> &'static str {
         match self {
-            Self::Npx | Self::Direct | Self::Local => "npx -y agy-companion@latest install",
-            Self::Uvx => "uvx --refresh agy-companion install",
+            Self::Npx | Self::Direct | Self::Local => "npx -y antibuddy@latest install",
+            Self::Uvx => "uvx --refresh antibuddy install",
         }
     }
 }
@@ -115,7 +115,7 @@ fn has_npx_path_hint(normalized: &str) -> bool {
 /// Infers the runtime install channel when `update-state.json` is absent.
 ///
 /// Precedence:
-/// 1. Explicit valid `env_channel` (`AGY_COMPANION_INSTALL_CHANNEL`)
+/// 1. Explicit valid `env_channel` (`ANTIBUDDY_INSTALL_CHANNEL`)
 /// 2. `Local` if `current_exe` resides under `target/{debug,release}`
 /// 3. `Uvx` if `current_exe` or `virtual_env` contains `uv/archive-v` or `uv/cache/archive-v`
 /// 4. `Npx` if `current_exe` contains `_npx`/`node_modules` or non-empty `npm_execpath`
@@ -757,19 +757,19 @@ mod tests {
 
         assert_eq!(
             InstallChannel::Npx.fallback_command(),
-            "npx -y agy-companion@latest install"
+            "npx -y antibuddy@latest install"
         );
         assert_eq!(
             InstallChannel::Uvx.fallback_command(),
-            "uvx --refresh agy-companion install"
+            "uvx --refresh antibuddy install"
         );
         assert_eq!(
             InstallChannel::Direct.fallback_command(),
-            "npx -y agy-companion@latest install"
+            "npx -y antibuddy@latest install"
         );
         assert_eq!(
             InstallChannel::Local.fallback_command(),
-            "npx -y agy-companion@latest install"
+            "npx -y antibuddy@latest install"
         );
 
         assert_eq!(
@@ -832,7 +832,7 @@ mod tests {
         assert_eq!(
             infer_runtime_install_channel(
                 Some("uvx"),
-                Some(Path::new("/repo/target/debug/agy-companion")),
+                Some(Path::new("/repo/target/debug/antibuddy")),
                 None,
                 Some("/usr/local/lib/node_modules/npm/bin/npm-cli.js"),
             ),
@@ -846,7 +846,7 @@ mod tests {
         assert_eq!(
             infer_runtime_install_channel(
                 Some("brew"),
-                Some(Path::new("/repo/target/release/agy-companion")),
+                Some(Path::new("/repo/target/release/antibuddy")),
                 None,
                 None,
             ),
@@ -857,9 +857,7 @@ mod tests {
         assert_eq!(
             infer_runtime_install_channel(
                 None,
-                Some(Path::new(
-                    "/home/dev/agy-companion/target/debug/agy-companion"
-                )),
+                Some(Path::new("/home/dev/antibuddy/target/debug/antibuddy")),
                 Some("/home/dev/.cache/uv/archive-v0/abc"),
                 Some("/usr/bin/npm"),
             ),
@@ -868,9 +866,7 @@ mod tests {
         assert_eq!(
             infer_runtime_install_channel(
                 None,
-                Some(Path::new(
-                    r"C:\src\agy-companion\target\release\agy-companion.exe"
-                )),
+                Some(Path::new(r"C:\src\antibuddy\target\release\antibuddy.exe")),
                 None,
                 None,
             ),
@@ -880,7 +876,7 @@ mod tests {
         assert_eq!(
             infer_runtime_install_channel(
                 None,
-                Some(Path::new("/opt/my-target/debug-tools/agy-companion")),
+                Some(Path::new("/opt/my-target/debug-tools/antibuddy")),
                 None,
                 None,
             ),
@@ -891,9 +887,7 @@ mod tests {
         assert_eq!(
             infer_runtime_install_channel(
                 None,
-                Some(Path::new(
-                    "/home/u/.cache/uv/archive-v0/xyz/bin/agy-companion"
-                )),
+                Some(Path::new("/home/u/.cache/uv/archive-v0/xyz/bin/antibuddy")),
                 None,
                 Some("/usr/bin/npm"),
             ),
@@ -902,7 +896,7 @@ mod tests {
         assert_eq!(
             infer_runtime_install_channel(
                 None,
-                Some(Path::new("/usr/local/bin/agy-companion")),
+                Some(Path::new("/usr/local/bin/antibuddy")),
                 Some(r"C:\Users\u\AppData\Local\uv\cache\archive-v0\xyz"),
                 None,
             ),
@@ -914,7 +908,7 @@ mod tests {
             infer_runtime_install_channel(
                 None,
                 Some(Path::new(
-                    "/home/u/.npm/_npx/1234/node_modules/.bin/agy-companion"
+                    "/home/u/.npm/_npx/1234/node_modules/.bin/antibuddy"
                 )),
                 None,
                 None,
@@ -925,7 +919,7 @@ mod tests {
             infer_runtime_install_channel(
                 None,
                 Some(Path::new(
-                    r"C:\Users\u\AppData\Roaming\npm\node_modules\agy-companion\bin\agy-companion.exe"
+                    r"C:\Users\u\AppData\Roaming\npm\node_modules\antibuddy\bin\antibuddy.exe"
                 )),
                 None,
                 None,
@@ -935,7 +929,7 @@ mod tests {
         assert_eq!(
             infer_runtime_install_channel(
                 None,
-                Some(Path::new("/usr/local/bin/agy-companion")),
+                Some(Path::new("/usr/local/bin/antibuddy")),
                 None,
                 Some("/usr/local/lib/node_modules/npm/bin/npm-cli.js"),
             ),
@@ -945,7 +939,7 @@ mod tests {
         assert_eq!(
             infer_runtime_install_channel(
                 None,
-                Some(Path::new("/usr/local/bin/agy-companion")),
+                Some(Path::new("/usr/local/bin/antibuddy")),
                 None,
                 Some("   "),
             ),

@@ -2153,7 +2153,7 @@ async fn validate_inbound_api_key_quarantines_placeholder_sentinel() {
     let mut h = HeaderMap::new();
     h.insert(
         &X_GOOG_API_KEY_HEADER,
-        HeaderValue::from_static("agy-companion-local"),
+        HeaderValue::from_static("antibuddy-local"),
     );
     assert_eq!(validate_inbound_api_key(&h, false), Ok(None));
     assert_eq!(validate_inbound_api_key(&h, true), Ok(None));
@@ -2161,7 +2161,7 @@ async fn validate_inbound_api_key_quarantines_placeholder_sentinel() {
     let mut h_padded = HeaderMap::new();
     h_padded.insert(
         &X_GOOG_API_KEY_HEADER,
-        HeaderValue::from_static("  agy-companion-local  "),
+        HeaderValue::from_static("  antibuddy-local  "),
     );
     assert_eq!(validate_inbound_api_key(&h_padded, false), Ok(None));
 
@@ -2183,7 +2183,7 @@ async fn validate_inbound_api_key_quarantines_placeholder_sentinel() {
             Request::builder()
                 .method("POST")
                 .uri("/v1beta/models/gemini-4-hydrogen:generateContent")
-                .header("x-goog-api-key", "agy-companion-local")
+                .header("x-goog-api-key", "antibuddy-local")
                 .header(header::CONTENT_TYPE, "application/json")
                 .body(Body::from("{}"))
                 .unwrap(),

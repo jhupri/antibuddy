@@ -114,8 +114,7 @@ fn format_human_integration_output(
             lines.push(msg.clone());
         } else {
             lines.push(
-                "Use `agy-companion launch` or the Windows Start Menu shortcut instead."
-                    .to_string(),
+                "Use `antibuddy launch` or the Windows Start Menu shortcut instead.".to_string(),
             );
         }
         return lines.join("\n");
@@ -254,7 +253,7 @@ mod tests {
             shell: ShellKind::Zsh,
             rc_path: PathBuf::from("/tmp/home/.zlogin"),
             env_script_path: Some(PathBuf::from("/tmp/data/env.sh")),
-            binary_path: PathBuf::from("/tmp/bin/agy-companion"),
+            binary_path: PathBuf::from("/tmp/bin/antibuddy"),
         }
     }
 
@@ -265,8 +264,8 @@ mod tests {
     #[test]
     fn resolve_integration_binary_rejects_traversal() {
         assert!(resolve_integration_binary(Some(Path::new("/tmp/../escape"))).is_err());
-        let ok = resolve_integration_binary(Some(Path::new("/opt/agy-companion"))).unwrap();
-        assert_eq!(ok, PathBuf::from("/opt/agy-companion"));
+        let ok = resolve_integration_binary(Some(Path::new("/opt/antibuddy"))).unwrap();
+        assert_eq!(ok, PathBuf::from("/opt/antibuddy"));
     }
 
     #[test]

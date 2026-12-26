@@ -49,9 +49,9 @@ const MAX_ERROR_BODY_BYTES: usize = 16 * 1024;
 const DEFAULT_MAX_UNARY_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
 
 pub(super) const OLLAMA_NOT_AUTHENTICATED_MSG: &str =
-    "Ollama API key is not configured — add it in Antigravity Companion settings";
+    "Ollama API key is not configured — add it in AntiBuddy settings";
 pub(super) const OLLAMA_UNAUTHORIZED_MSG: &str =
-    "Ollama API key was rejected — check your key in Antigravity Companion settings";
+    "Ollama API key was rejected — check your key in AntiBuddy settings";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OllamaMode {

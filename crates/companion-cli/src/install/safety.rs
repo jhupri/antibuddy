@@ -213,7 +213,7 @@ pub(crate) fn inspect_gemini_subpath_chain(
 }
 
 /// Inspects `data_dir` without traversing symlinks. When `data_dir` resolves to the default
-/// `$HOME/.local/share/agy-companion` path, validates every intermediate component under `home`.
+/// `$HOME/.local/share/antibuddy` path, validates every intermediate component under `home`.
 pub(crate) fn inspect_data_dir(
     home: &Path,
     data_dir: &Path,
@@ -234,7 +234,7 @@ pub(crate) fn inspect_data_dir(
 }
 
 /// Inspects the parent directory of `norm_config_path` without traversing symlinks. When it
-/// resolves to the default `$HOME/.config/agy-companion` path, validates every intermediate
+/// resolves to the default `$HOME/.config/antibuddy` path, validates every intermediate
 /// component under `home`.
 pub(crate) fn inspect_config_dir(
     home: &Path,

@@ -7,14 +7,13 @@ use companion_core::{
     validate_upstream_url,
 };
 
-pub const NPM_REGISTRY_LATEST_URL: &str = "https://registry.npmjs.org/agy-companion/latest";
-pub const PYPI_SIMPLE_JSON_URL: &str = "https://pypi.org/simple/agy-companion/";
+pub const NPM_REGISTRY_LATEST_URL: &str = "https://registry.npmjs.org/antibuddy/latest";
+pub const PYPI_SIMPLE_JSON_URL: &str = "https://pypi.org/simple/antibuddy/";
 pub const GITHUB_RELEASES_LATEST_API_URL: &str =
-    "https://api.github.com/repos/Jacksunwei/agy-companion/releases/latest";
+    "https://api.github.com/repos/jhupri/antibuddy/releases/latest";
 pub const GITHUB_RELEASES_LATEST_WEB_URL: &str =
-    "https://github.com/Jacksunwei/agy-companion/releases/latest";
-pub const GITHUB_RELEASE_TAG_PREFIX: &str =
-    "https://github.com/Jacksunwei/agy-companion/releases/tag/v";
+    "https://github.com/jhupri/antibuddy/releases/latest";
+pub const GITHUB_RELEASE_TAG_PREFIX: &str = "https://github.com/jhupri/antibuddy/releases/tag/v";
 
 pub const MAX_NPM_RESPONSE_BYTES: usize = 256 * 1024;
 pub const MAX_PYPI_RESPONSE_BYTES: usize = 2 * 1024 * 1024;
@@ -443,10 +442,8 @@ fn is_pep691_file_yanked(yanked: Option<&serde_json::Value>) -> bool {
 
 fn extract_pypi_filename_version(filename: &str) -> Option<SemVer> {
     let lower = filename.to_ascii_lowercase();
-    let rest = if lower.starts_with("agy_companion-") {
-        &filename["agy_companion-".len()..]
-    } else if lower.starts_with("agy-companion-") {
-        &filename["agy-companion-".len()..]
+    let rest = if lower.starts_with("antibuddy-") {
+        &filename["antibuddy-".len()..]
     } else {
         return None;
     };
@@ -511,7 +508,7 @@ pub fn parse_pypi_version(body: &[u8]) -> Result<String, String> {
             .ok_or_else(|| "no non-yanked stable PyPI release found".to_string());
     }
 
-    // Legacy fallback: `/pypi/agy-companion/json` `.info.{version,yanked}` shape
+    // Legacy fallback: `/pypi/antibuddy/json` `.info.{version,yanked}` shape
     // (preserves compatibility with existing debug mock registries).
     let info = value
         .get("info")

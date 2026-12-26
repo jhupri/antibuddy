@@ -35,7 +35,7 @@ fn isolated_integration_options(tmp: &TempDir) -> IntegrationOptions {
     IntegrationOptions {
         shell: Some(companion_core::ShellKind::Zsh),
         rc_file: Some(tmp.path().join(".zlogin")),
-        binary_path: Some(tmp.path().join("agy-companion")),
+        binary_path: Some(tmp.path().join("antibuddy")),
         data_dir: Some(tmp.path().join("data")),
         follow_rc_symlink: false,
     }

@@ -104,7 +104,7 @@ export interface ResolvedWhatsNew {
 }
 
 export const WHATS_NEW_RELEASES_URL =
-  "https://github.com/Jacksunwei/agy-companion/blob/main/CHANGELOG.md";
+  "https://github.com/jhupri/antibuddy/blob/main/CHANGELOG.md";
 export const WHATS_NEW_ENTRIES: ReadonlyArray<WhatsNewEntry> =
   rawEntries as ReadonlyArray<WhatsNewEntry>;
 

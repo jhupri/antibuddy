@@ -177,8 +177,8 @@ def _make_snapshot(
             "hybrid_active": reachable,
             "shell": "zsh",
             "rc_path": "/Users/dev/.zlogin",
-            "env_script_path": "/Users/dev/.local/share/agy-companion/env.sh",
-            "binary_path": "/Users/dev/.local/share/agy-companion/bin/agy-companion",
+            "env_script_path": "/Users/dev/.local/share/antibuddy/env.sh",
+            "binary_path": "/Users/dev/.local/share/antibuddy/bin/antibuddy",
             "symlink_target": None,
             "manual_snippet": None,
             "message": None,
@@ -891,7 +891,7 @@ class TestUiSmoke(E2ETestCase):
             self.assertEqual(opened["popPosition"], "fixed")
             self.assertEqual(opened["expanded"], "true")
             for required in (
-                "Companion",
+                "AntiBuddy",
                 "Live",
                 "Address",
                 f"127.0.0.1:{_MOCK_PROXY_PORT}",
@@ -1007,7 +1007,7 @@ class TestUiSmoke(E2ETestCase):
             session.assert_no_console_errors()
 
     def test_ui_smoke_live_sidecar_web_ui_per_session_monitor_and_theme_sync(self) -> None:
-        """Real `agy-companion serve` Sidecar Web UI renders in Chrome, isolates per-session Monitor stats, and syncs host theme-change."""
+        """Real `antibuddy serve` Sidecar Web UI renders in Chrome, isolates per-session Monitor stats, and syncs host theme-change."""
         chrome_bin = require_chrome_or_skip(self)
         self.require_binary()
         mock = self.start_mock_gemini()
@@ -1246,7 +1246,7 @@ class TestUiSmoke(E2ETestCase):
             "current_version": "0.1.3-dev.8",
             "latest_version": "0.1.3-dev.8",
             "can_one_click_upgrade": True,
-            "fallback_command": "npx -y agy-companion@latest install",
+            "fallback_command": "npx -y antibuddy@latest install",
             "checked_at_ms": 1_760_000_000_000,
             "error": None,
             "checking": False,

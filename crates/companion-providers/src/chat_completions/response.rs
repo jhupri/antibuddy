@@ -240,7 +240,7 @@ pub fn sanitize_chat_completion_error_json_with_hint(
             401,
             "UNAUTHENTICATED",
             format!(
-                "{provider_display_name} API key was rejected — check your key in Antigravity Companion settings"
+                "{provider_display_name} API key was rejected — check your key in AntiBuddy settings"
             ),
         ),
         (429, _)

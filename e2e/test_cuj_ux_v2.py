@@ -44,8 +44,8 @@ from mock_gemini import (
 )
 
 
-_HOOK_BEGIN_PREFIX = "# >>> agy-companion"
-_HOOK_END_PREFIX = "# <<< agy-companion"
+_HOOK_BEGIN_PREFIX = "# >>> antibuddy"
+_HOOK_END_PREFIX = "# <<< antibuddy"
 
 
 def _zsh_env(env: IsolatedEnv) -> dict[str, str]:
@@ -789,7 +789,7 @@ class TestCujUxV2(E2ETestCase):
         # 1. GET / serves embedded HTML with strict CSP (no token required for host readiness probe).
         root_resp = http_raw_request("127.0.0.1", sidecar_port, "GET", "/")
         self.assertEqual(root_resp.status, 200)
-        self.assertIn("Antigravity Companion", root_resp.body.decode("utf-8"))
+        self.assertIn("AntiBuddy", root_resp.body.decode("utf-8"))
         self.assertIsNotNone(root_resp.header("content-security-policy"))
 
         # 2. POST /_api/get_settings rejects missing/wrong token with 401.

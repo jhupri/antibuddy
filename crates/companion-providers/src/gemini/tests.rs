@@ -1924,7 +1924,7 @@ async fn quarantines_placeholder_api_key_across_config_override_and_env() {
     // 1. Placeholder in config -> api_key_hint() == None, MissingApiKey across all 3 RPCs, 0 hits.
     for placeholder in [
         companion_core::PROXY_PLACEHOLDER_API_KEY,
-        "  agy-companion-local  ",
+        "  antibuddy-local  ",
     ] {
         let p = provider_for(&server.base_url, Some(placeholder), None);
         assert_eq!(p.api_key_hint(), None);
@@ -1945,7 +1945,7 @@ async fn quarantines_placeholder_api_key_across_config_override_and_env() {
     // 2. Placeholder in env -> MissingApiKey across all 3 RPCs, 0 hits.
     for placeholder in [
         companion_core::PROXY_PLACEHOLDER_API_KEY,
-        "  agy-companion-local  ",
+        "  antibuddy-local  ",
     ] {
         let p = provider_for(&server.base_url, None, Some(placeholder));
         assert!(matches!(
@@ -1965,7 +1965,7 @@ async fn quarantines_placeholder_api_key_across_config_override_and_env() {
     // 3. Placeholder in override -> MissingApiKey, 0 hits.
     for placeholder in [
         companion_core::PROXY_PLACEHOLDER_API_KEY,
-        "  agy-companion-local  ",
+        "  antibuddy-local  ",
     ] {
         let p = provider_for(&server.base_url, None, None);
         assert!(matches!(
@@ -1979,7 +1979,7 @@ async fn quarantines_placeholder_api_key_across_config_override_and_env() {
     }
 
     // 4. Control-char / non-ASCII padded placeholder -> fail-closed InvalidConfig, 0 hits.
-    for bad_placeholder in ["\tagy-companion-local\n", "\u{00A0}agy-companion-local"] {
+    for bad_placeholder in ["\tantibuddy-local\n", "\u{00A0}antibuddy-local"] {
         assert!(matches!(
             GeminiProvider::build(
                 server.base_url.clone(),
@@ -2012,7 +2012,7 @@ async fn quarantines_placeholder_api_key_across_config_override_and_env() {
     // 5. Real configured key is used when override is the placeholder.
     let p_cfg = provider_for(&server.base_url, Some("AIzaSyRealCfg12345"), None);
     p_cfg
-        .forward_gemini(make_req(Some("agy-companion-local")))
+        .forward_gemini(make_req(Some("antibuddy-local")))
         .await
         .expect("falls back from placeholder override to real config key");
     assert_eq!(seen_key.lock().await.as_deref(), Some("AIzaSyRealCfg12345"));
@@ -2020,7 +2020,7 @@ async fn quarantines_placeholder_api_key_across_config_override_and_env() {
     // 6. Real env key is used when config holds a legacy placeholder.
     let p_env = provider_for(
         &server.base_url,
-        Some("agy-companion-local"),
+        Some("antibuddy-local"),
         Some("AIzaSyRealEnv12345"),
     );
     p_env

@@ -4,7 +4,7 @@
   "current_version": "0.1.3-dev.2",
   "latest_version": "0.2.0",
   "can_one_click_upgrade": true,
-  "fallback_command": "npx -y agy-companion@latest install",
+  "fallback_command": "npx -y antibuddy@latest install",
   "checked_at_ms": 1760000000000,
   "checking": false,
   "last_attempt_at_ms": 1760000000000,

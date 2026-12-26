@@ -1,16 +1,16 @@
 {
-  "name": "agy-companion",
-  "version": "0.5.8-dev.0",
+  "name": "antibuddy",
+  "version": "0.1.0-dev.0",
   "description": "A tiny, blazing-fast Rust plugin for Google Antigravity (agy) that connects ChatGPT Codex, Ollama Cloud, Local Ollama, OpenRouter, OpenCode Go, and Gemini API \u2014 with live context, prompt-cache, and cost tracking.",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Jacksunwei/agy-companion.git",
-    "directory": "packages/npm/agy-companion"
+    "url": "git+https://github.com/jhupri/antibuddy.git",
+    "directory": "packages/npm/antibuddy"
   },
-  "homepage": "https://jacksunwei.github.io/agy-companion/",
+  "homepage": "https://jhupri.github.io/antibuddy/",
   "bugs": {
-    "url": "https://github.com/Jacksunwei/agy-companion/issues"
+    "url": "https://github.com/jhupri/antibuddy/issues"
   },
   "keywords": [
     "google-antigravity",
@@ -33,24 +33,23 @@
     "prompt-caching",
     "usage",
     "cost",
-    "companion"
+    "antibuddy"
   ],
   "engines": {
     "node": ">=18.0.0"
   },
   "bin": {
-    "agy-companion": "bin/agy-companion.js",
-    "agyc": "bin/agy-companion.js"
+    "antibuddy": "bin/antibuddy.js"
   },
   "files": [
     "bin/"
   ],
   "optionalDependencies": {
-    "@agy-companion/darwin-arm64": "0.5.8-dev.0",
-    "@agy-companion/darwin-x64": "0.5.8-dev.0",
-    "@agy-companion/linux-x64": "0.5.8-dev.0",
-    "@agy-companion/linux-arm64": "0.5.8-dev.0",
-    "@agy-companion/win32-x64": "0.5.8-dev.0"
+    "@antibuddy/darwin-arm64": "0.1.0-dev.0",
+    "@antibuddy/darwin-x64": "0.1.0-dev.0",
+    "@antibuddy/linux-x64": "0.1.0-dev.0",
+    "@antibuddy/linux-arm64": "0.1.0-dev.0",
+    "@antibuddy/win32-x64": "0.1.0-dev.0"
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org/",

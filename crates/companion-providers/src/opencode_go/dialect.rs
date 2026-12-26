@@ -239,8 +239,7 @@ impl ResponsesDialect for OpenCodeGoResponsesDialect {
     }
 
     fn auth_error_message(&self) -> String {
-        "OpenCode Go API key was rejected — check your key in Antigravity Companion settings"
-            .to_string()
+        "OpenCode Go API key was rejected — check your key in AntiBuddy settings".to_string()
     }
 
     fn rate_limit_error_message(&self) -> String {
@@ -384,8 +383,7 @@ impl AnthropicMessagesDialect for OpenCodeGoMessagesDialect {
     }
 
     fn auth_error_message(&self) -> String {
-        "OpenCode Go API key was rejected — check your key in Antigravity Companion settings"
-            .to_string()
+        "OpenCode Go API key was rejected — check your key in AntiBuddy settings".to_string()
     }
 
     fn rate_limit_error_message(&self) -> String {

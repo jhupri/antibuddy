@@ -1,8 +1,8 @@
 //! Windows "Reopen with Companion".
 //!
-//! Antigravity only routes through the proxy when `agy-companion launch` started it. When the
+//! Antigravity only routes through the proxy when `antibuddy launch` started it. When the
 //! user opened it from the taskbar instead, the Aux Panel offers a one-click fix: the sidecar
-//! spawns a helper (`agy-companion launch --after-exit <antigravity-pid>`) that waits for the
+//! spawns a helper (`antibuddy launch --after-exit <antigravity-pid>`) that waits for the
 //! user to quit Antigravity — it never kills Antigravity — and then runs the normal launch flow.
 //!
 //! The helper must outlive Antigravity, but the sidecar runs inside a `KILL_ON_JOB_CLOSE` job
@@ -415,7 +415,7 @@ async fn wait_for_watched_exit(after_exit_pid: u32) -> std::io::Result<()> {
     }
 }
 
-/// `agy-companion launch --after-exit <pid>`: wait for Antigravity to quit, then launch it.
+/// `antibuddy launch --after-exit <pid>`: wait for Antigravity to quit, then launch it.
 pub async fn run_launch_after_exit<W: Write>(
     after_exit_pid: u32,
     port_override: Option<u16>,

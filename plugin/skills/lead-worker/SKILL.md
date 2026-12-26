@@ -65,7 +65,7 @@ Discover models dynamically instead of hardcoding one vendor:
 - **Multiple Workers:** Assign each Worker a distinct prefix and track its task sequence separately (e.g., `W1-001`, `W1-002` for Worker 1; `W2-001`, `W2-002` for Worker 2 — or short role prefixes like `API-001`, `UI-001`). Never share or reuse the same task ID across workers. Give each parallel Worker a disjoint `Workspace/Branch` (separate worktree) and `Scope Boundary`, and coordinate shared resources with `Exclusive Locks`.
 
 ### Task Message (Lead → Worker)
-On each Worker's first task (e.g., `T-001` or `W1-001`), start the prompt with `/worker` (and for Setup A `send_message`, also instruct the Worker to read `~/.gemini/config/plugins/agy-companion/skills/worker/SKILL.md` — or `%USERPROFILE%\.gemini\config\plugins\agy-companion\skills\worker\SKILL.md` on Windows) so it loads the reply protocol.
+On each Worker's first task (e.g., `T-001` or `W1-001`), start the prompt with `/worker` (and for Setup A `send_message`, also instruct the Worker to read `~/.gemini/config/plugins/antibuddy/skills/worker/SKILL.md` — or `%USERPROFILE%\.gemini\config\plugins\antibuddy\skills\worker\SKILL.md` on Windows) so it loads the reply protocol.
 ```markdown
 [TASK <ID>] <short title>
 Reply To: <Lead conversation ID ($ANTIGRAVITY_CONVERSATION_ID)>
@@ -136,7 +136,7 @@ Lead verifies Worker output independently before accepting:
 - **Model & Provider:** resolved model ID and provider
 - **Project:** `projectId` match confirmed
 - **Workspace(s):** worktree path & branch per Worker
-- **Cost tracking:** Open `[Antigravity Companion](sidecar://agy-companion/proxy/)` — check **Monitor** on each active session and **Usage** (`Provider` / `Project` / `Model`) for total spend. *(Setup B `CreateConversation` sessions do not roll up automatically into **Monitor → Overall usage**.)*
+- **Cost tracking:** Open `[AntiBuddy](sidecar://antibuddy/proxy/)` — check **Monitor** on each active session and **Usage** (`Provider` / `Project` / `Model`) for total spend. *(Setup B `CreateConversation` sessions do not roll up automatically into **Monitor → Overall usage**.)*
 
 ### "Where to Review" Footer (on completion or handoff)
 - **Main workspace:** `<path>` (e.g., clean on `main`)
@@ -144,4 +144,4 @@ Lead verifies Worker output independently before accepting:
 - **Commits / Diff:** `<base>..<head>` + `git diff --stat`
 - **PR URL:** `<url>` *(only if authorized by user)*
 - **Artifacts:** `<paths + SHA-256>`
-- **Cost & Cache:** `[Antigravity Companion](sidecar://agy-companion/proxy/)` → **Monitor** / **Usage**
+- **Cost & Cache:** `[AntiBuddy](sidecar://antibuddy/proxy/)` → **Monitor** / **Usage**

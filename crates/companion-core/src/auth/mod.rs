@@ -229,7 +229,7 @@ fn parse_bearer_api_key(raw: &str, labels: ApiKeyLabels) -> Result<SecretString,
     if is_placeholder_api_key(trimmed) {
         return Err(CoreError::InvalidAuthCredentials {
             reason: format!(
-                "{field} cannot be set to the internal proxy placeholder ('agy-companion-local'); enter a real {}",
+                "{field} cannot be set to the internal proxy placeholder ('antibuddy-local'); enter a real {}",
                 labels.product
             ),
         });
@@ -262,7 +262,7 @@ fn validate_bearer_api_key(
     if is_placeholder_api_key(api_key.expose()) {
         return Err(CoreError::InvalidAuthCredentials {
             reason: format!(
-                "{field} cannot be set to the internal proxy placeholder ('agy-companion-local')"
+                "{field} cannot be set to the internal proxy placeholder ('antibuddy-local')"
             ),
         });
     }

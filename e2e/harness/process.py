@@ -38,7 +38,7 @@ class CompanionStartError(RuntimeError):
 
 
 class CompanionProcess:
-    """Managed subprocess for `agy-companion serve` (or a `custom_cmd` for self-tests)."""
+    """Managed subprocess for `antibuddy serve` (or a `custom_cmd` for self-tests)."""
 
     def __init__(
         self,

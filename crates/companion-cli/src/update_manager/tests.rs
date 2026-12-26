@@ -166,7 +166,7 @@ fn s3_host_allowlist_and_github_redirect_prefix_strictness() {
     // Plaintext HTTP rejected for remote hosts.
     assert!(
         validate_update_endpoint_url(
-            "http://registry.npmjs.org/agy-companion/latest",
+            "http://registry.npmjs.org/antibuddy/latest",
             &["registry.npmjs.org"]
         )
         .is_err()
@@ -174,29 +174,23 @@ fn s3_host_allowlist_and_github_redirect_prefix_strictness() {
 
     // GitHub 302 Location strict prefix validation.
     assert_eq!(
-        parse_github_redirect_location(
-            "https://github.com/Jacksunwei/agy-companion/releases/tag/v0.2.5"
-        )
-        .unwrap(),
+        parse_github_redirect_location("https://github.com/jhupri/antibuddy/releases/tag/v0.2.5")
+            .unwrap(),
         "0.2.5"
     );
     assert!(
         parse_github_redirect_location(
-            "https://github.com/Jacksunwei/agy-companion/releases/tag/v0.2.5-dev.1"
+            "https://github.com/jhupri/antibuddy/releases/tag/v0.2.5-dev.1"
         )
         .is_err()
     );
     assert!(
-        parse_github_redirect_location(
-            "https://evil.example/Jacksunwei/agy-companion/releases/tag/v0.2.5"
-        )
-        .is_err()
+        parse_github_redirect_location("https://evil.example/jhupri/antibuddy/releases/tag/v0.2.5")
+            .is_err()
     );
     assert!(
-        parse_github_redirect_location(
-            "https://github.com/Jacksunwei/agy-companion/releases/tag/0.2.5"
-        )
-        .is_err()
+        parse_github_redirect_location("https://github.com/jhupri/antibuddy/releases/tag/0.2.5")
+            .is_err()
     );
 }
 
@@ -579,13 +573,10 @@ fn build_upgrade_command_scrubs_sensitive_env_and_uses_static_argv() {
             OsString::from("127.0.0.1:9999"),
         ),
         (
-            OsString::from("AGY_COMPANION_NO_UPDATE_CHECK"),
+            OsString::from("ANTIBUDDY_NO_UPDATE_CHECK"),
             OsString::from("1"),
         ),
-        (
-            OsString::from("AGY_COMPANION_HOOK_ACTIVE"),
-            OsString::from("1"),
-        ),
+        (OsString::from("ANTIBUDDY_HOOK_ACTIVE"), OsString::from("1")),
         (
             OsString::from("JETSKI_MCP_ENV_RESTORE_VARS"),
             OsString::from("FOO"),
@@ -633,7 +624,7 @@ fn build_upgrade_command_scrubs_sensitive_env_and_uses_static_argv() {
         args,
         vec![
             OsStr::new("-y"),
-            OsStr::new("agy-companion@latest"),
+            OsStr::new("antibuddy@latest"),
             OsStr::new("install"),
             OsStr::new("--channel"),
             OsStr::new("npx"),
@@ -645,8 +636,8 @@ fn build_upgrade_command_scrubs_sensitive_env_and_uses_static_argv() {
         "ANTIGRAVITY_SIDECAR_WEB_PORT",
         "ANTIGRAVITY_SIDECAR_UI_TOKEN",
         "ANTIGRAVITY_LS_ADDRESS",
-        "AGY_COMPANION_NO_UPDATE_CHECK",
-        "AGY_COMPANION_HOOK_ACTIVE",
+        "ANTIBUDDY_NO_UPDATE_CHECK",
+        "ANTIBUDDY_HOOK_ACTIVE",
         "JETSKI_MCP_ENV_RESTORE_VARS",
         "CLOUD_CODE_URL",
         "GOOGLE_GEMINI_BASE_URL",
@@ -1131,7 +1122,7 @@ async fn http_wire_npm_etag_304_pypi_pep691_and_github_429_302_fallback() {
             get(|| async { " ".repeat(MAX_NPM_RESPONSE_BYTES + 16) }),
         )
         .route(
-            "/simple/agy-companion/",
+            "/simple/antibuddy/",
             get(|headers: HeaderMap| async move {
                 assert_eq!(
                     headers
@@ -1144,15 +1135,15 @@ async fn http_wire_npm_etag_304_pypi_pep691_and_github_429_302_fallback() {
                     [(http::header::ETAG, "\"pypi-e1\"")],
                     r#"{
                         "meta": {"api-version": "1.1"},
-                        "name": "agy-companion",
+                        "name": "antibuddy",
                         "files": [
-                            {"filename": "agy_companion-0.2.1-py3-none-manylinux_2_17_x86_64.whl", "yanked": false},
-                            {"filename": "agy_companion-0.2.5-py3-none-any.whl", "yanked": true},
-                            {"filename": "agy_companion-0.2.6-py3-none-any.whl", "yanked": "regression in parser"},
-                            {"filename": "agy_companion-0.2.7-py3-none-any.whl", "yanked": ""},
-                            {"filename": "agy-companion-0.2.3.tar.gz", "yanked": null},
-                            {"filename": "agy_companion-0.3.0-dev.1-py3-none-any.whl", "yanked": false},
-                            {"filename": "agy_companion-0.3.0.dev1-py3-none-any.whl", "yanked": false},
+                            {"filename": "antibuddy-0.2.1-py3-none-manylinux_2_17_x86_64.whl", "yanked": false},
+                            {"filename": "antibuddy-0.2.5-py3-none-any.whl", "yanked": true},
+                            {"filename": "antibuddy-0.2.6-py3-none-any.whl", "yanked": "regression in parser"},
+                            {"filename": "antibuddy-0.2.7-py3-none-any.whl", "yanked": ""},
+                            {"filename": "antibuddy-0.2.3.tar.gz", "yanked": null},
+                            {"filename": "antibuddy-0.3.0-dev.1-py3-none-any.whl", "yanked": false},
+                            {"filename": "antibuddy-0.3.0.dev1-py3-none-any.whl", "yanked": false},
                             {"filename": "other_pkg-9.9.9-py3-none-any.whl", "yanked": false}
                         ]
                     }"#,
@@ -1161,11 +1152,11 @@ async fn http_wire_npm_etag_304_pypi_pep691_and_github_429_302_fallback() {
             }),
         )
         .route(
-            "/simple/agy-companion",
+            "/simple/antibuddy",
             get(|| async {
                 (
                     StatusCode::MOVED_PERMANENTLY,
-                    [(http::header::LOCATION, "/simple/agy-companion/")],
+                    [(http::header::LOCATION, "/simple/antibuddy/")],
                 )
                     .into_response()
             }),
@@ -1224,7 +1215,7 @@ async fn http_wire_npm_etag_304_pypi_pep691_and_github_429_302_fallback() {
                     StatusCode::FOUND,
                     [(
                         http::header::LOCATION,
-                        "https://github.com/Jacksunwei/agy-companion/releases/tag/v0.2.9",
+                        "https://github.com/jhupri/antibuddy/releases/tag/v0.2.9",
                     )],
                 )
                     .into_response()
@@ -1248,9 +1239,9 @@ async fn http_wire_npm_etag_304_pypi_pep691_and_github_429_302_fallback() {
 
     // 1. npm 200 + ETag -> conditional 304 Not Modified updating ETag.
     let fetcher = HttpVersionFetcher::new(
-        "agy-companion/0.1.0",
+        "antibuddy/0.1.0",
         format!("{base}/npm/latest"),
-        format!("{base}/simple/agy-companion/"),
+        format!("{base}/simple/antibuddy/"),
         format!("{base}/gh/api/ok"),
         format!("{base}/gh/web/latest"),
     )
@@ -1280,7 +1271,7 @@ async fn http_wire_npm_etag_304_pypi_pep691_and_github_429_302_fallback() {
     assert_eq!(npm_hits.load(Ordering::SeqCst), 2);
 
     // 2. PyPI PEP 691 Simple JSON: skips bool-yanked, string-yanked, prereleases, wrong pkg;
-    //    picks max stable `0.2.3` (`agy-companion-0.2.3.tar.gz` > `agy_companion-0.2.1-...whl`).
+    //    picks max stable `0.2.3` (`antibuddy-0.2.3.tar.gz` > `antibuddy-0.2.1-...whl`).
     let pypi = fetcher
         .fetch_latest(InstallChannel::Uvx, None, T0)
         .await
@@ -1295,9 +1286,9 @@ async fn http_wire_npm_etag_304_pypi_pep691_and_github_429_302_fallback() {
 
     // 3. PyPI omitting trailing `/` returns 301 -> rejected under S3 Policy::none().
     let pypi_no_slash = HttpVersionFetcher::new(
-        "agy-companion/0.1.0",
+        "antibuddy/0.1.0",
         format!("{base}/npm/prerelease"),
-        format!("{base}/simple/agy-companion"),
+        format!("{base}/simple/antibuddy"),
         format!("{base}/gh/api/rate-limited"),
         format!("{base}/gh/web/latest"),
     )
@@ -1319,7 +1310,7 @@ async fn http_wire_npm_etag_304_pypi_pep691_and_github_429_302_fallback() {
 
     // 4. Legacy PyPI `/json` compatibility + string-yanked rejection.
     let pypi_legacy = HttpVersionFetcher::new(
-        "agy-companion/0.1.0",
+        "antibuddy/0.1.0",
         format!("{base}/npm/huge"),
         format!("{base}/pypi/legacy"),
         format!("{base}/gh/api/rate-limited"),
@@ -1345,7 +1336,7 @@ async fn http_wire_npm_etag_304_pypi_pep691_and_github_429_302_fallback() {
     );
 
     let pypi_legacy_yanked = HttpVersionFetcher::new(
-        "agy-companion/0.1.0",
+        "antibuddy/0.1.0",
         format!("{base}/npm/latest"),
         format!("{base}/pypi/legacy-yanked-str"),
         format!("{base}/gh/api/ok"),
@@ -1703,10 +1694,7 @@ async fn start_upgrade_guards_idempotency_0600_log_window_b_reconcile_and_dual_c
             before.can_one_click_upgrade,
             "{channel} with resolved runner must advertise can_one_click_upgrade=true"
         );
-        assert_eq!(
-            before.fallback_command,
-            "npx -y agy-companion@latest install"
-        );
+        assert_eq!(before.fallback_command, "npx -y antibuddy@latest install");
 
         let started = mgr_ch.start_upgrade().await;
         assert!(
@@ -1732,7 +1720,7 @@ async fn start_upgrade_guards_idempotency_0600_log_window_b_reconcile_and_dual_c
         assert_eq!(mgr_ch.get_status().state, UpdateLifecycleState::Upgraded);
         assert_eq!(
             fs::read_to_string(&ch_marker).unwrap(),
-            "-y\nagy-companion@latest\ninstall\n--channel\nnpx\n",
+            "-y\nantibuddy@latest\ninstall\n--channel\nnpx\n",
             "{channel} one-click upgrade must pass static npx runner argv"
         );
 
@@ -1861,7 +1849,7 @@ async fn start_upgrade_guards_idempotency_0600_log_window_b_reconcile_and_dual_c
     );
     assert_eq!(
         fs::read_to_string(&marker).unwrap(),
-        "-y\nagy-companion@latest\ninstall\n--channel\nnpx\n"
+        "-y\nantibuddy@latest\ninstall\n--channel\nnpx\n"
     );
 
     let _ = tx_b.send(true);

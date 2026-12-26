@@ -149,7 +149,7 @@ def run_ring1_agy_cli(sandbox: LiveSandbox) -> dict[str, Any]:
     t0 = time.monotonic()
     env = dict(sandbox.env)
     env["GOOGLE_GEMINI_BASE_URL"] = sandbox.proxy_base_url
-    env["GEMINI_API_KEY"] = "agy-companion-local"
+    env["GEMINI_API_KEY"] = "antibuddy-local"
     proc = subprocess.run(
         [agy_bin, "-p", "Reply with OK"],
         env=env,

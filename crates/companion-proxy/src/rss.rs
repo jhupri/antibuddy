@@ -123,8 +123,7 @@ mod tests {
 
     #[test]
     fn parses_proc_status_vmrss_kib_and_rejects_malformed_or_overflow() {
-        let sample =
-            "Name:\tagy-companion\nVmSize:\t  123456 kB\nVmRSS:\t   18432 kB\nThreads:\t4\n";
+        let sample = "Name:\tantibuddy\nVmSize:\t  123456 kB\nVmRSS:\t   18432 kB\nThreads:\t4\n";
         assert_eq!(parse_proc_status_vmrss_bytes(sample), Some(18_874_368));
         assert_eq!(parse_proc_status_vmrss_bytes("Name:\tfoo\n"), None);
         assert_eq!(parse_proc_status_vmrss_bytes("VmRSS:\tabc kB\n"), None);

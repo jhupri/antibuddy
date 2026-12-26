@@ -162,7 +162,7 @@ pub fn build_custom_models_config_with_all_providers_and_local(
     let custom_models: Vec<CustomModelEntry> = ordered_models
         .into_iter()
         .map(|(provider, upstream_model)| {
-            let label = format!("Antigravity Companion ({upstream_model})");
+            let label = format!("AntiBuddy ({upstream_model})");
             let slug = encode_routing_slug(
                 &CanonicalModelRef {
                     provider,
@@ -282,15 +282,12 @@ mod tests {
             models[0]["modelName"],
             "gemini-api://http://127.0.0.1:4141/models/gemini--gemini-helium"
         );
-        assert_eq!(models[0]["label"], "Antigravity Companion (gemini-helium)");
+        assert_eq!(models[0]["label"], "AntiBuddy (gemini-helium)");
         assert_eq!(
             models[1]["modelName"],
             "gemini-api://http://127.0.0.1:4141/models/gemini--gemini-4-carbon"
         );
-        assert_eq!(
-            models[1]["label"],
-            "Antigravity Companion (gemini-4-carbon)"
-        );
+        assert_eq!(models[1]["label"], "AntiBuddy (gemini-4-carbon)");
         assert_eq!(
             models[3]["modelName"],
             "gemini-api://http://127.0.0.1:4141/models/gemini--gemini-4-hydrogen"
@@ -299,10 +296,7 @@ mod tests {
             models[5]["modelName"],
             "gemini-api://http://127.0.0.1:4141/models/gemini--gemini-3.8-flash"
         );
-        assert_eq!(
-            models[5]["label"],
-            "Antigravity Companion (gemini-3.8-flash)"
-        );
+        assert_eq!(models[5]["label"], "AntiBuddy (gemini-3.8-flash)");
         assert!(!rendered.contains("AIza"));
 
         let human =
@@ -351,7 +345,7 @@ mod tests {
         );
         assert_eq!(
             custom.custom_models_config.custom_models[0].label,
-            "Antigravity Companion (gemini-3.9-pro)"
+            "AntiBuddy (gemini-3.9-pro)"
         );
         assert_eq!(
             custom.custom_models_config.custom_models[1].model_name,
@@ -389,7 +383,7 @@ mod tests {
             entries[6].model_name,
             "gemini-api://http://127.0.0.1:4141/models/ollama--gemma4~c31b"
         );
-        assert_eq!(entries[6].label, "Antigravity Companion (gemma4:31b)");
+        assert_eq!(entries[6].label, "AntiBuddy (gemma4:31b)");
         assert_eq!(
             entries[7].model_name,
             "gemini-api://http://127.0.0.1:4141/models/ollama--kimi-k3.1-pro"
@@ -426,17 +420,14 @@ mod tests {
             entries[6].model_name,
             "gemini-api://http://127.0.0.1:4141/models/or--anthropic~sclaude-sonnet-4.6"
         );
-        assert_eq!(
-            entries[6].label,
-            "Antigravity Companion (anthropic/claude-sonnet-4.6)"
-        );
+        assert_eq!(entries[6].label, "AntiBuddy (anthropic/claude-sonnet-4.6)");
         assert_eq!(
             entries[7].model_name,
             "gemini-api://http://127.0.0.1:4141/models/or--meta-llama~sllama-4-maverick~cfree"
         );
         assert_eq!(
             entries[7].label,
-            "Antigravity Companion (meta-llama/llama-4-maverick:free)"
+            "AntiBuddy (meta-llama/llama-4-maverick:free)"
         );
 
         let unconfigured =
@@ -468,25 +459,22 @@ mod tests {
             entries[6].model_name,
             "gemini-api://http://127.0.0.1:4141/models/ollama--glm-5.3"
         );
-        assert_eq!(entries[6].label, "Antigravity Companion (glm-5.3)");
+        assert_eq!(entries[6].label, "AntiBuddy (glm-5.3)");
         assert_eq!(
             entries[7].model_name,
             "gemini-api://http://127.0.0.1:4141/models/ocgo--deepseek-v4.1-flash"
         );
-        assert_eq!(
-            entries[7].label,
-            "Antigravity Companion (deepseek-v4.1-flash)"
-        );
+        assert_eq!(entries[7].label, "AntiBuddy (deepseek-v4.1-flash)");
         assert_eq!(
             entries[8].model_name,
             "gemini-api://http://127.0.0.1:4141/models/ocgo--glm-5.3"
         );
-        assert_eq!(entries[8].label, "Antigravity Companion (glm-5.3)");
+        assert_eq!(entries[8].label, "AntiBuddy (glm-5.3)");
         assert_eq!(
             entries[9].model_name,
             "gemini-api://http://127.0.0.1:4141/models/ocgo--grok-4.7"
         );
-        assert_eq!(entries[9].label, "Antigravity Companion (grok-4.7)");
+        assert_eq!(entries[9].label, "AntiBuddy (grok-4.7)");
     }
 
     #[test]
@@ -514,18 +502,12 @@ mod tests {
             entries[6].model_name,
             "gemini-api://http://127.0.0.1:4141/models/ollama--deepseek-v4.1-flash"
         );
-        assert_eq!(
-            entries[6].label,
-            "Antigravity Companion (deepseek-v4.1-flash)"
-        );
+        assert_eq!(entries[6].label, "AntiBuddy (deepseek-v4.1-flash)");
         assert_eq!(
             entries[7].model_name,
             "gemini-api://http://127.0.0.1:4141/models/or--deepseek-v4.1-flash"
         );
-        assert_eq!(
-            entries[7].label,
-            "Antigravity Companion (deepseek-v4.1-flash)"
-        );
+        assert_eq!(entries[7].label, "AntiBuddy (deepseek-v4.1-flash)");
         assert_eq!(
             entries[8].model_name,
             "gemini-api://http://127.0.0.1:4141/models/or--deepseek~sdeepseek-v4.1-flash~ctee"
@@ -554,7 +536,7 @@ mod tests {
             entries[6].model_name,
             "gemini-api://http://127.0.0.1:4141/models/olocal--qwen3~c32b"
         );
-        assert_eq!(entries[6].label, "Antigravity Companion (qwen3:32b)");
+        assert_eq!(entries[6].label, "AntiBuddy (qwen3:32b)");
         assert_eq!(
             entries[7].model_name,
             "gemini-api://http://127.0.0.1:4141/models/olocal--hf.co~sbartowski~sLlama-3.3~cQ4_K_M"

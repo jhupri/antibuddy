@@ -36,7 +36,7 @@ def _write_valid_plugin_tree(root: pathlib.Path, *, logo_rel: str = "assets/logo
     (plugin / "assets").mkdir(parents=True, exist_ok=True)
     (plugin / "sidecars" / "proxy").mkdir(parents=True, exist_ok=True)
     (plugin / "plugin.json").write_text(
-        json.dumps({"name": "agy-companion", "version": "0.1.0", "logo": logo_rel}),
+        json.dumps({"name": "antibuddy", "version": "0.1.0", "logo": logo_rel}),
         encoding="utf-8",
     )
     (plugin / "sidecars" / "proxy" / "sidecar.json").write_text(

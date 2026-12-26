@@ -190,7 +190,7 @@ impl UpdateManager {
     /// Manual user-initiated check (`POST /_api/check_update`).
     ///
     /// Remains enabled when `config.check_for_updates == Some(false)` (only blocked by
-    /// `AGY_COMPANION_NO_UPDATE_CHECK` / `CI`), bypasses `UpdateCheckLock`, preempts any
+    /// `ANTIBUDDY_NO_UPDATE_CHECK` / `CI`), bypasses `UpdateCheckLock`, preempts any
     /// pending wake-grace or transient retry wait immediately, and honors manual cooldown.
     pub async fn check_update_manual(&self) -> UpdateStatusSnapshot {
         if self.auto_check_disabled_by_env() {
@@ -331,7 +331,7 @@ impl UpdateManager {
                         check_channel = %check_channel,
                         current_version = %self.options.current_version,
                         latest_version = %latest_version,
-                        "discovered newer agy-companion release"
+                        "discovered newer antibuddy release"
                     );
                 }
                 self.commit_state_patch_locked(state_to_save, channel, cleared_failed_started_at)

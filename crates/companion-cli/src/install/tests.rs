@@ -204,8 +204,8 @@ fn embedded_plugin_docs_enforce_open_source_copy_hygiene_and_ux_v2_contracts() {
         "SKILL.md frontmatter must declare `description:`"
     );
     assert!(
-        skill.contains("sidecar://agy-companion/proxy/"),
-        "embedded SKILL.md must document Sidecar Web UI link `sidecar://agy-companion/proxy/`"
+        skill.contains("sidecar://antibuddy/proxy/"),
+        "embedded SKILL.md must document Sidecar Web UI link `sidecar://antibuddy/proxy/`"
     );
     let skill_lower = skill.to_lowercase();
     for capability in [
@@ -349,8 +349,8 @@ fn embedded_plugin_docs_enforce_open_source_copy_hygiene_and_ux_v2_contracts() {
     // 3. plugin/README.md v0.2.x & install essentials.
     let readme = find_embedded("README.md");
     assert!(
-        readme.starts_with("# Antigravity Companion"),
-        "embedded plugin/README.md must start with `# Antigravity Companion`"
+        readme.starts_with("# AntiBuddy"),
+        "embedded plugin/README.md must start with `# AntiBuddy`"
     );
     let readme_lower = readme.to_lowercase();
     for ux_term in [
@@ -362,7 +362,7 @@ fn embedded_plugin_docs_enforce_open_source_copy_hygiene_and_ux_v2_contracts() {
         "codex",
         "ollama",
         "ai studio",
-        "npx -y agy-companion@latest install",
+        "npx -y antibuddy@latest install",
         "uninstall",
     ] {
         assert!(
@@ -371,23 +371,23 @@ fn embedded_plugin_docs_enforce_open_source_copy_hygiene_and_ux_v2_contracts() {
         );
     }
 
-    // 4. Runtime protocol guard: run-companion.sh MUST retain MCP env-restore scrubbing.
-    let launcher = find_embedded("scripts/run-companion.sh");
+    // 4. Runtime protocol guard: run-antibuddy.sh MUST retain MCP env-restore scrubbing.
+    let launcher = find_embedded("scripts/run-antibuddy.sh");
     assert!(
         launcher.contains("JETSKI_MCP_ENV_RESTORE_PREFIX")
             && launcher.contains("JETSKI_MCP_ENV_RESTORE_VARS"),
-        "plugin/scripts/run-companion.sh must preserve runtime MCP env-restore scrubbing"
+        "plugin/scripts/run-antibuddy.sh must preserve runtime MCP env-restore scrubbing"
     );
 }
 
 #[test]
 fn windows_manifest_generators_emit_direct_exe_json_without_bash() {
-    let bin_path = Path::new(r"C:\Users\alice\AppData\Local\agy-companion\bin\agy-companion.exe");
+    let bin_path = Path::new(r"C:\Users\alice\AppData\Local\antibuddy\bin\antibuddy.exe");
 
     let sidecar_raw =
         render_windows_sidecar_config(bin_path).expect("render windows sidecar config");
     assert!(
-        !sidecar_raw.contains("bash") && !sidecar_raw.contains("run-companion.sh"),
+        !sidecar_raw.contains("bash") && !sidecar_raw.contains("run-antibuddy.sh"),
         "Windows sidecar.json must not reference bash: {sidecar_raw}"
     );
     let sidecar_json: serde_json::Value =
@@ -416,7 +416,7 @@ fn windows_manifest_generators_emit_direct_exe_json_without_bash() {
         serde_json::json!(["serve", "--adopt-running", "--auto-enable-launcher"])
     );
     assert_eq!(sidecar_json["restart_policy"], "on-failure");
-    assert_eq!(sidecar_json["display_name"], "Antigravity Companion");
+    assert_eq!(sidecar_json["display_name"], "AntiBuddy");
     assert_eq!(
         sidecar_json["description"],
         "Local loopback Gemini pass-through proxy with live session monitoring, usage analytics, and BYOM settings."
@@ -425,7 +425,7 @@ fn windows_manifest_generators_emit_direct_exe_json_without_bash() {
 
 #[test]
 fn windows_manifest_generators_derive_from_embedded_json_and_preserve_future_fields() {
-    let bin_path = Path::new(r"C:\Users\alice\AppData\Local\agy-companion\bin\agy-companion.exe");
+    let bin_path = Path::new(r"C:\Users\alice\AppData\Local\antibuddy\bin\antibuddy.exe");
 
     // 1. Live embedded manifest: every non-command field and post-wrapper arg must match verbatim.
     let embedded_sidecar: serde_json::Value = serde_json::from_str(
@@ -466,7 +466,7 @@ fn windows_manifest_generators_derive_from_embedded_json_and_preserve_future_fie
     // 2. Synthetic future fields and extra args MUST flow through automatically without drift.
     let synthetic_sidecar = r#"{
       "command": "bash",
-      "args": ["../../scripts/run-companion.sh", "serve", "--adopt-running", "--idle-shutdown-secs=900"],
+      "args": ["../../scripts/run-antibuddy.sh", "serve", "--adopt-running", "--idle-shutdown-secs=900"],
       "restart_policy": "always",
       "display_name": "Updated Proxy Title",
       "description": "Updated description.",
@@ -494,7 +494,7 @@ fn windows_manifest_generators_derive_from_embedded_json_and_preserve_future_fie
     let missing_wrapper = r#"{"command": "bash", "args": ["serve", "--adopt-running"]}"#;
     assert!(
         patch_windows_sidecar_config_from_str(missing_wrapper, bin_path).is_err(),
-        "sidecar manifest without leading run-companion.sh wrapper must fail closed"
+        "sidecar manifest without leading run-antibuddy.sh wrapper must fail closed"
     );
 }
 
@@ -508,7 +508,7 @@ fn windows_shortcut_path_and_ps_script_escape_quotes_and_hide_console() {
         shortcut.display()
     );
 
-    let bin = Path::new(r"C:\Users\O'Brien\AppData\Local\agy-companion\bin\agy-companion.exe");
+    let bin = Path::new(r"C:\Users\O'Brien\AppData\Local\antibuddy\bin\antibuddy.exe");
     let icon = Path::new(r"C:\Users\O'Brien\AppData\Local\Programs\Antigravity\Antigravity.exe");
     let script = render_windows_shortcut_ps_script(&shortcut, bin, Some(icon));
     assert!(script.contains("O''Brien"), "single quotes must be doubled");
@@ -538,13 +538,13 @@ fn windows_shortcut_path_and_ps_script_escape_quotes_and_hide_console() {
 #[test]
 fn is_companion_serve_process_handles_quoted_windows_cmdline_with_serve_in_dir_name() {
     assert!(!is_companion_serve_process(
-        r"C:\Users\My serve dir\agy-companion.exe",
-        r#""C:\Users\My serve dir\agy-companion.exe" doctor"#,
+        r"C:\Users\My serve dir\antibuddy.exe",
+        r#""C:\Users\My serve dir\antibuddy.exe" doctor"#,
         ""
     ));
     assert!(is_companion_serve_process(
-        r"C:\Users\My serve dir\agy-companion.exe",
-        r#""C:\Users\My serve dir\agy-companion.exe" serve --adopt-running"#,
+        r"C:\Users\My serve dir\antibuddy.exe",
+        r#""C:\Users\My serve dir\antibuddy.exe" serve --adopt-running"#,
         ""
     ));
 }
@@ -554,56 +554,56 @@ fn is_companion_serve_process_requires_serve_as_first_arg_and_handles_quoted_nul
  {
     // 1. doctor with `serve` inside --config value (quoted Windows & unquoted Unix) -> false
     assert!(!is_companion_serve_process(
-        r"C:\Users\Alice\agy-companion.exe",
-        r#""C:\Users\Alice\agy-companion.exe" doctor --config="C:\Users\my serve dir\config.json""#,
+        r"C:\Users\Alice\antibuddy.exe",
+        r#""C:\Users\Alice\antibuddy.exe" doctor --config="C:\Users\my serve dir\config.json""#,
         ""
     ));
     assert!(!is_companion_serve_process(
-        "/Users/alice/agy-companion",
-        "/Users/alice/agy-companion doctor --config=/tmp/my serve dir/config.json",
+        "/Users/alice/antibuddy",
+        "/Users/alice/antibuddy doctor --config=/tmp/my serve dir/config.json",
         ""
     ));
 
     // 2. doctor with flag value literally named `serve` -> false
     assert!(!is_companion_serve_process(
-        "/Users/alice/agy-companion",
-        "/Users/alice/agy-companion doctor --config serve",
+        "/Users/alice/antibuddy",
+        "/Users/alice/antibuddy doctor --config serve",
         ""
     ));
 
     // 3. Windows case-mismatched quoted CommandLine -> false for doctor, true for serve
     assert!(!is_companion_serve_process(
-        r"C:\Users\My serve dir\agy-companion.exe",
-        r#""c:\users\my serve dir\agy-companion.exe" doctor"#,
+        r"C:\Users\My serve dir\antibuddy.exe",
+        r#""c:\users\my serve dir\antibuddy.exe" doctor"#,
         ""
     ));
     assert!(is_companion_serve_process(
-        r"C:\Users\My serve dir\agy-companion.exe",
-        r#""c:\users\my serve dir\agy-companion.exe" serve"#,
+        r"C:\Users\My serve dir\antibuddy.exe",
+        r#""c:\users\my serve dir\antibuddy.exe" serve"#,
         ""
     ));
 
     // 4. Linux NUL-delimited symlinked argv[0] containing ` serve ` -> false for doctor, true for serve
     assert!(!is_companion_serve_process(
-        "/private/tmp/my serve dir/agy-companion",
-        "/tmp/my serve dir/agy-companion\0doctor\0",
+        "/private/tmp/my serve dir/antibuddy",
+        "/tmp/my serve dir/antibuddy\0doctor\0",
         ""
     ));
     assert!(!is_companion_serve_process(
-        "/private/tmp/my serve dir/agy-companion",
-        "/tmp/my serve dir/agy-companion\0doctor\0--config\0serve\0",
+        "/private/tmp/my serve dir/antibuddy",
+        "/tmp/my serve dir/antibuddy\0doctor\0--config\0serve\0",
         ""
     ));
     assert!(is_companion_serve_process(
-        "/private/tmp/my serve dir/agy-companion",
-        "/tmp/my serve dir/agy-companion\0serve\0",
+        "/private/tmp/my serve dir/antibuddy",
+        "/tmp/my serve dir/antibuddy\0serve\0",
         ""
     ));
 
     // 5. Mixed-case .Exe suffix -> true for serve
     assert!(is_companion_serve_process(
-        r"C:\Users\Alice\agy-companion.Exe",
-        r#""C:\Users\Alice\agy-companion.Exe" serve"#,
+        r"C:\Users\Alice\antibuddy.Exe",
+        r#""C:\Users\Alice\antibuddy.Exe" serve"#,
         ""
     ));
 
@@ -617,23 +617,23 @@ fn is_companion_serve_process_requires_serve_as_first_arg_and_handles_quoted_nul
     // 6. Unquoted mismatched path containing ` serve ` and 1-arg Linux NUL cmdline -> false;
     //    8.3 Windows short path with companion basename -> true.
     assert!(!is_companion_serve_process(
-        "/real/bin/agy-companion",
-        "/tmp/my serve dir/agy-companion",
+        "/real/bin/antibuddy",
+        "/tmp/my serve dir/antibuddy",
         ""
     ));
     assert!(!is_companion_serve_process(
-        "/real/bin/agy-companion",
-        "/tmp/my serve dir/agy-companion\0",
+        "/real/bin/antibuddy",
+        "/tmp/my serve dir/antibuddy\0",
         ""
     ));
     assert!(!is_companion_serve_process(
-        r"C:\real\agy-companion.exe",
-        r"C:\Users\my serve dir\agy-companion.exe doctor",
+        r"C:\real\antibuddy.exe",
+        r"C:\Users\my serve dir\antibuddy.exe doctor",
         ""
     ));
     assert!(is_companion_serve_process(
-        r"C:\Users\Jane Doe\AppData\Local\agy-companion\bin\agy-companion.exe",
-        r"C:\Users\JANEDO~1\AppData\Local\agy-companion\bin\agy-companion.exe serve --port 4141",
+        r"C:\Users\Jane Doe\AppData\Local\antibuddy\bin\antibuddy.exe",
+        r"C:\Users\JANEDO~1\AppData\Local\antibuddy\bin\antibuddy.exe serve --port 4141",
         ""
     ));
 }
@@ -641,36 +641,36 @@ fn is_companion_serve_process_requires_serve_as_first_arg_and_handles_quoted_nul
 #[test]
 fn is_companion_serve_process_accepts_companion_and_rejects_unrelated_processes() {
     assert!(is_companion_serve_process(
-        "/Users/alice/.local/share/agy-companion/bin/agy-companion",
-        "/Users/alice/.local/share/agy-companion/bin/agy-companion serve --adopt-running --port 4141",
-        "/Users/alice/.local/share/agy-companion/bin/agy-companion"
+        "/Users/alice/.local/share/antibuddy/bin/antibuddy",
+        "/Users/alice/.local/share/antibuddy/bin/antibuddy serve --adopt-running --port 4141",
+        "/Users/alice/.local/share/antibuddy/bin/antibuddy"
     ));
     assert!(is_companion_serve_process(
-        "/Users/alice/My Folder/agy-companion",
-        "/Users/alice/My Folder/agy-companion serve --port 4142",
+        "/Users/alice/My Folder/antibuddy",
+        "/Users/alice/My Folder/antibuddy serve --port 4142",
         ""
     ));
     assert!(is_companion_serve_process(
-        r"C:\Users\alice\AppData\Local\agy-companion\bin\agy-companion.exe",
-        r"C:\Users\alice\AppData\Local\agy-companion\bin\agy-companion.exe serve --port 4141",
+        r"C:\Users\alice\AppData\Local\antibuddy\bin\antibuddy.exe",
+        r"C:\Users\alice\AppData\Local\antibuddy\bin\antibuddy.exe serve --port 4141",
         ""
     ));
     assert!(is_companion_serve_process(
-        r"C:\Users\alice\AppData\Local\agy-companion\bin\.agy-companion.old.1234.exe",
-        r"C:\Users\alice\AppData\Local\agy-companion\bin\.agy-companion.old.1234.exe serve",
+        r"C:\Users\alice\AppData\Local\antibuddy\bin\.antibuddy.old.1234.exe",
+        r"C:\Users\alice\AppData\Local\antibuddy\bin\.antibuddy.old.1234.exe serve",
         ""
     ));
 
-    // Unrelated processes mentioning agy-companion / serve in arguments MUST be rejected.
+    // Unrelated processes mentioning antibuddy / serve in arguments MUST be rejected.
     assert!(!is_companion_serve_process(
         "/usr/bin/python3",
-        "/usr/bin/python3 -c 'import time; # agy-companion serve; time.sleep(60)'",
-        "/Users/alice/.local/share/agy-companion/bin/agy-companion"
+        "/usr/bin/python3 -c 'import time; # antibuddy serve; time.sleep(60)'",
+        "/Users/alice/.local/share/antibuddy/bin/antibuddy"
     ));
-    // Non-serve subcommand of agy-companion MUST be rejected.
+    // Non-serve subcommand of antibuddy MUST be rejected.
     assert!(!is_companion_serve_process(
-        "/Users/alice/.local/share/agy-companion/bin/agy-companion",
-        "/Users/alice/.local/share/agy-companion/bin/agy-companion doctor",
+        "/Users/alice/.local/share/antibuddy/bin/antibuddy",
+        "/Users/alice/.local/share/antibuddy/bin/antibuddy doctor",
         ""
     ));
     // PID sanity checks reject PID 0, PID 1, self PID, and overflow PIDs.
@@ -814,11 +814,7 @@ fn is_companion_plugin_dir_rejects_foreign_and_symlink_manifests() {
         let sym_dir = tmp.path().join("sym_manifest");
         fs::create_dir_all(&sym_dir).expect("mkdir");
         let real_manifest = tmp.path().join("real.json");
-        fs::write(
-            &real_manifest,
-            r#"{"name":"agy-companion","version":"0.1.0"}"#,
-        )
-        .expect("write real");
+        fs::write(&real_manifest, r#"{"name":"antibuddy","version":"0.1.0"}"#).expect("write real");
         std::os::unix::fs::symlink(&real_manifest, sym_dir.join("plugin.json")).expect("symlink");
         assert!(!is_companion_plugin_dir(&sym_dir).expect("symlink manifest rejected"));
     }
@@ -833,7 +829,7 @@ async fn stop_proxy_from_pid_files_refuses_mismatched_port_and_preserves_pid_fil
         port: 4142,
         version: "0.0.9".to_string(),
         started_at_ms: 1_700_000_000_000,
-        binary_path: "/usr/local/bin/agy-companion".to_string(),
+        binary_path: "/usr/local/bin/antibuddy".to_string(),
     };
     let encoded = serde_json::to_string_pretty(&pid_info).expect("serialize pid");
     fs::write(&pid_path, encoded).expect("write pid file");
@@ -873,7 +869,7 @@ fn remove_pid_file_if_matches_respects_expected_pid_and_preserves_symlink() {
             port: 4141,
             version: "0.1.0".to_string(),
             started_at_ms: 1_700_000_000_000,
-            binary_path: "/usr/local/bin/agy-companion".to_string(),
+            binary_path: "/usr/local/bin/antibuddy".to_string(),
         };
         fs::write(path, serde_json::to_string_pretty(&info).expect("json")).expect("write pid");
     };
@@ -932,7 +928,7 @@ fn swap_plugin_dir_two_step_rolls_back_on_directory_and_symlink_failure_and_reje
         let sentinel = plugin_target.join("original.txt");
         fs::write(&sentinel, "KEEP_ORIGINAL\n").expect("write sentinel");
 
-        let missing_stage = plugins_root.join(".agy-companion.stage.missing");
+        let missing_stage = plugins_root.join(".antibuddy.stage.missing");
         let mut warnings = Vec::new();
         let res = swap_plugin_dir_two_step(
             &plugins_root,
@@ -969,7 +965,7 @@ fn swap_plugin_dir_two_step_rolls_back_on_directory_and_symlink_failure_and_reje
         let plugin_target = plugins_root.join(PLUGIN_DIR_NAME);
         std::os::unix::fs::symlink(&dev_target, &plugin_target).expect("symlink");
 
-        let missing_stage = plugins_root.join(".agy-companion.stage.missing");
+        let missing_stage = plugins_root.join(".antibuddy.stage.missing");
         let mut warnings = Vec::new();
         let res = swap_plugin_dir_two_step(
             &plugins_root,
@@ -1654,9 +1650,7 @@ fn resolve_install_channel_follows_precedence_including_direct_local_and_clears_
         resolve_install_channel(
             Some(InstallChannel::Direct),
             Some("uvx"),
-            Some(Path::new(
-                "/home/u/.cache/uv/archive-v0/abc/bin/agy-companion"
-            )),
+            Some(Path::new("/home/u/.cache/uv/archive-v0/abc/bin/antibuddy")),
             Some("/home/u/.cache/uv/cache/archive-v0/abc"),
             Some("/usr/local/bin/npm"),
             Some(InstallChannel::Uvx),
@@ -1681,7 +1675,7 @@ fn resolve_install_channel_follows_precedence_including_direct_local_and_clears_
             None,
             Some("NPX"),
             Some(Path::new(
-                r"C:\Users\u\AppData\Local\uv\cache\archive-v0\abc\agy-companion.exe"
+                r"C:\Users\u\AppData\Local\uv\cache\archive-v0\abc\antibuddy.exe"
             )),
             None,
             None,
@@ -1707,9 +1701,7 @@ fn resolve_install_channel_follows_precedence_including_direct_local_and_clears_
         resolve_install_channel(
             None,
             Some("invalid"),
-            Some(Path::new(
-                "/Users/u/.cache/uv/archive-v0/xyz/bin/agy-companion"
-            )),
+            Some(Path::new("/Users/u/.cache/uv/archive-v0/xyz/bin/antibuddy")),
             None,
             None,
             None,
@@ -1733,7 +1725,7 @@ fn resolve_install_channel_follows_precedence_including_direct_local_and_clears_
         resolve_install_channel(
             None,
             None,
-            Some(Path::new("/repo/target/debug/agy-companion")),
+            Some(Path::new("/repo/target/debug/antibuddy")),
             None,
             None,
             Some(InstallChannel::Uvx),
@@ -1747,7 +1739,7 @@ fn resolve_install_channel_follows_precedence_including_direct_local_and_clears_
         resolve_install_channel(
             None,
             None,
-            Some(Path::new("/repo/target/debug/agy-companion")),
+            Some(Path::new("/repo/target/debug/antibuddy")),
             None,
             None,
             None,
@@ -1758,7 +1750,7 @@ fn resolve_install_channel_follows_precedence_including_direct_local_and_clears_
         resolve_install_channel(
             None,
             None,
-            Some(Path::new("/home/u/.npm/_npx/123/bin/agy-companion")),
+            Some(Path::new("/home/u/.npm/_npx/123/bin/antibuddy")),
             None,
             None,
             None,
@@ -1769,7 +1761,7 @@ fn resolve_install_channel_follows_precedence_including_direct_local_and_clears_
         resolve_install_channel(
             None,
             None,
-            Some(Path::new("/usr/local/bin/agy-companion")),
+            Some(Path::new("/usr/local/bin/antibuddy")),
             None,
             None,
             None,
@@ -1825,19 +1817,19 @@ fn run_companion_sh_preserves_parent_hybrid_active_across_env_scrub() {
     use std::process::Command;
 
     let tmp = TempDir::new().expect("tempdir");
-    let fake_bin = tmp.path().join("fake-agy-companion");
+    let fake_bin = tmp.path().join("fake-antibuddy");
     fs::write(
         &fake_bin,
         "#!/usr/bin/env bash\n\
          printf 'CLOUD_CODE_URL=%s\\n' \"${CLOUD_CODE_URL-<UNSET>}\"\n\
-         printf 'AGY_COMPANION_HOOK_ACTIVE=%s\\n' \"${AGY_COMPANION_HOOK_ACTIVE-<UNSET>}\"\n\
-         printf 'AGY_COMPANION_PARENT_HYBRID_ACTIVE=%s\\n' \"${AGY_COMPANION_PARENT_HYBRID_ACTIVE-<UNSET>}\"\n",
+         printf 'ANTIBUDDY_HOOK_ACTIVE=%s\\n' \"${ANTIBUDDY_HOOK_ACTIVE-<UNSET>}\"\n\
+         printf 'ANTIBUDDY_PARENT_HYBRID_ACTIVE=%s\\n' \"${ANTIBUDDY_PARENT_HYBRID_ACTIVE-<UNSET>}\"\n",
     )
     .expect("write fake bin");
     fs::set_permissions(&fake_bin, fs::Permissions::from_mode(0o755)).expect("chmod fake bin");
 
     let launcher_script =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugin/scripts/run-companion.sh");
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugin/scripts/run-antibuddy.sh");
     assert!(
         launcher_script.is_file(),
         "launcher script missing at {}",
@@ -1849,12 +1841,12 @@ fn run_companion_sh_preserves_parent_hybrid_active_across_env_scrub() {
         cmd.arg(&launcher_script)
             .env_remove("CLOUD_CODE_URL")
             .env_remove("GOOGLE_GEMINI_BASE_URL")
-            .env_remove("AGY_COMPANION_HOOK_ACTIVE")
-            .env_remove("AGY_COMPANION_PARENT_HYBRID_ACTIVE")
-            .env_remove("AGY_COMPANION_INJECTED_URL")
+            .env_remove("ANTIBUDDY_HOOK_ACTIVE")
+            .env_remove("ANTIBUDDY_PARENT_HYBRID_ACTIVE")
+            .env_remove("ANTIBUDDY_INJECTED_URL")
             .env_remove("JETSKI_MCP_ENV_RESTORE_PREFIX")
             .env_remove("JETSKI_MCP_ENV_RESTORE_VARS")
-            .env("AGY_COMPANION_BIN", &fake_bin);
+            .env("ANTIBUDDY_BIN", &fake_bin);
         for (k, v) in envs {
             cmd.env(k, v);
         }
@@ -1867,7 +1859,7 @@ fn run_companion_sh_preserves_parent_hybrid_active_across_env_scrub() {
         String::from_utf8(out.stdout).expect("utf8 stdout")
     };
 
-    // 1. Loopback CLOUD_CODE_URL -> scrubbed, AGY_COMPANION_PARENT_HYBRID_ACTIVE=1
+    // 1. Loopback CLOUD_CODE_URL -> scrubbed, ANTIBUDDY_PARENT_HYBRID_ACTIVE=1
     for loopback in [
         "http://127.0.0.1:4141",
         "  http://localhost:4242/  ",
@@ -1879,23 +1871,23 @@ fn run_companion_sh_preserves_parent_hybrid_active_across_env_scrub() {
             "CLOUD_CODE_URL must be scrubbed for {loopback}: {out}"
         );
         assert!(
-            out.contains("AGY_COMPANION_PARENT_HYBRID_ACTIVE=1\n"),
+            out.contains("ANTIBUDDY_PARENT_HYBRID_ACTIVE=1\n"),
             "expected PARENT_HYBRID_ACTIVE=1 for {loopback}: {out}"
         );
     }
 
     // 2. HOOK_ACTIVE=1 without CLOUD_CODE_URL -> scrubbed, PARENT_HYBRID_ACTIVE=1
-    let out_hook = run_case(&[("AGY_COMPANION_HOOK_ACTIVE", "1")]);
-    assert!(out_hook.contains("AGY_COMPANION_HOOK_ACTIVE=<UNSET>\n"));
-    assert!(out_hook.contains("AGY_COMPANION_PARENT_HYBRID_ACTIVE=1\n"));
+    let out_hook = run_case(&[("ANTIBUDDY_HOOK_ACTIVE", "1")]);
+    assert!(out_hook.contains("ANTIBUDDY_HOOK_ACTIVE=<UNSET>\n"));
+    assert!(out_hook.contains("ANTIBUDDY_PARENT_HYBRID_ACTIVE=1\n"));
 
     // 3. Existing PARENT_HYBRID_ACTIVE=1 without CLOUD_CODE_URL -> preserved
-    let out_parent = run_case(&[("AGY_COMPANION_PARENT_HYBRID_ACTIVE", "1")]);
-    assert!(out_parent.contains("AGY_COMPANION_PARENT_HYBRID_ACTIVE=1\n"));
+    let out_parent = run_case(&[("ANTIBUDDY_PARENT_HYBRID_ACTIVE", "1")]);
+    assert!(out_parent.contains("ANTIBUDDY_PARENT_HYBRID_ACTIVE=1\n"));
 
     // 4. Day-0 unset -> PARENT_HYBRID_ACTIVE remains unset
     let out_day0 = run_case(&[]);
-    assert!(out_day0.contains("AGY_COMPANION_PARENT_HYBRID_ACTIVE=<UNSET>\n"));
+    assert!(out_day0.contains("ANTIBUDDY_PARENT_HYBRID_ACTIVE=<UNSET>\n"));
 
     // 5. Non-loopback or invalid CLOUD_CODE_URL overrides HOOK_ACTIVE=1 and stale PARENT_HYBRID_ACTIVE=1
     for non_loopback in [
@@ -1908,15 +1900,15 @@ fn run_companion_sh_preserves_parent_hybrid_active_across_env_scrub() {
     ] {
         let out = run_case(&[
             ("CLOUD_CODE_URL", non_loopback),
-            ("AGY_COMPANION_HOOK_ACTIVE", "1"),
-            ("AGY_COMPANION_PARENT_HYBRID_ACTIVE", "1"),
+            ("ANTIBUDDY_HOOK_ACTIVE", "1"),
+            ("ANTIBUDDY_PARENT_HYBRID_ACTIVE", "1"),
         ]);
         assert!(
             out.contains("CLOUD_CODE_URL=<UNSET>\n"),
             "CLOUD_CODE_URL must be scrubbed for {non_loopback}: {out}"
         );
         assert!(
-            out.contains("AGY_COMPANION_PARENT_HYBRID_ACTIVE=<UNSET>\n"),
+            out.contains("ANTIBUDDY_PARENT_HYBRID_ACTIVE=<UNSET>\n"),
             "non-loopback {non_loopback} must unset stale PARENT_HYBRID_ACTIVE: {out}"
         );
     }
@@ -2025,12 +2017,12 @@ mod windows_plugin_tests {
                 bytes: format!("# Skill {version}\n").into_bytes(),
             },
             RenderedPluginFile {
-                rel_path: "scripts/run-companion.sh".to_string(),
+                rel_path: "scripts/run-antibuddy.sh".to_string(),
                 bytes: b"#!/bin/sh\n".to_vec(),
             },
             RenderedPluginFile {
                 rel_path: "plugin.json".to_string(),
-                bytes: format!(r#"{{"name":"agy-companion","version":"{version}"}}"#).into_bytes(),
+                bytes: format!(r#"{{"name":"antibuddy","version":"{version}"}}"#).into_bytes(),
             },
         ]
     }
@@ -2492,7 +2484,7 @@ mod windows_plugin_tests {
             fs::write(plugin_target.join("README.md"), "UNTOUCHED\n").expect("write readme");
             fs::write(
                 plugin_target.join("plugin.json"),
-                r#"{"name":"agy-companion","version":"0.1.0"}"#,
+                r#"{"name":"antibuddy","version":"0.1.0"}"#,
             )
             .expect("write plugin.json");
 

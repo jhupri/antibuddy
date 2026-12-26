@@ -4,7 +4,7 @@ Provides:
 - TestRuntimeConfig & global runtime config accessors
 - E2ETestCase(unittest.TestCase) base class with deterministic ExitStack cleanup
 - IsolatedEnv (sanitized env, 0600 atomic config writes, mtime offset/bump helpers)
-- CompanionProcess (`agy-companion serve` + `custom_cmd` for self-tests, process-group cleanup)
+- CompanionProcess (`antibuddy serve` + `custom_cmd` for self-tests, process-group cleanup)
 - run_cli (one-shot CLI execution with captured stdout/stderr/duration)
 - http_raw_request (unnormalized raw paths + 413 early socket close resilience)
 - http_stream_request (unbuffered read1() incremental SSE arrival measurement)

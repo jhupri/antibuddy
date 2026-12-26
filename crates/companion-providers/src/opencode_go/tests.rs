@@ -527,7 +527,7 @@ async fn streams_translated_gemini_sse_and_sends_required_headers() {
         headers["user-agent"]
             .to_str()
             .unwrap()
-            .starts_with("agy-companion/")
+            .starts_with("antibuddy/")
     );
     assert!(!format!("{headers:?}").contains("AIza"));
     assert_eq!(body["model"], "glm-5.4");

@@ -137,7 +137,8 @@ pub(super) async fn proxy_gemini_handler(
         }
         ProviderId::OpenAiCodex => {
             let Some(codex) = active.codex_provider.as_ref() else {
-                let msg = "OpenAI Codex is not signed in — sign in with ChatGPT in Antigravity Companion settings";
+                let msg =
+                    "OpenAI Codex is not signed in — sign in with ChatGPT in AntiBuddy settings";
                 #[cfg(feature = "dev-debug")]
                 if let Some(mut session) = debug_session {
                     session.set_provider(UsageOrigin::CodexProxy.provider());
@@ -157,8 +158,7 @@ pub(super) async fn proxy_gemini_handler(
         }
         ProviderId::Ollama => {
             let Some(ollama) = active.ollama_provider.as_ref() else {
-                let msg =
-                    "Ollama API key is not configured — add it in Antigravity Companion settings";
+                let msg = "Ollama API key is not configured — add it in AntiBuddy settings";
                 #[cfg(feature = "dev-debug")]
                 if let Some(mut session) = debug_session {
                     session.set_provider(UsageOrigin::OllamaProxy.provider());
@@ -180,8 +180,7 @@ pub(super) async fn proxy_gemini_handler(
         }
         ProviderId::OllamaLocal => {
             let Some(ollama_local) = active.ollama_local_provider.as_ref() else {
-                let msg =
-                    "Ollama Local is not enabled — enable it in Antigravity Companion settings";
+                let msg = "Ollama Local is not enabled — enable it in AntiBuddy settings";
                 #[cfg(feature = "dev-debug")]
                 if let Some(mut session) = debug_session {
                     session.set_provider(UsageOrigin::OllamaLocalProxy.provider());
@@ -199,7 +198,7 @@ pub(super) async fn proxy_gemini_handler(
         }
         ProviderId::OpenRouter => {
             let Some(openrouter) = active.openrouter_provider.as_ref() else {
-                let msg = "OpenRouter API key is not configured — add it in Antigravity Companion settings";
+                let msg = "OpenRouter API key is not configured — add it in AntiBuddy settings";
                 #[cfg(feature = "dev-debug")]
                 if let Some(mut session) = debug_session {
                     session.set_provider(UsageOrigin::OpenRouterProxy.provider());
@@ -306,12 +305,12 @@ pub(super) async fn proxy_gemini_handler(
                 ProviderError::InvalidRequest(msg) => (StatusCode::BAD_REQUEST, msg),
                 ProviderError::MissingApiKey => (
                     StatusCode::UNAUTHORIZED,
-                    "missing Gemini API key: configure it in Antigravity Companion settings (auth/gemini.json) or set GEMINI_API_KEY".to_string(),
+                    "missing Gemini API key: configure it in AntiBuddy settings (auth/gemini.json) or set GEMINI_API_KEY".to_string(),
                 ),
                 ProviderError::NotAuthenticated(msg) => {
                     let trimmed = msg.trim();
                     let message = if trimmed.is_empty() {
-                        "provider authentication required — configure credentials in Antigravity Companion settings"
+                        "provider authentication required — configure credentials in AntiBuddy settings"
                     } else {
                         trimmed
                     };

@@ -140,7 +140,7 @@ async fn sidecar_ui_macos_force_refreshes_ls_catalog_on_catalog_mutations_and_sk
         integration_options_override: Some(IntegrationOptions {
             shell: None,
             rc_file: Some(tmp.path().join(".zlogin")),
-            binary_path: Some(tmp.path().join("agy-companion")),
+            binary_path: Some(tmp.path().join("antibuddy")),
             data_dir: Some(tmp.path().join("data")),
             follow_rc_symlink: false,
         }),
@@ -409,7 +409,7 @@ async fn sidecar_ui_ls_catalog_refresh_fails_open_and_gates_on_platform_hybrid_a
             integration_options_override: Some(IntegrationOptions {
                 shell: None,
                 rc_file: Some(tmp.path().join(".zlogin")),
-                binary_path: Some(tmp.path().join("agy-companion")),
+                binary_path: Some(tmp.path().join("antibuddy")),
                 data_dir: Some(tmp.path().join("data")),
                 follow_rc_symlink: false,
             }),
@@ -621,7 +621,7 @@ async fn sidecar_ui_opencode_go_endpoints_enforce_auth_ct_unknown_fields_and_ls_
             integration_options_override: Some(IntegrationOptions {
                 shell: None,
                 rc_file: Some(tmp.path().join(".zlogin")),
-                binary_path: Some(tmp.path().join("agy-companion")),
+                binary_path: Some(tmp.path().join("antibuddy")),
                 data_dir: Some(tmp.path().join("data")),
                 follow_rc_symlink: false,
             }),

@@ -19,7 +19,7 @@ use crate::CliError;
 #[cfg(windows)]
 use crate::process::CREATE_NO_WINDOW;
 
-pub const WINDOWS_SHORTCUT_NAME: &str = "Antigravity (Companion).lnk";
+pub const WINDOWS_SHORTCUT_NAME: &str = "Antigravity (AntiBuddy).lnk";
 
 #[cfg(any(windows, test))]
 fn embedded_plugin_content(rel_path: &str) -> Result<&'static str, CliError> {
@@ -43,13 +43,13 @@ fn strip_run_companion_wrapper_arg(
         CliError::Install(format!("embedded {manifest_label} missing 'args' array"))
     })?;
     let is_wrapper = arr.first().and_then(|v| v.as_str()).is_some_and(|first| {
-        first == "run-companion.sh"
-            || first.ends_with("/run-companion.sh")
-            || first.ends_with("\\run-companion.sh")
+        first == "run-antibuddy.sh"
+            || first.ends_with("/run-antibuddy.sh")
+            || first.ends_with("\\run-antibuddy.sh")
     });
     if !is_wrapper {
         return Err(CliError::Install(format!(
-            "embedded {manifest_label} first arg is not a run-companion.sh wrapper"
+            "embedded {manifest_label} first arg is not a run-antibuddy.sh wrapper"
         )));
     }
     arr.remove(0);
@@ -145,7 +145,7 @@ $s.TargetPath = {target_lit}; \
 $s.Arguments = 'launch'; \
 $s.WorkingDirectory = {working_dir_lit}; \
 $s.WindowStyle = 7; \
-$s.Description = 'Launch Antigravity with Antigravity Companion proxy'; "
+$s.Description = 'Launch Antigravity with AntiBuddy proxy'; "
     );
     if let Some(icon) = icon_path {
         let icon_lit = ps_single_quote(&format!("{},0", icon.to_string_lossy()));

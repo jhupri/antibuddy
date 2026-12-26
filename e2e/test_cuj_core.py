@@ -1,6 +1,6 @@
 """Core opaque-box binary CUJ suite (`--suite cuj`, 12 cohesive tests).
 
-Exercises the compiled `agy-companion` binary end-to-end across:
+Exercises the compiled `antibuddy` binary end-to-end across:
 - Gemini unary + chunked SSE byte-for-byte pass-through, usage tee, faults & concurrency
 - Model discovery (`GET /v1beta/models`) & Gemini 3.8+/4+/5+ routing
 - Sidecar Web UI HTTP lifecycle, hot-reload, `get_usage`, launcher toggle, HTML override & key clear
@@ -54,7 +54,7 @@ from mock_gemini import (
 )
 
 
-_PLACEHOLDER_KEY = "agy-companion-local"
+_PLACEHOLDER_KEY = "antibuddy-local"
 _PLACEHOLDER_SLOT_RE = re.compile(r"^MODEL_PLACEHOLDER_M(\d+)$")
 
 
@@ -95,11 +95,11 @@ def _sample_ccpa_catalog() -> dict[str, Any]:
 
 
 def _install_dummy_plugin_json(env: IsolatedEnv, version: str = "0.1.0") -> Path:
-    plugin_dir = env.home_dir / ".gemini" / "config" / "plugins" / "agy-companion"
+    plugin_dir = env.home_dir / ".gemini" / "config" / "plugins" / "antibuddy"
     plugin_dir.mkdir(parents=True, exist_ok=True)
     pj = plugin_dir / "plugin.json"
     pj.write_text(
-        json.dumps({"name": "agy-companion", "version": version}, indent=2) + "\n",
+        json.dumps({"name": "antibuddy", "version": version}, indent=2) + "\n",
         encoding="utf-8",
     )
     return pj
@@ -833,7 +833,7 @@ class TestCujSidecarUiLifecycle(E2ETestCase):
         self.assertEqual(html_resp.status, 200)
         self.assertIsNotNone(html_resp.header("content-security-policy"))
         html_text = html_resp.text
-        self.assertIn("Antigravity Companion", html_text)
+        self.assertIn("AntiBuddy", html_text)
         self.assertLess(len(html_text.encode("utf-8")), 512_000)
 
         # (b) get_settings returns live snapshot with masked key and proxy telemetry.
@@ -893,7 +893,7 @@ class TestCujSidecarUiLifecycle(E2ETestCase):
         self.assertGreaterEqual(us.get("totals", {}).get("requests", 0), 1)
 
     def test_cuj_sidecar_ui_launcher_integration_and_html_override(self) -> None:
-        """AGY_COMPANION_UI_HTML reloads dynamically without restart; set_launcher_integration toggles env.sh & .zlogin."""
+        """ANTIBUDDY_UI_HTML reloads dynamically without restart; set_launcher_integration toggles env.sh & .zlogin."""
         if os.name == "nt":
             self.skipTest("POSIX launcher integration test")
         binary = self.require_binary()
@@ -903,7 +903,7 @@ class TestCujSidecarUiLifecycle(E2ETestCase):
         html_file.write_text("<html><body>V1-OVERRIDE</body></html>", encoding="utf-8")
 
         extra_env = {
-            "AGY_COMPANION_UI_HTML": str(html_file),
+            "ANTIBUDDY_UI_HTML": str(html_file),
             "SHELL": "/bin/zsh",
             "ZDOTDIR": str(env.home_dir),
         }
@@ -986,7 +986,7 @@ class TestCujCliSubcommands(E2ETestCase):
         )["version"]
         r_ver = run_cli([str(binary), "--version"], env=base_env)
         self.assertEqual(r_ver.returncode, 0, r_ver.stderr)
-        self.assertEqual(r_ver.stdout.strip(), f"agy-companion {expected_version}")
+        self.assertEqual(r_ver.stdout.strip(), f"antibuddy {expected_version}")
 
         r_help = run_cli([str(binary), "--help"], env=base_env)
         self.assertEqual(r_help.returncode, 0, r_help.stderr)
@@ -1097,7 +1097,7 @@ class TestCujCliSubcommands(E2ETestCase):
         empty_plugins.mkdir(parents=True, exist_ok=True)
         r_open = run_cli(
             [str(binary), "hook-env", "--ensure-running", "--print-port", "--plugins-dir", str(empty_plugins)],
-            env=env.build_env(extra={"AGY_COMPANION_CONFIG": str(cfg)}),
+            env=env.build_env(extra={"ANTIBUDDY_CONFIG": str(cfg)}),
         )
         self.assertEqual(r_open.returncode, 0, r_open.stderr)
         self.assertEqual(r_open.stdout.strip(), "")
@@ -1105,7 +1105,7 @@ class TestCujCliSubcommands(E2ETestCase):
         _install_dummy_plugin_json(env)
         r_cold = run_cli(
             [str(binary), "hook-env", "--ensure-running", "--print-port"],
-            env=env.build_env(extra={"AGY_COMPANION_CONFIG": str(cfg)}),
+            env=env.build_env(extra={"ANTIBUDDY_CONFIG": str(cfg)}),
         )
         self.assertEqual(r_cold.returncode, 0, r_cold.stderr)
         self.assertEqual(r_cold.stdout.strip(), str(port))
@@ -1114,7 +1114,7 @@ class TestCujCliSubcommands(E2ETestCase):
 
         r_warm = run_cli(
             [str(binary), "hook-env", "--ensure-running", "--print-port"],
-            env=env.build_env(extra={"AGY_COMPANION_CONFIG": str(cfg)}),
+            env=env.build_env(extra={"ANTIBUDDY_CONFIG": str(cfg)}),
         )
         self.assertEqual(r_warm.returncode, 0, r_warm.stderr)
         self.assertEqual(r_warm.stdout.strip(), str(port))
@@ -1129,12 +1129,12 @@ class TestCujCliSubcommands(E2ETestCase):
             '. "$1"\n'
             'printf "ACT:%s|%s|%s|%s|%s|%s\\n" '
             '"${CLOUD_CODE_URL:-}" "${GOOGLE_GEMINI_BASE_URL:-}" "${GEMINI_API_KEY:-}" '
-            '"${AGY_COMPANION_HOOK_ACTIVE:-}" "${JETSKI_MCP_ENV_RESTORE_PREFIX:-}" "${JETSKI_MCP_ENV_RESTORE_VARS:-}"\n'
+            '"${ANTIBUDDY_HOOK_ACTIVE:-}" "${JETSKI_MCP_ENV_RESTORE_PREFIX:-}" "${JETSKI_MCP_ENV_RESTORE_VARS:-}"\n'
             'unset ANTIGRAVITY_RESOLVING_ENVIRONMENT\n'
             '. "$1"\n'
             'printf "SCRUB:%s|%s|%s|%s\\n" '
             '"${CLOUD_CODE_URL-<UNSET>}" "${GOOGLE_GEMINI_BASE_URL-<UNSET>}" '
-            '"${GEMINI_API_KEY-<UNSET>}" "${AGY_COMPANION_HOOK_ACTIVE-<UNSET>}"\n'
+            '"${GEMINI_API_KEY-<UNSET>}" "${ANTIBUDDY_HOOK_ACTIVE-<UNSET>}"\n'
         )
         for sh_prefix in shells:
             act = run_cli(
@@ -1143,7 +1143,7 @@ class TestCujCliSubcommands(E2ETestCase):
                     extra={
                         "ZDOTDIR": str(env.home_dir),
                         "ANTIGRAVITY_RESOLVING_ENVIRONMENT": "1",
-                        "AGY_COMPANION_CONFIG": str(cfg),
+                        "ANTIBUDDY_CONFIG": str(cfg),
                     }
                 ),
             )
@@ -1515,10 +1515,10 @@ class TestCujInstallUninstallLifecycle(E2ETestCase):
         self.assertEqual(inst.returncode, 0, f"{inst.stdout}\n{inst.stderr}")
         self.assertIs(inst.json_stdout().get("ok"), True)
 
-        stable_bin = env.data_dir / "bin" / ("agy-companion.exe" if os.name == "nt" else "agy-companion")
+        stable_bin = env.data_dir / "bin" / ("antibuddy.exe" if os.name == "nt" else "antibuddy")
         self.assertTrue(stable_bin.is_file() and os.access(stable_bin, os.X_OK))
         self.assertTrue((env.data_dir / "bin" / ".version").is_file())
-        installed = plugins_dir / "agy-companion"
+        installed = plugins_dir / "antibuddy"
         installed_files = [p for p in installed.rglob("*") if p.is_file() and not p.is_symlink()]
         self.assertEqual(len(installed_files), 8, f"Expected 8 regular plugin files, got {installed_files}")
         for rel in ("plugin.json", "sidecars/proxy/sidecar.json"):
@@ -1608,7 +1608,7 @@ class TestCujInstallUninstallLifecycle(E2ETestCase):
         self.assertTrue(cfg.is_file())
         self.assertTrue(auth_purge.is_file())
         self.assertTrue(usage_db.is_file())
-        self.assertTrue((plugins_dir / "agy-companion").is_dir())
+        self.assertTrue((plugins_dir / "antibuddy").is_dir())
 
         purge = run_cli(
             [str(binary), "uninstall", "--plugins-dir", str(plugins_dir), "--purge", "--json"],
@@ -1622,5 +1622,5 @@ class TestCujInstallUninstallLifecycle(E2ETestCase):
         self.assertFalse(auth_purge.parent.exists())
         self.assertFalse(usage_db.exists())
         self.assertFalse(usage_wal.exists())
-        self.assertFalse((plugins_dir / "agy-companion").exists())
+        self.assertFalse((plugins_dir / "antibuddy").exists())
         self.assertEqual(gemini_cfg.read_text(encoding="utf-8"), '{"keep":"antigravity"}\n')

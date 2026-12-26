@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Release packaging helpers for agy-companion.
+"""Release packaging helpers for antibuddy.
 
 Subcommands:
   resolve-release  Resolve workspace version from Cargo.toml and enforce release
@@ -34,14 +34,14 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 import versioning  # noqa: E402
 
-BINARY_NAME = "agy-companion"
+BINARY_NAME = "antibuddy"
 
 SUPPORTED_TARGETS: dict[str, tuple[str, str]] = {
-    "darwin-arm64": ("agy-companion", "tar.gz"),
-    "darwin-x64": ("agy-companion", "tar.gz"),
-    "linux-x64": ("agy-companion", "tar.gz"),
-    "linux-arm64": ("agy-companion", "tar.gz"),
-    "win32-x64": ("agy-companion.exe", "zip"),
+    "darwin-arm64": ("antibuddy", "tar.gz"),
+    "darwin-x64": ("antibuddy", "tar.gz"),
+    "linux-x64": ("antibuddy", "tar.gz"),
+    "linux-arm64": ("antibuddy", "tar.gz"),
+    "win32-x64": ("antibuddy.exe", "zip"),
 }
 
 SHA256_LINE_RE = re.compile(r"^([0-9a-f]{64})  ([^\s/\\]+)$")
@@ -144,7 +144,7 @@ def extract_binary_from_wheel(
             )
         if expected_version is not None:
             pep440_version = versioning.to_pep440(expected_version)
-            expected_entry = f"agy_companion-{pep440_version}.data/scripts/{expected_exe_name}"
+            expected_entry = f"antibuddy-{pep440_version}.data/scripts/{expected_exe_name}"
             if entry.filename != expected_entry:
                 raise ValueError(
                     f"unexpected wheel binary path {entry.filename!r} in {wheel_path.name} "
@@ -163,7 +163,7 @@ def extract_binary_from_wheel(
 
 
 def smoke_test_binary(binary_path: pathlib.Path, expected_version: str) -> str:
-    """Run `<binary> --version` and assert it reports `agy-companion <expected_version>`."""
+    """Run `<binary> --version` and assert it reports `antibuddy <expected_version>`."""
     proc = subprocess.run(
         [str(binary_path), "--version"],
         capture_output=True,
@@ -189,7 +189,7 @@ def create_release_archive(
     exe_name: str,
     archive_ext: str,
 ) -> pathlib.Path:
-    """Create a deterministic single-entry archive matching plugin/scripts/run-companion.sh."""
+    """Create a deterministic single-entry archive matching plugin/scripts/run-antibuddy.sh."""
     raw_bytes = binary_path.read_bytes()
     if not raw_bytes:
         raise ValueError(f"binary is empty: {binary_path}")
@@ -339,7 +339,7 @@ def assemble_checksums(
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Release packaging helpers for agy-companion.")
+    parser = argparse.ArgumentParser(description="Release packaging helpers for antibuddy.")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_rel = sub.add_parser(

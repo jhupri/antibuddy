@@ -1,6 +1,6 @@
 # `companion-providers`
 
-Upstream LLM provider adapters, translators, Language Server RPC client, and loopback probe client for `agy-companion`.
+Upstream LLM provider adapters, translators, Language Server RPC client, and loopback probe client for `antibuddy`.
 
 ## Modules
 

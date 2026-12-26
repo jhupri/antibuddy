@@ -1,5 +1,5 @@
 name: Feature Request
-description: Suggest a new capability or UX improvement for agy-companion
+description: Suggest a new capability or UX improvement for AntiBuddy
 labels: ["enhancement"]
 body:
   - type: markdown

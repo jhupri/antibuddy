@@ -21,7 +21,7 @@ from .docs_audit import _README_MD_LINK_RE  # noqa: E402
 MAX_UI_BUNDLE_BYTES = 512_000
 
 _WHATS_NEW_MINOR_RE = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
-_WHATS_NEW_COMPARE_PREFIX = "https://github.com/Jacksunwei/agy-companion/"
+_WHATS_NEW_COMPARE_PREFIX = "https://github.com/jhupri/antibuddy/"
 _README_HTML_ATTR_RE = re.compile(r"""\b(?:src|href)\s*=\s*(?:"([^"]+)"|'([^']+)')""", re.IGNORECASE)
 
 
@@ -153,7 +153,7 @@ def _validate_manifests_and_py_compile(root: pathlib.Path) -> tuple[str | None, 
     errors: list[str] = []
     cargo_toml = root / "Cargo.toml"
     plugin_json = root / "plugin" / "plugin.json"
-    npm_pkg_json = root / "packages" / "npm" / "agy-companion" / "package.json"
+    npm_pkg_json = root / "packages" / "npm" / "antibuddy" / "package.json"
     pyproject_toml = root / "packages" / "python" / "pyproject.toml"
     py_src_root = root / "packages" / "python" / "python"
 
@@ -183,7 +183,7 @@ def _validate_manifests_and_py_compile(root: pathlib.Path) -> tuple[str | None, 
         errors.append(
             f"4-way version mismatch: Cargo.toml={cargo_ver!r}, "
             f"plugin/plugin.json={plugin_ver!r}, "
-            f"packages/npm/agy-companion/package.json={npm_ver!r}, "
+            f"packages/npm/antibuddy/package.json={npm_ver!r}, "
             f"packages/python/pyproject.toml={py_ver!r}"
         )
 
@@ -195,36 +195,35 @@ def _validate_manifests_and_py_compile(root: pathlib.Path) -> tuple[str | None, 
     expected_publish = {"registry": "https://registry.npmjs.org/", "access": "public"}
     if npm_data.get("publishConfig") != expected_publish:
         errors.append(
-            f"packages/npm/agy-companion/package.json publishConfig must be {expected_publish!r}, "
+            f"packages/npm/antibuddy/package.json publishConfig must be {expected_publish!r}, "
             f"got {npm_data.get('publishConfig')!r}"
         )
 
     expected_bin = {
-        "agy-companion": "bin/agy-companion.js",
-        "agyc": "bin/agy-companion.js",
+        "antibuddy": "bin/antibuddy.js",
     }
     if npm_data.get("bin") != expected_bin:
         errors.append(
-            f"packages/npm/agy-companion/package.json bin must be {expected_bin!r}, "
+            f"packages/npm/antibuddy/package.json bin must be {expected_bin!r}, "
             f"got {npm_data.get('bin')!r}"
         )
 
     expected_targets = {
-        "@agy-companion/darwin-arm64",
-        "@agy-companion/darwin-x64",
-        "@agy-companion/linux-x64",
-        "@agy-companion/linux-arm64",
-        "@agy-companion/win32-x64",
+        "@antibuddy/darwin-arm64",
+        "@antibuddy/darwin-x64",
+        "@antibuddy/linux-x64",
+        "@antibuddy/linux-arm64",
+        "@antibuddy/win32-x64",
     }
     opt_deps = npm_data.get("optionalDependencies")
     if not isinstance(opt_deps, dict):
-        errors.append("packages/npm/agy-companion/package.json missing optionalDependencies object")
+        errors.append("packages/npm/antibuddy/package.json missing optionalDependencies object")
     else:
         missing_targets = sorted(expected_targets - set(opt_deps.keys()))
         if missing_targets:
             errors.append(f"optionalDependencies missing targets: {missing_targets}")
         for dep_name, dep_ver in sorted(opt_deps.items()):
-            if dep_name.startswith("@agy-companion/") and dep_ver != cargo_ver:
+            if dep_name.startswith("@antibuddy/") and dep_ver != cargo_ver:
                 errors.append(f"optionalDependencies[{dep_name!r}]={dep_ver!r} != {cargo_ver!r}")
 
     if py_requires_python != ">=3.11":
@@ -244,18 +243,18 @@ def _validate_manifests_and_py_compile(root: pathlib.Path) -> tuple[str | None, 
     if maturin_bindings != "bin":
         errors.append(f"[tool.maturin].bindings must be 'bin', got {maturin_bindings!r}")
 
-    if maturin_module != "agy_companion":
+    if maturin_module != "antibuddy":
         errors.append(
-            f"[tool.maturin].module-name must be 'agy_companion', got {maturin_module!r}"
+            f"[tool.maturin].module-name must be 'antibuddy', got {maturin_module!r}"
         )
 
     resolved_manifest = (pyproject_toml.parent / maturin_manifest).resolve()
     if not resolved_manifest.is_file():
         errors.append(f"[tool.maturin].manifest-path does not exist: {maturin_manifest}")
 
-    py_init = py_src_root / "agy_companion" / "__init__.py"
+    py_init = py_src_root / "antibuddy" / "__init__.py"
     if not py_init.is_file():
-        errors.append("missing packages/python/python/agy_companion/__init__.py")
+        errors.append("missing packages/python/python/antibuddy/__init__.py")
     else:
         py_files = sorted(py_src_root.rglob("*.py"))
         e2e_runner = root / "e2e" / "run_e2e.py"
@@ -298,7 +297,7 @@ def _validate_generated_platform_pkgs(out_dir: pathlib.Path, expected_ver: str) 
             errors.append(f"missing generated manifest: {target}/package.json")
             continue
         data = json.loads(manifest_path.read_text(encoding="utf-8"))
-        if data.get("name") != f"@agy-companion/{target}":
+        if data.get("name") != f"@antibuddy/{target}":
             errors.append(f"{target}: unexpected name {data.get('name')!r}")
         if data.get("version") != expected_ver:
             errors.append(f"{target}: version {data.get('version')!r} != {expected_ver!r}")

@@ -764,7 +764,7 @@ fn format_sanitized_error_chain_redacts_deduplicates_and_bounds_depth_and_bytes(
 fn outbound_user_agent_matches_package_version_and_is_valid_header() {
     assert_eq!(
         OUTBOUND_USER_AGENT,
-        concat!("agy-companion/", env!("CARGO_PKG_VERSION"))
+        concat!("antibuddy/", env!("CARGO_PKG_VERSION"))
     );
     let hv = HeaderValue::from_static(OUTBOUND_USER_AGENT);
     assert_eq!(hv.to_str().unwrap(), OUTBOUND_USER_AGENT);

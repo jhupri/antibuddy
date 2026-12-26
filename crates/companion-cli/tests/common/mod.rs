@@ -16,7 +16,7 @@ use companion_core::Config;
 use companion_proxy::HealthResponse;
 use tokio::net::TcpListener;
 
-const BIN: &str = env!("CARGO_BIN_EXE_agy-companion");
+const BIN: &str = env!("CARGO_BIN_EXE_antibuddy");
 
 const ISOLATED_PASSTHROUGH_ENV_VARS: &[&str] = &[
     "PATH",
@@ -196,7 +196,7 @@ impl Drop for DetachedPidFileGuard {
                 .ok()
                 .filter(|o| o.status.success())
                 .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
-                .is_some_and(|cmdline| cmdline.contains("agy-companion"));
+                .is_some_and(|cmdline| cmdline.contains("antibuddy"));
             if !is_companion {
                 return;
             }
@@ -298,7 +298,7 @@ pub fn free_loopback_port() -> u16 {
     // Allocate outside both macOS/Windows (49152..=65535) and Linux (32768..=60999)
     // OS ephemeral port ranges so concurrent `127.0.0.1:0` listeners and outbound
     // client sockets in the same test binary never collide with ports reserved for
-    // `agy-companion serve` subprocesses. Assign each PID a disjoint 50-port block
+    // `antibuddy serve` subprocesses. Assign each PID a disjoint 50-port block
     // (240 * 50 = 12_000 <= RANGE_SPAN) so consecutive parallel test processes do
     // not overlap across their ~12 allocated ports.
     const RANGE_START: u16 = 20_000;

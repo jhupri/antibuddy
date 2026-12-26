@@ -5,7 +5,7 @@ use companion_core::fs_safe::{SymlinkPolicy, read_regular_file_utf8_bounded};
 
 use crate::types::UiHtmlSource;
 
-pub const UI_HTML_ENV_VAR: &str = "AGY_COMPANION_UI_HTML";
+pub const UI_HTML_ENV_VAR: &str = "ANTIBUDDY_UI_HTML";
 pub const MAX_UI_HTML_BYTES: u64 = 10 * 1024 * 1024;
 #[cfg(not(feature = "dev-debug"))]
 pub const EMBEDDED_UI_HTML: &str = include_str!("../../../ui/dist/index.html");

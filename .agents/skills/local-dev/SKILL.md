@@ -32,16 +32,16 @@ python -B scripts/dev_install.py      # direct cross-platform invocation
 ./scripts/dev-install.sh --uninstall  # delegate to `agy-companion uninstall` (--purge supported)
 ```
 
-Binary resolution order in [`plugin/scripts/run-companion.sh`](../../../plugin/scripts/run-companion.sh): `AGY_COMPANION_BIN` override → symlinked dev checkout `target/{debug,release}` → version-matched XDG/executable data `bin/` → `$PATH` → HTTPS + SHA-256 verified GitHub Releases download.
+Binary resolution order in [`plugin/scripts/run-antibuddy.sh`](../../../plugin/scripts/run-antibuddy.sh): `ANTIBUDDY_BIN` override → symlinked dev checkout `target/{debug,release}` → version-matched XDG/executable data `bin/` → `$PATH` → HTTPS + SHA-256 verified GitHub Releases download.
 
-> **Same-version rebuild note:** On macOS/Linux, `./scripts/dev-install.sh` (or `cargo build`) automatically restarts `:24141` when binary bytes change and triggers the standby Sidecar (`serve --adopt-running`) to self-`exec` in-place on its 2s poll via binary fingerprint `(dev, ino, len, mtime)` + fail-closed `--version` probe — preserving PID and re-binding the Sidecar Web UI without bumping the version or quitting Antigravity (`Cmd+Q`). On Windows, an already-open Sidecar keeps its in-memory HTML until Antigravity is restarted — or export `AGY_COMPANION_UI_HTML` below for instant UI-only reloads on any OS.
+> **Same-version rebuild note:** On macOS/Linux, `./scripts/dev-install.sh` (or `cargo build`) automatically restarts `:24141` when binary bytes change and triggers the standby Sidecar (`serve --adopt-running`) to self-`exec` in-place on its 2s poll via binary fingerprint `(dev, ino, len, mtime)` + fail-closed `--version` probe — preserving PID and re-binding the Sidecar Web UI without bumping the version or quitting Antigravity (`Cmd+Q`). On Windows, an already-open Sidecar keeps its in-memory HTML until Antigravity is restarted — or export `ANTIBUDDY_UI_HTML` below for instant UI-only reloads on any OS.
 
 ## 3. Aux Panel Surface, Live UI Iteration & PR Screenshots
 
-- Native Sidecar Web UI (`sidecar://agy-companion/proxy/`, configured in `plugin/sidecars/proxy/sidecar.json`) checks `AGY_COMPANION_UI_HTML` on **every** `GET /` request (`<= 10 MiB` regular UTF-8 file, no `..`/NUL). For instant zero-Rust-rebuild iteration:
+- Native Sidecar Web UI (`sidecar://antibuddy/proxy/`, configured in `plugin/sidecars/proxy/sidecar.json`) checks `ANTIBUDDY_UI_HTML` on **every** `GET /` request (`<= 10 MiB` regular UTF-8 file, no `..`/NUL). For instant zero-Rust-rebuild iteration:
 
 ```bash
-export AGY_COMPANION_UI_HTML="$(pwd)/ui/dist/index.html"
+export ANTIBUDDY_UI_HTML="$(pwd)/ui/dist/index.html"
 npm --prefix ui run build
 ```
 

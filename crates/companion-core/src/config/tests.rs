@@ -172,7 +172,7 @@ fn rejects_path_traversal_in_config_and_usage_paths() {
 #[test]
 fn save_secure_writes_atomic_0600_and_round_trips_nested_json() {
     let tmp = TempDir::new().expect("temp dir");
-    let nested_dir = tmp.path().join("nested").join("agy-companion");
+    let nested_dir = tmp.path().join("nested").join("antibuddy");
     let cfg_path = nested_dir.join("config.json");
 
     let cfg = Config {
@@ -634,7 +634,7 @@ fn resolves_unix_xdg_config_and_usage_precedence() {
     // Direct wrapper sanity
     assert_eq!(
         resolve_config_path(None, Some(home.clone())).unwrap(),
-        PathBuf::from("/Users/test/.config/agy-companion/config.json")
+        PathBuf::from("/Users/test/.config/antibuddy/config.json")
     );
     assert_eq!(
         resolve_config_path(Some("/custom/cfg.json"), Some(home.clone())).unwrap(),
@@ -649,7 +649,7 @@ fn resolves_unix_xdg_config_and_usage_precedence() {
         Err(CoreError::HomeDirUnavailable)
     ));
 
-    // AGY_COMPANION_CONFIG overrides XDG_CONFIG_HOME and short-circuits invalid XDG.
+    // ANTIBUDDY_CONFIG overrides XDG_CONFIG_HOME and short-circuits invalid XDG.
     let env_wins = resolve_config_path_for_platform(
         Some("/custom/cfg.json"),
         Some("/tmp/../bad"),
@@ -660,7 +660,7 @@ fn resolves_unix_xdg_config_and_usage_precedence() {
     .expect("env override short-circuits XDG");
     assert_eq!(env_wins, PathBuf::from("/custom/cfg.json"));
 
-    // Invalid AGY_COMPANION_CONFIG fails closed and never falls through to XDG.
+    // Invalid ANTIBUDDY_CONFIG fails closed and never falls through to XDG.
     let invalid_env = resolve_config_path_for_platform(
         Some("../escape.json"),
         Some("/xdg/config"),
@@ -674,7 +674,7 @@ fn resolves_unix_xdg_config_and_usage_precedence() {
         CoreError::Fs(FsError::ParentDirTraversal)
     ));
 
-    // Blank/whitespace AGY_COMPANION_CONFIG falls through to valid XDG_CONFIG_HOME.
+    // Blank/whitespace ANTIBUDDY_CONFIG falls through to valid XDG_CONFIG_HOME.
     for blank in ["", "   ", "\t\n"] {
         let from_xdg = resolve_config_path_for_platform(
             Some(blank),
@@ -687,7 +687,7 @@ fn resolves_unix_xdg_config_and_usage_precedence() {
         assert_eq!(
             from_xdg,
             PathBuf::from("/xdg/config")
-                .join("agy-companion")
+                .join("antibuddy")
                 .join("config.json")
         );
     }
@@ -709,7 +709,7 @@ fn resolves_unix_xdg_config_and_usage_precedence() {
         .expect("valid XDG_CONFIG_HOME resolves without home");
         assert_eq!(
             resolved,
-            PathBuf::from(xdg).join("agy-companion").join("config.json")
+            PathBuf::from(xdg).join("antibuddy").join("config.json")
         );
     }
 
@@ -724,9 +724,7 @@ fn resolves_unix_xdg_config_and_usage_precedence() {
     .expect("unix default config path");
     assert_eq!(
         unix_default_cfg,
-        home.join(".config")
-            .join("agy-companion")
-            .join("config.json")
+        home.join(".config").join("antibuddy").join("config.json")
     );
     assert!(
         !unix_default_cfg
@@ -744,9 +742,7 @@ fn resolves_unix_xdg_config_and_usage_precedence() {
     .expect("valid XDG_DATA_HOME resolves without home");
     assert_eq!(
         xdg_usage,
-        PathBuf::from("/xdg/data")
-            .join("agy-companion")
-            .join("usage")
+        PathBuf::from("/xdg/data").join("antibuddy").join("usage")
     );
 
     let unix_default_usage = resolve_usage_dir_for_platform(
@@ -760,7 +756,7 @@ fn resolves_unix_xdg_config_and_usage_precedence() {
         unix_default_usage,
         home.join(".local")
             .join("share")
-            .join("agy-companion")
+            .join("antibuddy")
             .join("usage")
     );
     assert!(
@@ -773,14 +769,11 @@ fn resolves_unix_xdg_config_and_usage_precedence() {
 #[test]
 fn ignores_empty_and_relative_xdg_paths_and_rejects_traversal() {
     let home = PathBuf::from("/Users/test");
-    let expected_cfg = home
-        .join(".config")
-        .join("agy-companion")
-        .join("config.json");
+    let expected_cfg = home.join(".config").join("antibuddy").join("config.json");
     let expected_usage = home
         .join(".local")
         .join("share")
-        .join("agy-companion")
+        .join("antibuddy")
         .join("usage");
 
     // Unset, empty, whitespace, benign relative, leading-space, or Windows paths on Unix
@@ -931,7 +924,7 @@ fn resolves_windows_known_folders_xdg_and_userprofile_fallback() {
         TargetPlatform::Windows,
     )
     .expect("Windows APPDATA config path");
-    assert_eq!(win_cfg, appdata.join("agy-companion").join("config.json"));
+    assert_eq!(win_cfg, appdata.join("antibuddy").join("config.json"));
 
     let win_usage = resolve_usage_dir_for_platform(
         None,
@@ -940,7 +933,7 @@ fn resolves_windows_known_folders_xdg_and_userprofile_fallback() {
         TargetPlatform::Windows,
     )
     .expect("Windows LOCALAPPDATA usage dir");
-    assert_eq!(win_usage, localappdata.join("agy-companion").join("usage"));
+    assert_eq!(win_usage, localappdata.join("antibuddy").join("usage"));
 
     // Fallback to %USERPROFILE% when platform Known Folder is None or empty/blank.
     for missing_dir in [None, Some(PathBuf::from("")), Some(PathBuf::from("   "))] {
@@ -956,7 +949,7 @@ fn resolves_windows_known_folders_xdg_and_userprofile_fallback() {
             fallback_cfg,
             userprofile
                 .join(".config")
-                .join("agy-companion")
+                .join("antibuddy")
                 .join("config.json")
         );
 
@@ -972,7 +965,7 @@ fn resolves_windows_known_folders_xdg_and_userprofile_fallback() {
             userprofile
                 .join(".local")
                 .join("share")
-                .join("agy-companion")
+                .join("antibuddy")
                 .join("usage")
         );
     }
@@ -987,7 +980,7 @@ fn resolves_windows_known_folders_xdg_and_userprofile_fallback() {
         Err(CoreError::HomeDirUnavailable)
     ));
 
-    // AGY_COMPANION_CONFIG overrides Windows XDG & %APPDATA% (and short-circuits bad XDG).
+    // ANTIBUDDY_CONFIG overrides Windows XDG & %APPDATA% (and short-circuits bad XDG).
     let env_cfg = resolve_config_path_for_platform(
         Some(r"D:\work\agy-config.json"),
         Some(r"C:\Users\..\Admin"),
@@ -995,10 +988,10 @@ fn resolves_windows_known_folders_xdg_and_userprofile_fallback() {
         Some(userprofile.clone()),
         TargetPlatform::Windows,
     )
-    .expect("AGY_COMPANION_CONFIG overrides Windows XDG and APPDATA");
+    .expect("ANTIBUDDY_CONFIG overrides Windows XDG and APPDATA");
     assert_eq!(env_cfg, PathBuf::from(r"D:\work\agy-config.json"));
 
-    // Invalid backslash traversal in AGY_COMPANION_CONFIG fails closed on Windows.
+    // Invalid backslash traversal in ANTIBUDDY_CONFIG fails closed on Windows.
     let bad_env_cfg = resolve_config_path_for_platform(
         Some(r"C:\Users\alice\..\evil.json"),
         Some(r"C:\Users\alice\xdg"),
@@ -1041,7 +1034,7 @@ fn resolves_windows_known_folders_xdg_and_userprofile_fallback() {
         assert_eq!(
             xdg_cfg,
             PathBuf::from(valid_xdg)
-                .join("agy-companion")
+                .join("antibuddy")
                 .join("config.json")
         );
 
@@ -1054,7 +1047,7 @@ fn resolves_windows_known_folders_xdg_and_userprofile_fallback() {
         .unwrap_or_else(|err| panic!("valid Windows XDG_DATA_HOME '{valid_xdg}' failed: {err:?}"));
         assert_eq!(
             xdg_usage,
-            PathBuf::from(valid_xdg).join("agy-companion").join("usage")
+            PathBuf::from(valid_xdg).join("antibuddy").join("usage")
         );
     }
 
@@ -1104,7 +1097,7 @@ fn resolves_windows_known_folders_xdg_and_userprofile_fallback() {
         });
         assert_eq!(
             cfg,
-            appdata.join("agy-companion").join("config.json"),
+            appdata.join("antibuddy").join("config.json"),
             "Windows config fallback mismatch for '{ignored_win_xdg}'"
         );
 
@@ -1121,7 +1114,7 @@ fn resolves_windows_known_folders_xdg_and_userprofile_fallback() {
         });
         assert_eq!(
             usage,
-            localappdata.join("agy-companion").join("usage"),
+            localappdata.join("antibuddy").join("usage"),
             "Windows usage fallback mismatch for '{ignored_win_xdg}'"
         );
     }
@@ -1356,7 +1349,7 @@ fn resolves_data_dir_and_plugins_dir_with_s6_precedence() {
         TargetPlatform::Unix,
     )
     .expect("unix xdg data dir");
-    assert_eq!(unix_xdg, PathBuf::from("/tmp/xdg-data/agy-companion"));
+    assert_eq!(unix_xdg, PathBuf::from("/tmp/xdg-data/antibuddy"));
 
     let unix_default = resolve_data_dir_for_platform(
         Some("relative/path"),
@@ -1367,7 +1360,7 @@ fn resolves_data_dir_and_plugins_dir_with_s6_precedence() {
     .expect("unix relative xdg falls back to ~/.local/share");
     assert_eq!(
         unix_default,
-        PathBuf::from("/Users/test/.local/share/agy-companion")
+        PathBuf::from("/Users/test/.local/share/antibuddy")
     );
 
     let unix_blank = resolve_data_dir_for_platform(
@@ -1379,7 +1372,7 @@ fn resolves_data_dir_and_plugins_dir_with_s6_precedence() {
     .expect("blank xdg falls back");
     assert_eq!(
         unix_blank,
-        PathBuf::from("/Users/test/.local/share/agy-companion")
+        PathBuf::from("/Users/test/.local/share/antibuddy")
     );
 
     // Windows precedence: XDG_DATA_HOME -> %LOCALAPPDATA% -> %USERPROFILE%\.local\share.
@@ -1390,7 +1383,7 @@ fn resolves_data_dir_and_plugins_dir_with_s6_precedence() {
         TargetPlatform::Windows,
     )
     .expect("windows xdg data dir");
-    assert_eq!(win_xdg, PathBuf::from(r"C:\XdgData").join("agy-companion"));
+    assert_eq!(win_xdg, PathBuf::from(r"C:\XdgData").join("antibuddy"));
 
     let win_local = resolve_data_dir_for_platform(
         None,
@@ -1401,7 +1394,7 @@ fn resolves_data_dir_and_plugins_dir_with_s6_precedence() {
     .expect("windows localappdata");
     assert_eq!(
         win_local,
-        PathBuf::from(r"C:\Users\Alice\AppData\Local").join("agy-companion")
+        PathBuf::from(r"C:\Users\Alice\AppData\Local").join("antibuddy")
     );
 
     let win_home = resolve_data_dir_for_platform(
@@ -1416,7 +1409,7 @@ fn resolves_data_dir_and_plugins_dir_with_s6_precedence() {
         PathBuf::from(r"C:\Users\Alice")
             .join(".local")
             .join("share")
-            .join("agy-companion")
+            .join("antibuddy")
     );
 
     // Fail-closed traversal / NUL / missing home checks.

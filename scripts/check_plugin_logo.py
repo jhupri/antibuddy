@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Strict fail-closed Expat SVG and plugin manifest validator for agy-companion."""
+"""Strict fail-closed Expat SVG and plugin manifest validator for antibuddy."""
 
 from __future__ import annotations
 

@@ -1236,7 +1236,7 @@ where
     );
     tracing::info!(
         addr = %bound_addr,
-        "agy-companion sidecar Web UI listening"
+        "antibuddy sidecar Web UI listening"
     );
     let handle = tokio::spawn(async move {
         let shutdown_with_notify = async move {

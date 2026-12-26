@@ -26,10 +26,10 @@ const MAX_MANUAL_CALLBACK_INPUT_BYTES: usize = 8 * 1024;
 const CANCEL_TEARDOWN_GRACE: Duration = Duration::from_millis(50);
 const CALLBACK_DRAIN_GRACE: Duration = Duration::from_secs(2);
 
-const HTML_SIGNED_IN: &str = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Antigravity Companion</title></head><body><h1>Signed in — return to Antigravity</h1><p>Authentication succeeded. You may close this browser tab.</p></body></html>";
-const HTML_INVALID_STATE: &str = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Antigravity Companion</title></head><body><h1>Invalid or expired sign-in state — return to Antigravity</h1><p>Please restart sign-in from Antigravity Companion settings.</p></body></html>";
-const HTML_OAUTH_DENIED: &str = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Antigravity Companion</title></head><body><h1>Sign-in was canceled or denied — return to Antigravity</h1><p>No existing credentials were modified.</p></body></html>";
-const HTML_EXCHANGE_FAILED: &str = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Antigravity Companion</title></head><body><h1>Sign-in failed — return to Antigravity and try again</h1><p>Token exchange could not be completed.</p></body></html>";
+const HTML_SIGNED_IN: &str = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>AntiBuddy</title></head><body><h1>Signed in — return to Antigravity</h1><p>Authentication succeeded. You may close this browser tab.</p></body></html>";
+const HTML_INVALID_STATE: &str = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>AntiBuddy</title></head><body><h1>Invalid or expired sign-in state — return to Antigravity</h1><p>Please restart sign-in from AntiBuddy settings.</p></body></html>";
+const HTML_OAUTH_DENIED: &str = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>AntiBuddy</title></head><body><h1>Sign-in was canceled or denied — return to Antigravity</h1><p>No existing credentials were modified.</p></body></html>";
+const HTML_EXCHANGE_FAILED: &str = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>AntiBuddy</title></head><body><h1>Sign-in failed — return to Antigravity and try again</h1><p>Token exchange could not be completed.</p></body></html>";
 
 const X_CONTENT_TYPE_OPTIONS: HeaderName = HeaderName::from_static("x-content-type-options");
 

@@ -72,7 +72,7 @@ fn stable_bin_mtime_ms(stable_bin: &Path) -> Option<u64> {
 /// 1. Running `/health` version differs from `installed_version`.
 /// 2. `stable_bin` bytes changed during this install (`binary_changed`).
 /// 3. A readable matching-port `proxy.pid` records a non-empty `binary_path` that does not
-///    resolve to `stable_bin` (e.g. legacy `<repo>/target/debug/agy-companion`).
+///    resolve to `stable_bin` (e.g. legacy `<repo>/target/debug/antibuddy`).
 /// 4. A readable matching-port `proxy.pid` records a non-zero `started_at_ms` strictly older
 ///    than `stable_bin`'s modification time (e.g. after a prior `--no-start-proxy` deploy).
 pub(super) fn classify_proxy_replacement(

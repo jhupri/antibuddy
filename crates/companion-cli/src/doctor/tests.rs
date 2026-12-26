@@ -735,7 +735,7 @@ async fn doctor_quarantines_placeholder_gemini_api_key_in_env_and_auth_store() {
     Config::default().save_secure(&cfg_empty).expect("save");
     for raw_env in [
         companion_core::PROXY_PLACEHOLDER_API_KEY,
-        "  agy-companion-local  ",
+        "  antibuddy-local  ",
     ] {
         let env = DoctorEnv::from_raw_values(Some(raw_env), None);
         assert_eq!(env.gemini_api_key, EnvKeyState::Placeholder);

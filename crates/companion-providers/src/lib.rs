@@ -157,7 +157,7 @@ pub enum ProviderError {
     #[error("invalid provider configuration: {0}")]
     InvalidConfig(String),
     #[error(
-        "missing Gemini API key: configure it in Antigravity Companion settings (auth/gemini.json) or set GEMINI_API_KEY"
+        "missing Gemini API key: configure it in AntiBuddy settings (auth/gemini.json) or set GEMINI_API_KEY"
     )]
     MissingApiKey,
     #[error("{0}")]

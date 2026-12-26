@@ -36,7 +36,7 @@ from harness import (
 from mock_gemini import EchoChecksumAction, JsonAction, RawBytesAction
 
 
-_PLACEHOLDER_KEY = "agy-companion-local"
+_PLACEHOLDER_KEY = "antibuddy-local"
 
 
 def _send_raw_http_bytes(host: str, port: int, payload: bytes, timeout: float = 5.0) -> tuple[int, dict[str, str], bytes]:
@@ -236,7 +236,7 @@ class TestBoundaryS2SecretsAndSchema(E2ETestCase):
         self.assertEqual(json.loads(auth_file.read_text(encoding="utf-8"))["api_key"], real_key)
         self.assertNotIn("api_key", json.loads(cfg.read_text(encoding="utf-8"))["providers"]["gemini"])
 
-        # (b) doctor --json ignores GEMINI_API_KEY=agy-companion-local.
+        # (b) doctor --json ignores GEMINI_API_KEY=antibuddy-local.
         r_doc = run_cli(
             [str(binary), "doctor", "--json", "--config", str(cfg)],
             env=env.build_env(extra={"GEMINI_API_KEY": _PLACEHOLDER_KEY}),
@@ -558,7 +558,7 @@ class TestBoundaryS6FileSafetyAndXdg(E2ETestCase):
                 return
             for pid_path in (
                 env.data_dir / "proxy.pid",
-                env.home_dir / ".local" / "share" / "agy-companion" / "proxy.pid",
+                env.home_dir / ".local" / "share" / "antibuddy" / "proxy.pid",
             ):
                 if pid_path.is_file():
                     try:
@@ -570,9 +570,9 @@ class TestBoundaryS6FileSafetyAndXdg(E2ETestCase):
 
         self.stack.callback(_cleanup_detached_daemons)
 
-        # (a) Precedence: --config > AGY_COMPANION_CONFIG > XDG_CONFIG_HOME > $HOME/.config & relative/empty fallback.
-        home_cfg = env.home_dir / ".config" / "agy-companion" / "config.json"
-        xdg_cfg = env.config_root / "agy-companion" / "config.json"
+        # (a) Precedence: --config > ANTIBUDDY_CONFIG > XDG_CONFIG_HOME > $HOME/.config & relative/empty fallback.
+        home_cfg = env.home_dir / ".config" / "antibuddy" / "config.json"
+        xdg_cfg = env.config_root / "antibuddy" / "config.json"
         env_cfg = env.root / "env_cfg.json"
         cli_cfg = env.root / "cli_cfg.json"
         env.write_config(env.make_config_dict(default_model="gemini-4-home"), path=home_cfg)
@@ -580,14 +580,14 @@ class TestBoundaryS6FileSafetyAndXdg(E2ETestCase):
         env.write_config(env.make_config_dict(default_model="gemini-4-env"), path=env_cfg)
         env.write_config(env.make_config_dict(default_model="gemini-4-cli"), path=cli_cfg)
 
-        ui_cli = self.start_sidecar_ui(env, config_path=cli_cfg, extra_env={"AGY_COMPANION_CONFIG": str(env_cfg)})
+        ui_cli = self.start_sidecar_ui(env, config_path=cli_cfg, extra_env={"ANTIBUDDY_CONFIG": str(env_cfg)})
         self.assertEqual(
             ui_cli.call_tool("get_settings", {})["structuredContent"]["config"]["providers"]["gemini"]["default_model"],
             "gemini-4-cli",
         )
         ui_cli.close()
         ui_env = self.start_sidecar_ui(
-            env, pass_config_flag=False, set_config_env=False, extra_env={"AGY_COMPANION_CONFIG": str(env_cfg)}
+            env, pass_config_flag=False, set_config_env=False, extra_env={"ANTIBUDDY_CONFIG": str(env_cfg)}
         )
         self.assertEqual(
             ui_env.call_tool("get_settings", {})["structuredContent"]["config"]["providers"]["gemini"]["default_model"],
@@ -629,7 +629,7 @@ class TestBoundaryS6FileSafetyAndXdg(E2ETestCase):
         self.assertNotEqual(
             run_cli(
                 [str(binary), "doctor", "--json"],
-                env=env.build_env(extra={"XDG_CONFIG_HOME": "/tmp/../evil", "AGY_COMPANION_CONFIG": None}, set_config_env=False),
+                env=env.build_env(extra={"XDG_CONFIG_HOME": "/tmp/../evil", "ANTIBUDDY_CONFIG": None}, set_config_env=False),
                 timeout=5.0,
             ).returncode,
             0,
@@ -681,20 +681,20 @@ class TestBoundaryS6FileSafetyAndXdg(E2ETestCase):
         self.assertEqual(r_ui_rc["structuredContent"]["launcher_integration"]["state"], "manual_required")
         self.assertEqual(rc_victim.read_text(encoding="utf-8"), "# victim rc\n")
 
-        # (d) install refuses symlinked dev plugin without --force & never overwrites unrelated ~/.local/bin/agy-companion.
+        # (d) install refuses symlinked dev plugin without --force & never overwrites unrelated ~/.local/bin/antibuddy.
         plugins_dir = env.root / "plugins_dev"
         plugins_dir.mkdir()
         dev_target = env.root / "dev_plugin"
         dev_target.mkdir()
-        os.symlink(dev_target, plugins_dir / "agy-companion")
+        os.symlink(dev_target, plugins_dir / "antibuddy")
         r_dev = run_cli(
             [str(binary), "install", "--plugins-dir", str(plugins_dir), "--no-launcher-hook", "--no-start-proxy", "--json"],
             env=env.build_env(),
         )
         self.assertNotEqual(r_dev.returncode, 0)
-        self.assertTrue((plugins_dir / "agy-companion").is_symlink())
+        self.assertTrue((plugins_dir / "antibuddy").is_symlink())
 
-        local_bin = env.home_dir / ".local" / "bin" / "agy-companion"
+        local_bin = env.home_dir / ".local" / "bin" / "antibuddy"
         local_bin.parent.mkdir(parents=True, exist_ok=True)
         local_bin.write_text("#!/bin/sh\necho user-tool\n", encoding="utf-8")
         os.chmod(local_bin, 0o755)

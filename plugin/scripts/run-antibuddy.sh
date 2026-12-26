@@ -2,19 +2,19 @@
 set -euo pipefail
 unset CDPATH
 
-GITHUB_REPO="Jacksunwei/agy-companion"
-BINARY_NAME="agy-companion"
+GITHUB_REPO="jhupri/antibuddy"
+BINARY_NAME="antibuddy"
 
 TMP_DIR=""
 STAGED_BIN=""
 STAGED_VER=""
 
 log_err() {
-  printf 'agy-companion launcher error: %s\n' "$*" >&2
+  printf 'antibuddy launcher error: %s\n' "$*" >&2
 }
 
 log_info() {
-  printf 'agy-companion launcher: %s\n' "$*" >&2
+  printf 'antibuddy launcher: %s\n' "$*" >&2
 }
 
 cleanup() {
@@ -57,10 +57,10 @@ is_loopback_hybrid_url() {
 
 scrub_injected_proxy_env() {
   # Evaluate parent Hybrid Mode provenance BEFORE unsetting CLOUD_CODE_URL and
-  # AGY_COMPANION_HOOK_ACTIVE, matching companion_core::integration::detect_hybrid_active_from:
+  # ANTIBUDDY_HOOK_ACTIVE, matching companion_core::integration::detect_hybrid_active_from:
   # non-empty CLOUD_CODE_URL wins (active iff valid loopback http://127.0.0.1:<port> or
-  # http://localhost:<port> without userinfo); else active iff AGY_COMPANION_HOOK_ACTIVE=1
-  # or AGY_COMPANION_PARENT_HYBRID_ACTIVE=1.
+  # http://localhost:<port> without userinfo); else active iff ANTIBUDDY_HOOK_ACTIVE=1
+  # or ANTIBUDDY_PARENT_HYBRID_ACTIVE=1.
   local parent_hybrid_active=0
   local trimmed_cc="${CLOUD_CODE_URL:-}"
   trimmed_cc="${trimmed_cc#"${trimmed_cc%%[![:space:]]*}"}"
@@ -70,10 +70,10 @@ scrub_injected_proxy_env() {
       parent_hybrid_active=1
     fi
   else
-    local trimmed_hook="${AGY_COMPANION_HOOK_ACTIVE:-}"
+    local trimmed_hook="${ANTIBUDDY_HOOK_ACTIVE:-}"
     trimmed_hook="${trimmed_hook#"${trimmed_hook%%[![:space:]]*}"}"
     trimmed_hook="${trimmed_hook%"${trimmed_hook##*[![:space:]]}"}"
-    local trimmed_parent="${AGY_COMPANION_PARENT_HYBRID_ACTIVE:-}"
+    local trimmed_parent="${ANTIBUDDY_PARENT_HYBRID_ACTIVE:-}"
     trimmed_parent="${trimmed_parent#"${trimmed_parent%%[![:space:]]*}"}"
     trimmed_parent="${trimmed_parent%"${trimmed_parent##*[![:space:]]}"}"
     if [[ "${trimmed_hook}" == "1" || "${trimmed_parent}" == "1" ]]; then
@@ -91,25 +91,25 @@ scrub_injected_proxy_env() {
     *) prefix="" ;;
   esac
   if [[ -n "${prefix}" ]]; then
-    if [[ "${AGY_COMPANION_ADDED_PREFIX_CLOUD_CODE:-}" == "1" ]]; then
+    if [[ "${ANTIBUDDY_ADDED_PREFIX_CLOUD_CODE:-}" == "1" ]]; then
       unset "${prefix}CLOUD_CODE_URL"
     fi
-    if [[ "${AGY_COMPANION_ADDED_PREFIX_GEMINI_BASE:-}" == "1" ]]; then
+    if [[ "${ANTIBUDDY_ADDED_PREFIX_GEMINI_BASE:-}" == "1" ]]; then
       unset "${prefix}GOOGLE_GEMINI_BASE_URL"
     fi
   fi
 
   unset CLOUD_CODE_URL GOOGLE_GEMINI_BASE_URL \
-    AGY_COMPANION_HOOK_ACTIVE AGY_COMPANION_INJECTED_URL \
-    AGY_COMPANION_ORIG_CLOUD_CODE_URL AGY_COMPANION_ORIG_GOOGLE_GEMINI_BASE_URL \
-    AGY_COMPANION_ORIG_RESTORE_PREFIX AGY_COMPANION_ORIG_RESTORE_VARS \
-    AGY_COMPANION_ADDED_PREFIX_CLOUD_CODE AGY_COMPANION_ADDED_PREFIX_GEMINI_BASE \
+    ANTIBUDDY_HOOK_ACTIVE ANTIBUDDY_INJECTED_URL \
+    ANTIBUDDY_ORIG_CLOUD_CODE_URL ANTIBUDDY_ORIG_GOOGLE_GEMINI_BASE_URL \
+    ANTIBUDDY_ORIG_RESTORE_PREFIX ANTIBUDDY_ORIG_RESTORE_VARS \
+    ANTIBUDDY_ADDED_PREFIX_CLOUD_CODE ANTIBUDDY_ADDED_PREFIX_GEMINI_BASE \
     JETSKI_MCP_ENV_RESTORE_PREFIX JETSKI_MCP_ENV_RESTORE_VARS
 
   if [[ ${parent_hybrid_active} -eq 1 ]]; then
-    export AGY_COMPANION_PARENT_HYBRID_ACTIVE=1
+    export ANTIBUDDY_PARENT_HYBRID_ACTIVE=1
   else
-    unset AGY_COMPANION_PARENT_HYBRID_ACTIVE
+    unset ANTIBUDDY_PARENT_HYBRID_ACTIVE
   fi
 
   # Scrub GEMINI_API_KEY only when it equals the local placeholder sentinel;
@@ -117,7 +117,7 @@ scrub_injected_proxy_env() {
   local trimmed_key="${GEMINI_API_KEY:-}"
   trimmed_key="${trimmed_key#"${trimmed_key%%[![:space:]]*}"}"
   trimmed_key="${trimmed_key%"${trimmed_key##*[![:space:]]}"}"
-  if [[ "${trimmed_key}" == "agy-companion-local" ]]; then
+  if [[ "${trimmed_key}" == "antibuddy-local" ]]; then
     unset GEMINI_API_KEY
   fi
 }
@@ -504,7 +504,7 @@ download_and_install() {
   local cache_bin_dir="$2"
 
   if ! command -v curl >/dev/null 2>&1; then
-    log_err "curl is required to download ${BINARY_NAME} (or install it on PATH / set AGY_COMPANION_BIN)"
+    log_err "curl is required to download ${BINARY_NAME} (or install it on PATH / set ANTIBUDDY_BIN)"
     return 1
   fi
 
@@ -561,7 +561,7 @@ download_and_install() {
     --max-time 120 \
     -o "${checksums_path}" \
     "${checksums_url}" >/dev/null; then
-    log_err "failed to download checksums from ${checksums_url} (tip: for local dev run 'cargo build -p companion-cli' or set AGY_COMPANION_BIN)"
+    log_err "failed to download checksums from ${checksums_url} (tip: for local dev run 'cargo build -p companion-cli' or set ANTIBUDDY_BIN)"
     return 1
   fi
 
@@ -573,7 +573,7 @@ download_and_install() {
     --max-time 120 \
     -o "${tarball_path}" \
     "${tarball_url}" >/dev/null; then
-    log_err "failed to download release archive from ${tarball_url} (tip: for local dev run 'cargo build -p companion-cli' or set AGY_COMPANION_BIN)"
+    log_err "failed to download release archive from ${tarball_url} (tip: for local dev run 'cargo build -p companion-cli' or set ANTIBUDDY_BIN)"
     return 1
   fi
 
@@ -675,26 +675,26 @@ main() {
     log_err "failed to resolve plugin directory from: ${script_dir}"
     exit 1
   }
-  export AGY_COMPANION_PLUGIN_DIR="${plugin_dir}"
+  export ANTIBUDDY_PLUGIN_DIR="${plugin_dir}"
   repo_root="$(cd -P -- "${plugin_dir}/.." >/dev/null 2>&1 && pwd -P)" || {
     log_err "failed to resolve parent directory from: ${plugin_dir}"
     exit 1
   }
   repo_prefix="${repo_root%/}"
 
-  # Step 1: Explicit AGY_COMPANION_BIN override (fail hard if set & invalid).
-  if [[ -n "${AGY_COMPANION_BIN:-}" ]]; then
-    local override_bin="${AGY_COMPANION_BIN}"
+  # Step 1: Explicit ANTIBUDDY_BIN override (fail hard if set & invalid).
+  if [[ -n "${ANTIBUDDY_BIN:-}" ]]; then
+    local override_bin="${ANTIBUDDY_BIN}"
     case "${override_bin}" in
       */*) ;;
       *)   override_bin="./${override_bin}" ;;
     esac
     if ! is_executable_file "${override_bin}"; then
-      log_err "AGY_COMPANION_BIN is set to '${AGY_COMPANION_BIN}', which is not an executable regular file"
+      log_err "ANTIBUDDY_BIN is set to '${ANTIBUDDY_BIN}', which is not an executable regular file"
       exit 1
     fi
     if [[ "${override_bin}" -ef "${script_path}" ]]; then
-      log_err "AGY_COMPANION_BIN points to launcher script itself; refusing recursive exec"
+      log_err "ANTIBUDDY_BIN points to launcher script itself; refusing recursive exec"
       exit 1
     fi
     exec_clean "${override_bin}" ${1+"$@"}

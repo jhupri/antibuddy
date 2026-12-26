@@ -211,7 +211,7 @@ class LiveGateUnitTests(unittest.TestCase):
             }
         ]
         sc = build_scorecard(
-            binary_version="agy-companion 0.4.4-dev.7",
+            binary_version="antibuddy 0.4.4-dev.7",
             git_sha="abc1234",
             tier="standard",
             duration_s=12.3,

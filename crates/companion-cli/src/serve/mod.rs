@@ -41,10 +41,10 @@ use startup_lock::*;
 pub const ADOPT_RUNNING_POLL_INTERVAL: Duration = Duration::from_millis(500);
 pub const WATCH_PID_POLL_INTERVAL: Duration = Duration::from_millis(500);
 
-pub const CODEX_OAUTH_ISSUER_ENV: &str = "AGY_COMPANION_CODEX_OAUTH_ISSUER";
-pub const CODEX_CALLBACK_PORT_ENV: &str = "AGY_COMPANION_CODEX_CALLBACK_PORT";
+pub const CODEX_OAUTH_ISSUER_ENV: &str = "ANTIBUDDY_CODEX_OAUTH_ISSUER";
+pub const CODEX_CALLBACK_PORT_ENV: &str = "ANTIBUDDY_CODEX_CALLBACK_PORT";
 #[cfg(debug_assertions)]
-pub const TEST_HEALTH_VERSION_ENV: &str = "AGY_COMPANION_TEST_HEALTH_VERSION";
+pub const TEST_HEALTH_VERSION_ENV: &str = "ANTIBUDDY_TEST_HEALTH_VERSION";
 
 #[cfg(debug_assertions)]
 fn resolve_test_health_version_override() -> Option<String> {
@@ -469,7 +469,7 @@ pub async fn run_serve_configured(options: ServeOptions) -> Result<(), CliError>
 
     // Pure adopt/supervise mode for plugin sidecars: NEVER bind `listen_port`, NEVER prebuild
     // `ProxyState`, and NEVER write `proxy.pid` / `proxy.log`. Port ownership belongs exclusively
-    // to a detached `bootstrap` daemon (or manual `standalone` `agy-companion serve`).
+    // to a detached `bootstrap` daemon (or manual `standalone` `antibuddy serve`).
     if options.adopt_running {
         let mut parent_watcher = adopt_parent_watcher
             .take()
@@ -512,7 +512,7 @@ pub async fn run_serve_configured(options: ServeOptions) -> Result<(), CliError>
                         port = listen_port,
                         running_version = %health.version,
                         role = ?health.role,
-                        "detected running agy-companion proxy; supervising in adopt mode"
+                        "detected running antibuddy proxy; supervising in adopt mode"
                     );
                     logged_adopt = true;
                 }
@@ -716,7 +716,7 @@ pub async fn run_serve_configured(options: ServeOptions) -> Result<(), CliError>
                         tracing::info!(
                             addr = %addr,
                             version = %health.version,
-                            "matching-version agy-companion proxy already occupies port; exiting cleanly"
+                            "matching-version antibuddy proxy already occupies port; exiting cleanly"
                         );
                         return Ok(());
                     }
@@ -776,13 +776,13 @@ pub async fn run_serve_configured(options: ServeOptions) -> Result<(), CliError>
                                     stale_pid = target_pid,
                                     stale_version = %stale_health.version,
                                     expected_version = %expected_version,
-                                    "signaled stale agy-companion proxy for graceful handoff"
+                                    "signaled stale antibuddy proxy for graceful handoff"
                                 );
                             }
                             Ok(Ok(GracefulStopOutcome::AlreadyDead)) => {
                                 tracing::debug!(
                                     stale_pid = target_pid,
-                                    "stale agy-companion proxy already exited before signal"
+                                    "stale antibuddy proxy already exited before signal"
                                 );
                             }
                             Ok(Ok(GracefulStopOutcome::UnrelatedProcess { reason })) => {
@@ -797,7 +797,7 @@ pub async fn run_serve_configured(options: ServeOptions) -> Result<(), CliError>
                                 tracing::warn!(
                                     error = %err,
                                     pid = target_pid,
-                                    "failed to signal stale agy-companion proxy"
+                                    "failed to signal stale antibuddy proxy"
                                 );
                                 return Err(CliError::Proxy(ProxyError::Bind { addr, source }));
                             }
@@ -900,7 +900,7 @@ pub async fn run_serve_configured(options: ServeOptions) -> Result<(), CliError>
         version = %expected_version,
         role = proxy_role,
         watch_pid = ?options.watch_pid,
-        "agy-companion proxy listening"
+        "antibuddy proxy listening"
     );
 
     let idle_timeout = options

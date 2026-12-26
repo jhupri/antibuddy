@@ -37,22 +37,22 @@ def _write_minimal_repo(root: pathlib.Path, version: str = "0.0.3") -> None:
     )
     (root / "plugin").mkdir(parents=True, exist_ok=True)
     (root / "plugin" / "plugin.json").write_text(
-        json.dumps({"name": "agy-companion", "version": version}, indent=2) + "\n",
+        json.dumps({"name": "antibuddy", "version": version}, indent=2) + "\n",
         encoding="utf-8",
     )
-    npm_dir = root / "packages" / "npm" / "agy-companion"
+    npm_dir = root / "packages" / "npm" / "antibuddy"
     npm_dir.mkdir(parents=True, exist_ok=True)
     (npm_dir / "package.json").write_text(
         json.dumps(
             {
-                "name": "agy-companion",
+                "name": "antibuddy",
                 "version": version,
                 "optionalDependencies": {
-                    "@agy-companion/darwin-arm64": version,
-                    "@agy-companion/darwin-x64": version,
-                    "@agy-companion/linux-x64": version,
-                    "@agy-companion/linux-arm64": version,
-                    "@agy-companion/win32-x64": version,
+                    "@antibuddy/darwin-arm64": version,
+                    "@antibuddy/darwin-x64": version,
+                    "@antibuddy/linux-x64": version,
+                    "@antibuddy/linux-arm64": version,
+                    "@antibuddy/win32-x64": version,
                 },
             },
             indent=2,
@@ -63,7 +63,7 @@ def _write_minimal_repo(root: pathlib.Path, version: str = "0.0.3") -> None:
     py_dir = root / "packages" / "python"
     py_dir.mkdir(parents=True, exist_ok=True)
     (py_dir / "pyproject.toml").write_text(
-        f'[project]\nname = "agy-companion"\nversion = "{version}"\n',
+        f'[project]\nname = "antibuddy"\nversion = "{version}"\n',
         encoding="utf-8",
     )
 
@@ -192,7 +192,7 @@ class TestBumpVersion(unittest.TestCase):
                     "Cargo.toml",
                     "Cargo.lock",
                     "plugin/plugin.json",
-                    "packages/npm/agy-companion/package.json",
+                    "packages/npm/antibuddy/package.json",
                     "packages/python/pyproject.toml",
                 ],
             )
@@ -205,7 +205,7 @@ class TestBumpVersion(unittest.TestCase):
                 "0.0.13-dev.0",
             )
             npm_data = json.loads(
-                (root / "packages" / "npm" / "agy-companion" / "package.json").read_text(encoding="utf-8")
+                (root / "packages" / "npm" / "antibuddy" / "package.json").read_text(encoding="utf-8")
             )
             self.assertEqual(npm_data["version"], "0.0.13-dev.0")
             for dep_ver in npm_data["optionalDependencies"].values():
@@ -623,21 +623,20 @@ class TestCheckPrVersionBump(unittest.TestCase):
             (root / "README.md").write_text("# readme\n", encoding="utf-8")
             py_dir = root / "packages" / "python"
             (py_dir / "pyproject.toml").write_text(
-                '[project]\nname = "agy-companion"\nversion = "0.2.0-rc.1"\n'
+                '[project]\nname = "antibuddy"\nversion = "0.2.0-rc.1"\n'
                 'requires-python = ">=3.11"\nreadme = "../../README.md"\n\n'
                 '[tool.maturin]\nbindings = "bin"\nmanifest-path = "../../Cargo.toml"\n'
-                'module-name = "agy_companion"\n',
+                'module-name = "antibuddy"\n',
                 encoding="utf-8",
             )
-            py_pkg = py_dir / "python" / "agy_companion"
+            py_pkg = py_dir / "python" / "antibuddy"
             py_pkg.mkdir(parents=True, exist_ok=True)
             (py_pkg / "__init__.py").write_text("", encoding="utf-8")
-            npm_pkg = root / "packages" / "npm" / "agy-companion" / "package.json"
+            npm_pkg = root / "packages" / "npm" / "antibuddy" / "package.json"
             npm_data = json.loads(npm_pkg.read_text(encoding="utf-8"))
             npm_data["publishConfig"] = {"registry": "https://registry.npmjs.org/", "access": "public"}
             npm_data["bin"] = {
-                "agy-companion": "bin/agy-companion.js",
-                "agyc": "bin/agy-companion.js",
+                "antibuddy": "bin/antibuddy.js",
             }
             npm_pkg.write_text(json.dumps(npm_data, indent=2) + "\n", encoding="utf-8")
 

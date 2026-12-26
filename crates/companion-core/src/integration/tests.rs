@@ -156,15 +156,15 @@ fn resolve_rc_path_fish_honors_xdg_config_home_and_rejects_traversal() {
 
     assert_eq!(
         resolve_rc_path(ShellKind::Fish, &home, None, None).unwrap(),
-        home.join(".config/fish/conf.d/agy-companion.fish")
+        home.join(".config/fish/conf.d/antibuddy.fish")
     );
     assert_eq!(
         resolve_rc_path(ShellKind::Fish, &home, None, Some(&xdg)).unwrap(),
-        xdg.join("fish/conf.d/agy-companion.fish")
+        xdg.join("fish/conf.d/antibuddy.fish")
     );
     assert_eq!(
         resolve_rc_path(ShellKind::Fish, &home, None, Some(Path::new("rel/cfg"))).unwrap(),
-        home.join(".config/fish/conf.d/agy-companion.fish")
+        home.join(".config/fish/conf.d/antibuddy.fish")
     );
     assert!(matches!(
         resolve_rc_path(ShellKind::Fish, &home, None, Some(Path::new("/tmp/../bad"))),
@@ -178,12 +178,12 @@ fn resolve_rc_path_fish_honors_xdg_config_home_and_rejects_traversal() {
 
 #[test]
 fn render_env_sh_contains_zero_eval_escapes_quotes_and_rejects_newlines() {
-    let path_with_quotes = Path::new("/opt/my 'quoted' dir/agy-companion");
+    let path_with_quotes = Path::new("/opt/my 'quoted' dir/antibuddy");
     let rendered = render_env_sh(path_with_quotes).unwrap();
     assert!(!rendered.contains("eval"));
     assert!(!rendered.contains("GOOGLE_API_KEY"));
-    assert!(rendered.contains("'/opt/my '\"'\"'quoted'\"'\"' dir/agy-companion'"));
-    assert!(rendered.contains("AGY_COMPANION_ALLOW_REMOTE_SSH"));
+    assert!(rendered.contains("'/opt/my '\"'\"'quoted'\"'\"' dir/antibuddy'"));
+    assert!(rendered.contains("ANTIBUDDY_ALLOW_REMOTE_SSH"));
     assert!(rendered.contains("0*|??????*"));
 
     for bad in ["/tmp/a\nb", "/tmp/a\rb"] {
@@ -207,13 +207,13 @@ fn render_env_sh_contains_zero_eval_escapes_quotes_and_rejects_newlines() {
 
 #[test]
 fn render_fish_dropin_contains_zero_eval_zero_pipe_source_and_escapes_backslashes() {
-    let path_with_escapes = Path::new(r"/opt/a\b'c/agy-companion");
+    let path_with_escapes = Path::new(r"/opt/a\b'c/antibuddy");
     let rendered = render_fish_dropin(path_with_escapes).unwrap();
     assert!(!rendered.contains("| source"));
     assert!(!rendered.contains("eval"));
     assert!(!rendered.contains("exit 0"));
     assert!(!rendered.contains("GOOGLE_API_KEY"));
-    assert!(rendered.contains(r"'/opt/a\\b\'c/agy-companion'"));
+    assert!(rendered.contains(r"'/opt/a\\b\'c/antibuddy'"));
     assert!(rendered.contains("string collect | string trim"));
     assert!(rendered.contains(r"\A[1-9][0-9]{0,4}\z"));
 }
@@ -231,7 +231,7 @@ fn write_env_script_enforces_0700_dir_0600_file_and_rejects_symlink_and_fifo() {
     fs::set_permissions(&data_dir, fs::Permissions::from_mode(0o755)).unwrap();
 
     let env_path = data_dir.join("env.sh");
-    let bin = tmp.path().join("agy-companion");
+    let bin = tmp.path().join("antibuddy");
     write_env_script(&env_path, &bin).unwrap();
 
     assert_eq!(
@@ -287,7 +287,7 @@ fn enable_disable_zsh_creates_and_deletes_empty_zlogin_and_roundtrips_nonempty()
     let tmp = TempDir::new().unwrap();
     let home = tmp.path().join("home");
     let data = tmp.path().join("data");
-    let bin = tmp.path().join("agy-companion");
+    let bin = tmp.path().join("antibuddy");
     fs::create_dir_all(&home).unwrap();
     let opts = make_opts(ShellKind::Zsh, None, data.clone(), bin, false);
 
@@ -388,7 +388,7 @@ fn enable_disable_preserves_crlf_trailing_newline_and_unix_mode() {
     let tmp = TempDir::new().unwrap();
     let home = tmp.path().join("home");
     let data = tmp.path().join("data");
-    let bin = tmp.path().join("agy-companion");
+    let bin = tmp.path().join("antibuddy");
     fs::create_dir_all(&home).unwrap();
     let zlogin = home.join(".zlogin");
     let crlf_content = "export A=1\r\nexport B=2\r\n";
@@ -489,7 +489,7 @@ fn enable_disable_bash_uses_profile_fallback_and_existing_bash_profile() {
     let tmp = TempDir::new().unwrap();
     let home = tmp.path().join("home");
     let data = tmp.path().join("data");
-    let bin = tmp.path().join("agy-companion");
+    let bin = tmp.path().join("antibuddy");
     fs::create_dir_all(&home).unwrap();
     let opts = make_opts(ShellKind::Bash, None, data, bin, false);
 
@@ -523,7 +523,7 @@ fn enable_disable_bash_uses_profile_fallback_and_existing_bash_profile() {
         },
     )
     .unwrap();
-    // .profile is NOT deleted when empty (only .zlogin and agy-companion.fish are deleted)
+    // .profile is NOT deleted when empty (only .zlogin and antibuddy.fish are deleted)
     assert!(home.join(".profile").is_file());
     assert_eq!(fs::read_to_string(home.join(".profile")).unwrap(), "");
 
@@ -559,7 +559,7 @@ fn enable_disable_fish_writes_dropin_and_deletes_when_empty_preserving_custom_li
     let home = tmp.path().join("home");
     let xdg = tmp.path().join("xdg");
     let data = tmp.path().join("data");
-    let bin = tmp.path().join("agy-companion");
+    let bin = tmp.path().join("antibuddy");
     fs::create_dir_all(&home).unwrap();
     let opts = make_opts(ShellKind::Fish, None, data, bin, false);
 
@@ -578,7 +578,7 @@ fn enable_disable_fish_writes_dropin_and_deletes_when_empty_preserving_custom_li
     .unwrap();
     assert!(st.enabled);
     assert!(st.env_script_path.is_none());
-    let dropin = xdg.join("fish/conf.d/agy-companion.fish");
+    let dropin = xdg.join("fish/conf.d/antibuddy.fish");
     assert!(dropin.is_file());
     let dropin_content = fs::read_to_string(&dropin).unwrap();
     assert!(!dropin_content.contains("| source"));
@@ -639,7 +639,7 @@ fn symlinked_rc_default_is_non_mutating_manual_required_and_writes_env_sh() {
     let tmp = TempDir::new().unwrap();
     let home = tmp.path().join("home");
     let data = tmp.path().join("data");
-    let bin = tmp.path().join("agy-companion");
+    let bin = tmp.path().join("antibuddy");
     fs::create_dir_all(&home).unwrap();
 
     let dotfiles_target = tmp.path().join("dotfiles-zlogin");
@@ -743,7 +743,7 @@ fn follow_rc_symlink_updates_regular_target_and_rejects_dangling_and_fifo() {
     let tmp = TempDir::new().unwrap();
     let home = tmp.path().join("home");
     let data = tmp.path().join("data");
-    let bin = tmp.path().join("agy-companion");
+    let bin = tmp.path().join("antibuddy");
     fs::create_dir_all(&home).unwrap();
 
     let target = tmp.path().join("stow-zlogin");
@@ -833,7 +833,7 @@ fn readonly_rc_file_returns_manual_required_without_mutation() {
     let tmp = TempDir::new().unwrap();
     let home = tmp.path().join("home");
     let data = tmp.path().join("data");
-    let bin = tmp.path().join("agy-companion");
+    let bin = tmp.path().join("antibuddy");
     fs::create_dir_all(&home).unwrap();
     let zlogin = home.join(".zlogin");
     fs::write(&zlogin, "# readonly\n").unwrap();
@@ -875,7 +875,7 @@ fn marker_parser_fails_closed_with_exact_1_based_line_numbers() {
     let tmp = TempDir::new().unwrap();
     let home = tmp.path().join("home");
     let data = tmp.path().join("data");
-    let bin = tmp.path().join("agy-companion");
+    let bin = tmp.path().join("antibuddy");
     fs::create_dir_all(&home).unwrap();
     let zlogin = home.join(".zlogin");
     let opts = make_opts(ShellKind::Zsh, None, data, bin, false);
@@ -941,7 +941,7 @@ fn rc_fifo_and_oversized_file_fail_closed_without_hanging() {
     let tmp = TempDir::new().unwrap();
     let home = tmp.path().join("home");
     let data = tmp.path().join("data");
-    let bin = tmp.path().join("agy-companion");
+    let bin = tmp.path().join("antibuddy");
     fs::create_dir_all(&home).unwrap();
 
     let fifo_rc = home.join(".zlogin");
@@ -1008,7 +1008,7 @@ fn strip_all_known_rc_files_cleans_all_7_files_honors_dry_run_and_skips_symlinks
     let home = tmp.path().join("home");
     let xdg = tmp.path().join("xdg");
     fs::create_dir_all(&home).unwrap();
-    let fish_path = xdg.join("fish/conf.d/agy-companion.fish");
+    let fish_path = xdg.join("fish/conf.d/antibuddy.fish");
     fs::create_dir_all(fish_path.parent().unwrap()).unwrap();
 
     let block = wrap_with_markers("[ -r env.sh ] && . env.sh");
@@ -1042,7 +1042,7 @@ fn strip_all_known_rc_files_cleans_all_7_files_honors_dry_run_and_skips_symlinks
         assert_eq!(dry.skipped_manual_files, vec![home.join(".zshrc")]);
     }
 
-    // Live strip deletes empty .zlogin & agy-companion.fish, edits regular RCs, skips symlink
+    // Live strip deletes empty .zlogin & antibuddy.fish, edits regular RCs, skips symlink
     let live = strip_all_known_rc_files(&home, None, Some(&xdg), false).unwrap();
     assert_eq!(live.deleted_files.len(), 2);
     assert!(!home.join(".zlogin").exists());
@@ -1180,9 +1180,9 @@ fn resolve_stable_binary_path_precedence() {
     let bin_dir = data_dir.join("bin");
     fs::create_dir_all(&bin_dir).unwrap();
     let bin_name = if cfg!(windows) {
-        "agy-companion.exe"
+        "antibuddy.exe"
     } else {
-        "agy-companion"
+        "antibuddy"
     };
     let stable = bin_dir.join(bin_name);
     let fallback_exe = tmp.path().join("fallback-exe");
@@ -1226,7 +1226,7 @@ fn env_sh_live_posix_shell_matrix() {
     use std::os::unix::fs::PermissionsExt;
 
     let tmp = TempDir::new().unwrap();
-    let stub = tmp.path().join("fake-agy-companion");
+    let stub = tmp.path().join("fake-antibuddy");
     fs::write(&stub, "#!/bin/sh\nprintf '%s\\n' \"${FAKE_HOOK_PORT:-}\"\n").unwrap();
     fs::set_permissions(&stub, fs::Permissions::from_mode(0o755)).unwrap();
 
@@ -1251,7 +1251,7 @@ fn env_sh_live_posix_shell_matrix() {
                 "set -eu; . '{}'; . '{}'; printf 'CC=%s|GB=%s|GK=%s|GOOG=%s|PRE=%s|VARS=%s|ACT=%s\\n' \
                 \"${{CLOUD_CODE_URL:-}}\" \"${{GOOGLE_GEMINI_BASE_URL:-}}\" \"${{GEMINI_API_KEY:-}}\" \
                 \"${{GOOGLE_API_KEY:-}}\" \"${{JETSKI_MCP_ENV_RESTORE_PREFIX:-}}\" \
-                \"${{JETSKI_MCP_ENV_RESTORE_VARS:-}}\" \"${{AGY_COMPANION_HOOK_ACTIVE:-}}\"",
+                \"${{JETSKI_MCP_ENV_RESTORE_VARS:-}}\" \"${{ANTIBUDDY_HOOK_ACTIVE:-}}\"",
                 env_sh.display(),
                 env_sh.display()
             ))
@@ -1271,11 +1271,11 @@ fn env_sh_live_posix_shell_matrix() {
         let stdout = String::from_utf8(out.stdout).unwrap();
         assert_eq!(
             stdout.trim(),
-            "CC=http://127.0.0.1:4321|GB=http://127.0.0.1:4321|GK=my-real-secret-key|GOOG=my-google-secret-key|PRE=AGY_COMPANION_ORIG_|VARS=CLOUD_CODE_URL,GOOGLE_GEMINI_BASE_URL|ACT=1",
+            "CC=http://127.0.0.1:4321|GB=http://127.0.0.1:4321|GK=my-real-secret-key|GOOG=my-google-secret-key|PRE=ANTIBUDDY_ORIG_|VARS=CLOUD_CODE_URL,GOOGLE_GEMINI_BASE_URL|ACT=1",
             "{shell} activation mismatch"
         );
 
-        // 2. SSH guard blocks by default, AGY_COMPANION_ALLOW_REMOTE_SSH=1 overrides
+        // 2. SSH guard blocks by default, ANTIBUDDY_ALLOW_REMOTE_SSH=1 overrides
         let ssh_blocked = Command::new(shell)
             .arg("-c")
             .arg(format!(
@@ -1303,7 +1303,7 @@ fn env_sh_live_posix_shell_matrix() {
             .env("ANTIGRAVITY_RESOLVING_ENVIRONMENT", "1")
             .env("FAKE_HOOK_PORT", "4321")
             .env("SSH_CONNECTION", "1.2.3.4 1234 5.6.7.8 22")
-            .env("AGY_COMPANION_ALLOW_REMOTE_SSH", "1")
+            .env("ANTIBUDDY_ALLOW_REMOTE_SSH", "1")
             .output()
             .unwrap();
         assert!(ssh_allowed.status.success());
@@ -1385,7 +1385,7 @@ fn env_sh_live_posix_shell_matrix() {
         assert_eq!(lines.len(), 2);
         assert_eq!(
             lines[0],
-            "PRE=MY_|VARS=FOO,CLOUD_CODE_URL,GOOGLE_GEMINI_BASE_URL,GEMINI_API_KEY|MC=SET:|GK=agy-companion-local"
+            "PRE=MY_|VARS=FOO,CLOUD_CODE_URL,GOOGLE_GEMINI_BASE_URL,GEMINI_API_KEY|MC=SET:|GK=antibuddy-local"
         );
         assert_eq!(
             lines[1],
@@ -1400,7 +1400,7 @@ fn integration_status_state_derivation() {
         shell: ShellKind::Zsh,
         rc_path: PathBuf::from("/tmp/.zlogin"),
         env_script_path: Some(PathBuf::from("/tmp/env.sh")),
-        binary_path: PathBuf::from("/tmp/agy-companion"),
+        binary_path: PathBuf::from("/tmp/antibuddy"),
     };
 
     let mut disabled = IntegrationStatus::disabled(paths(), None, false);
@@ -1446,7 +1446,7 @@ fn integration_status_state_derivation() {
     assert_eq!(fallback.state(), expected_fallback_state);
     assert!(!fallback.enabled);
 
-    assert!(is_valid_restore_prefix("AGY_COMPANION_ORIG_"));
+    assert!(is_valid_restore_prefix("ANTIBUDDY_ORIG_"));
     assert!(is_valid_restore_prefix("_A1"));
     assert!(!is_valid_restore_prefix(""));
     assert!(!is_valid_restore_prefix("1ABC"));
@@ -1463,7 +1463,7 @@ fn symlink_to_fifo_rc_non_mutating_default_and_fail_closed_when_followed() {
     let home = tmp.path().join("home");
     let xdg = tmp.path().join("xdg");
     let data = tmp.path().join("data");
-    let bin = tmp.path().join("agy-companion");
+    let bin = tmp.path().join("antibuddy");
     fs::create_dir_all(&home).unwrap();
 
     let fifo = tmp.path().join("named-pipe");
@@ -1544,7 +1544,7 @@ fn symlink_to_fifo_rc_non_mutating_default_and_fail_closed_when_followed() {
     assert_eq!(st_after.symlink_target.as_deref(), Some(fifo.as_path()));
 
     // Fish symlink-to-FIFO status returns ManualRequired without crashing
-    let fish_dropin = xdg.join("fish/conf.d/agy-companion.fish");
+    let fish_dropin = xdg.join("fish/conf.d/antibuddy.fish");
     fs::create_dir_all(fish_dropin.parent().unwrap()).unwrap();
     symlink(&fifo, &fish_dropin).unwrap();
     let fish_opts = make_opts(ShellKind::Fish, None, data.clone(), bin.clone(), false);
@@ -1617,7 +1617,7 @@ fn enable_fail_closed_errors_never_leave_orphan_env_sh() {
     use std::os::unix::fs::symlink;
 
     let tmp = TempDir::new().unwrap();
-    let bin = tmp.path().join("agy-companion");
+    let bin = tmp.path().join("antibuddy");
 
     // 1. Corrupted markers on regular RC
     {
@@ -1738,7 +1738,7 @@ fn crlf_without_trailing_newline_roundtrips_byte_for_byte_across_enable_disable(
     let tmp = TempDir::new().unwrap();
     let home = tmp.path().join("home");
     let data = tmp.path().join("data");
-    let bin = tmp.path().join("agy-companion");
+    let bin = tmp.path().join("antibuddy");
     fs::create_dir_all(&home).unwrap();
 
     let zlogin = home.join(".zlogin");
@@ -1806,7 +1806,7 @@ fn strip_all_known_rc_files_continues_past_non_utf8_oversized_and_fifo_rc_files(
     let home = tmp.path().join("home");
     let xdg = tmp.path().join("xdg");
     let data = tmp.path().join("data");
-    let bin = tmp.path().join("agy-companion");
+    let bin = tmp.path().join("antibuddy");
     fs::create_dir_all(&home).unwrap();
 
     // Enable managed Zsh .zlogin and Fish drop-in
@@ -1840,7 +1840,7 @@ fn strip_all_known_rc_files_continues_past_non_utf8_oversized_and_fifo_rc_files(
     .unwrap();
 
     let zlogin = home.join(".zlogin");
-    let fish_dropin = xdg.join("fish/conf.d/agy-companion.fish");
+    let fish_dropin = xdg.join("fish/conf.d/antibuddy.fish");
     assert!(zlogin.is_file());
     assert!(fish_dropin.is_file());
 
@@ -1866,7 +1866,7 @@ fn strip_all_known_rc_files_continues_past_non_utf8_oversized_and_fifo_rc_files(
     assert!(!zlogin.exists(), ".zlogin should have been deleted");
     assert!(
         !fish_dropin.exists(),
-        "agy-companion.fish should have been deleted"
+        "antibuddy.fish should have been deleted"
     );
     assert!(report.deleted_files.contains(&zlogin));
     assert!(report.deleted_files.contains(&fish_dropin));
@@ -1881,7 +1881,7 @@ fn parse_markers_fails_closed_on_custom_labeled_or_malformed_marker_prefixes() {
     // Unclosed begin marker with custom label (e.g. legacy or edited marker text).
     let unclosed = vec![
         "# user header",
-        "# >>> agy-companion (test) >>>",
+        "# >>> antibuddy (test) >>>",
         "export FOO=1",
     ];
     let err = parse_markers(path, &unclosed).expect_err("must fail closed on unclosed begin");
@@ -1889,16 +1889,13 @@ fn parse_markers_fails_closed_on_custom_labeled_or_malformed_marker_prefixes() {
     assert!(msg.contains("line 2"), "expected line 2 in error: {msg}");
 
     // Orphan custom-labeled end marker.
-    let orphan_end = vec!["export FOO=1", "# <<< agy-companion (legacy) <<<"];
+    let orphan_end = vec!["export FOO=1", "# <<< antibuddy (legacy) <<<"];
     let err = parse_markers(path, &orphan_end).expect_err("must fail closed on orphan end");
     let msg = err.to_string();
     assert!(msg.contains("line 2"), "expected line 2 in error: {msg}");
 
     // Reversed custom-labeled markers.
-    let reversed = vec![
-        "# <<< agy-companion (legacy) <<<",
-        "# >>> agy-companion (test) >>>",
-    ];
+    let reversed = vec!["# <<< antibuddy (legacy) <<<", "# >>> antibuddy (test) >>>"];
     let err = parse_markers(path, &reversed).expect_err("must fail closed on reversed markers");
     let msg = err.to_string();
     assert!(
@@ -1909,7 +1906,7 @@ fn parse_markers_fails_closed_on_custom_labeled_or_malformed_marker_prefixes() {
     // Duplicate begin markers with mixed labels.
     let dup = vec![
         HOOK_BEGIN_MARKER,
-        "# >>> agy-companion (test) >>>",
+        "# >>> antibuddy (test) >>>",
         HOOK_END_MARKER,
     ];
     let err = parse_markers(path, &dup).expect_err("must fail closed on duplicate begin");
@@ -1926,7 +1923,7 @@ fn env_sh_and_fish_trim_whitespace_in_restore_vars_preserving_outer_backups() {
     use std::os::unix::fs::PermissionsExt;
 
     let tmp = TempDir::new().unwrap();
-    let fake_bin = tmp.path().join("fake-agy-companion");
+    let fake_bin = tmp.path().join("fake-antibuddy");
     fs::write(
         &fake_bin,
         "#!/bin/sh\nprintf '%s\\n' \"${FAKE_HOOK_PORT:-}\"\n",
@@ -1953,7 +1950,7 @@ fn env_sh_and_fish_trim_whitespace_in_restore_vars_preserving_outer_backups() {
                 printf 'ACT_OUTER=%s|ACT_VARS=%s|ACT_ADDED=%s|ACT_CC=%s\\n' \
                 \"${{OUTER_CLOUD_CODE_URL+SET:$OUTER_CLOUD_CODE_URL}}\" \
                 \"${{JETSKI_MCP_ENV_RESTORE_VARS:-}}\" \
-                \"${{AGY_COMPANION_ADDED_PREFIX_CLOUD_CODE:-}}\" \
+                \"${{ANTIBUDDY_ADDED_PREFIX_CLOUD_CODE:-}}\" \
                 \"${{CLOUD_CODE_URL:-}}\"; \
                 unset ANTIGRAVITY_RESOLVING_ENVIRONMENT; \
                 . '{}'; \
@@ -2008,7 +2005,7 @@ fn env_sh_and_fish_trim_whitespace_in_restore_vars_preserving_outer_backups() {
                 printf 'ACT_OUTER=%s|ACT_VARS=%s|ACT_ADDED=%s\\n' \
                 \"${{OUTER_CLOUD_CODE_URL+SET:$OUTER_CLOUD_CODE_URL}}\" \
                 \"${{JETSKI_MCP_ENV_RESTORE_VARS:-}}\" \
-                \"${{AGY_COMPANION_ADDED_PREFIX_CLOUD_CODE:-}}\"; \
+                \"${{ANTIBUDDY_ADDED_PREFIX_CLOUD_CODE:-}}\"; \
                 unset ANTIGRAVITY_RESOLVING_ENVIRONMENT; \
                 . '{}'; \
                 printf 'SCRUB_OUTER=%s|SCRUB_CC=%s\\n' \
@@ -2093,7 +2090,7 @@ fn integration_fs_safe_symlink_and_fifo_wiring_matrix() {
         let xdg = tmp.path().join("xdg");
         let victim = tmp.path().join("victim");
         let data = tmp.path().join("data");
-        let bin = tmp.path().join("agy-companion");
+        let bin = tmp.path().join("antibuddy");
         fs::create_dir_all(&home).unwrap();
         let (xdg_opt, victim_dropin, expected_rc) = match case {
             "dot_config_fish" => {
@@ -2269,13 +2266,11 @@ fn integration_fs_safe_symlink_and_fifo_wiring_matrix() {
             fs::create_dir_all(&victim_dir).unwrap();
             fs::set_permissions(&victim_dir, fs::Permissions::from_mode(0o755)).unwrap();
 
-            let default_data = home.join(".local/share/agy-companion");
+            let default_data = home.join(".local/share/antibuddy");
             let (opts_data_dir, default_override, victim_env, expect_symlink) = match kind {
                 "default_dot_local_symlink" => {
                     symlink(&victim_dir, home.join(".local")).unwrap();
-                    let v_env = victim_dir
-                        .join("share/agy-companion")
-                        .join(ENV_SCRIPT_FILENAME);
+                    let v_env = victim_dir.join("share/antibuddy").join(ENV_SCRIPT_FILENAME);
                     fs::create_dir_all(v_env.parent().unwrap()).unwrap();
                     (None, Some(default_data.as_path()), Some(v_env), true)
                 }
@@ -2299,7 +2294,7 @@ fn integration_fs_safe_symlink_and_fifo_wiring_matrix() {
             let opts = IntegrationOptions {
                 shell: Some(shell),
                 rc_file: None,
-                binary_path: Some(tmp.path().join("agy-companion")),
+                binary_path: Some(tmp.path().join("antibuddy")),
                 data_dir: opts_data_dir,
                 follow_rc_symlink: false,
             };
@@ -2382,13 +2377,7 @@ fn integration_fs_safe_symlink_and_fifo_wiring_matrix() {
             let rc_path = home.join(rc_name);
             let rc_before = format!("{}\n", render_rc_snippet(shell, &env_path).unwrap());
             fs::write(&rc_path, &rc_before).unwrap();
-            let opts = make_opts(
-                shell,
-                None,
-                data_dir,
-                tmp.path().join("agy-companion"),
-                false,
-            );
+            let opts = make_opts(shell, None, data_dir, tmp.path().join("antibuddy"), false);
 
             let (tx, rx) = mpsc::channel();
             let home_c = home.clone();
@@ -2460,7 +2449,7 @@ fn integration_fs_safe_symlink_and_fifo_wiring_matrix() {
             ShellKind::Fish,
             None,
             data_dir,
-            tmp.path().join("agy-companion"),
+            tmp.path().join("antibuddy"),
             false,
         );
         let env = make_env(&home, None, Some("/usr/local/bin/fish"), None);
@@ -2598,11 +2587,11 @@ fn integration_lock_serializes_threads_and_rejects_unsafe_paths() {
         // Symlinked $HOME/.local rejected before touching victim.
         let fake_home = tmp.path().join("fake_home");
         let victim_local = tmp.path().join("victim_local");
-        let victim_default_data = victim_local.join("share/agy-companion");
+        let victim_default_data = victim_local.join("share/antibuddy");
         fs::create_dir_all(&fake_home).unwrap();
         fs::create_dir_all(&victim_default_data).unwrap();
         symlink(&victim_local, fake_home.join(".local")).unwrap();
-        let default_data = fake_home.join(".local/share/agy-companion");
+        let default_data = fake_home.join(".local/share/antibuddy");
         assert!(matches!(
             IntegrationLock::acquire_with_home(&default_data, Some(&fake_home)),
             Err(CoreError::Fs(FsError::SymlinkRejected { .. }))
@@ -2676,7 +2665,7 @@ fn ensure_first_run_launcher_enabled_state_machine_respects_opt_out_symlink_and_
     use crate::config::Config;
 
     let tmp = TempDir::new().unwrap();
-    let bin = tmp.path().join("agy-companion");
+    let bin = tmp.path().join("antibuddy");
     fs::write(&bin, "#!/bin/sh\n").unwrap();
 
     // 1. Fresh None on Unix -> enables RC + env.sh, persists Some(true); second call is no-op.
@@ -2884,7 +2873,7 @@ fn ensure_first_run_launcher_enabled_concurrent_race_executes_once_cleanly() {
     let home = tmp.path().join("race_home");
     let data = tmp.path().join("race_data");
     let cfg_path = tmp.path().join("race_cfg/config.json");
-    let bin = tmp.path().join("agy-companion");
+    let bin = tmp.path().join("antibuddy");
     fs::create_dir_all(&home).unwrap();
     fs::write(&bin, "#!/bin/sh\n").unwrap();
 
@@ -2950,7 +2939,7 @@ fn enable_and_disable_and_persist_validate_config_before_mutating_rc() {
     let home = tmp.path().join("persist_home");
     let data = tmp.path().join("persist_data");
     let cfg_path = tmp.path().join("persist_cfg/config.json");
-    let bin = tmp.path().join("agy-companion");
+    let bin = tmp.path().join("antibuddy");
     fs::create_dir_all(&home).unwrap();
     fs::write(&bin, "#!/bin/sh\n").unwrap();
 

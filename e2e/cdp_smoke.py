@@ -81,8 +81,8 @@ _STRIPPED_CHROME_ENV: tuple[str, ...] = (
     "http_proxy",
     "https_proxy",
     "all_proxy",
-    "AGY_COMPANION_CONFIG",
-    "AGY_COMPANION_UI_HTML",
+    "ANTIBUDDY_CONFIG",
+    "ANTIBUDDY_UI_HTML",
     "GEMINI_API_KEY",
     "GOOGLE_API_KEY",
     "GOOGLE_GEMINI_BASE_URL",
@@ -686,7 +686,7 @@ _MOCK_HOST_HTML = r"""<!doctype html>
 <head>
   <meta charset="UTF-8" />
   <link rel="icon" href="data:," />
-  <title>Antigravity Companion Smoke Host</title>
+  <title>AntiBuddy Smoke Host</title>
   <style>
     html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #1b1c1f; }
     #app-frame { border: 0; width: 100%; height: 100%; display: block; }
@@ -853,7 +853,7 @@ class MockSidecarHostServer:
                 "current_version": version,
                 "latest_version": version,
                 "can_one_click_upgrade": False,
-                "fallback_command": "npx -y agy-companion@latest install",
+                "fallback_command": "npx -y antibuddy@latest install",
                 "checked_at_ms": 1_747_300_000_000,
                 "error": None,
                 "checking": False,

@@ -17,7 +17,7 @@ pub(crate) fn format_install_report<W: Write>(
         return Ok(());
     }
 
-    writeln!(out, "Installed Antigravity Companion v{}", report.version)?;
+    writeln!(out, "Installed AntiBuddy v{}", report.version)?;
     writeln!(out, "  Binary:   {}", report.binary_path.display())?;
     if let Some(ref link) = report.local_bin_symlink {
         writeln!(out, "  Symlink:  {}", link.display())?;
@@ -87,7 +87,7 @@ pub(crate) fn format_install_report<W: Write>(
     } else if cfg!(windows) {
         writeln!(
             out,
-            "Next step: Quit Antigravity completely and launch 'Antigravity (Companion)' from the Start Menu (or run 'agy-companion launch')."
+            "Next step: Quit Antigravity completely and launch 'Antigravity (AntiBuddy)' from the Start Menu (or run 'antibuddy launch')."
         )?;
     } else {
         writeln!(
@@ -118,7 +118,7 @@ pub(crate) fn format_uninstall_report<W: Write>(
     if report.dry_run {
         writeln!(out, "Dry run (no files modified, no processes stopped):")?;
     } else {
-        writeln!(out, "Uninstalled Antigravity Companion")?;
+        writeln!(out, "Uninstalled AntiBuddy")?;
     }
     writeln!(
         out,

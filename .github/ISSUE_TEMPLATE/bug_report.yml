@@ -1,12 +1,12 @@
 name: Bug Report
-description: Report a bug in agy-companion (proxy, Sidecar Web UI, CLI, or Dock/Launcher integration)
+description: Report a bug in AntiBuddy (proxy, Sidecar Web UI, CLI, or Dock/Launcher integration)
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
         > **Security reminder:** NEVER paste real Gemini API keys, OAuth tokens, or private prompts in this form. Use redacted placeholders like `AIza...abcd`.
-        > If you found a security vulnerability, please report it privately via [GitHub Security Advisories](https://github.com/Jacksunwei/agy-companion/security/advisories/new) instead.
+        > If you found a security vulnerability, please report it privately via [GitHub Security Advisories](https://github.com/jhupri/antibuddy/security/advisories/new) instead.
 
   - type: dropdown
     id: surface
@@ -26,9 +26,9 @@ body:
   - type: input
     id: version
     attributes:
-      label: agy-companion Version
-      description: Output of `agy-companion --version` (or commit SHA if built from source)
-      placeholder: "e.g., agy-companion 0.0.3 (or git commit abc1234)"
+      label: AntiBuddy Version
+      description: Output of `antibuddy --version` (or commit SHA if built from source)
+      placeholder: "e.g., antibuddy 0.1.0 (or git commit abc1234)"
     validations:
       required: true
 
@@ -56,8 +56,8 @@ body:
   - type: textarea
     id: doctor_output
     attributes:
-      label: Diagnostics (agy-companion doctor)
-      description: Paste redacted output of `agy-companion doctor` and any relevant proxy/sidecar error lines. Double-check that zero secrets are included.
+      label: Diagnostics (antibuddy doctor)
+      description: Paste redacted output of `antibuddy doctor` and any relevant proxy/sidecar error lines. Double-check that zero secrets are included.
       render: shell
     validations:
       required: false

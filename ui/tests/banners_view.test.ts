@@ -54,7 +54,7 @@ describe("buildBannerNode priority queue & interactions", () => {
     };
   };
 
-  it("Windows !hybrid_active offers one-click Reopen with Companion, manual steps, and a cancellable pending state", () => {
+  it("Windows !hybrid_active offers one-click Reopen with AntiBuddy, manual steps, and a cancellable pending state", () => {
     const { actions, calls } = noopActions();
     const base = loadActiveSnapshot();
     const winIdle: SettingsSnapshot = {
@@ -74,13 +74,13 @@ describe("buildBannerNode priority queue & interactions", () => {
     assert.equal(idle.querySelector("b")?.textContent, "Your enabled models aren't loaded yet");
     assert.equal(
       idle.querySelector(".sub")?.textContent,
-      "This Antigravity window was opened from the taskbar or the regular Antigravity shortcut, which skips Companion.",
+      "This Antigravity window was opened from the taskbar or the regular Antigravity shortcut, which skips AntiBuddy.",
     );
     assert.equal(idle.textContent.includes("Reopen Antigravity via Companion shortcut"), false);
     const buttons = idle.querySelectorAll("button");
     assert.equal(buttons.length, 1);
     const reopenBtn = buttons[0];
-    assert.equal(reopenBtn.textContent, "Reopen with Companion");
+    assert.equal(reopenBtn.textContent, "Reopen with AntiBuddy");
     assert.equal(reopenBtn.className, "btn btn-primary btn-sm");
     assert.equal(reopenBtn.disabled, false);
     reopenBtn.click();
@@ -94,7 +94,7 @@ describe("buildBannerNode priority queue & interactions", () => {
     const steps = details.querySelectorAll("li").map((li) => li.textContent);
     assert.deepEqual(steps, [
       "Fully quit Antigravity \u2014 File \u2192 Exit, or right-click its tray icon \u2192 Quit.",
-      "Open Antigravity (Companion) from the Start Menu.",
+      "Open Antigravity (AntiBuddy) from the Start Menu.",
       "Tip: right-click that shortcut \u2192 Pin to taskbar, and unpin the regular Antigravity icon so this doesn't happen again.",
     ]);
 
@@ -124,7 +124,7 @@ describe("buildBannerNode priority queue & interactions", () => {
     assert.equal(pending.querySelector("b")?.textContent, "Waiting for Antigravity to quit\u2026");
     assert.equal(
       pending.querySelector(".sub")?.textContent,
-      "Quit Antigravity (File \u2192 Exit or tray icon \u2192 Quit). Companion will reopen it with your models automatically.",
+      "Quit Antigravity (File \u2192 Exit or tray icon \u2192 Quit). AntiBuddy will reopen it with your models automatically.",
     );
     assert.equal(pending.querySelector("details"), null);
     const pendingButtons = pending.querySelectorAll("button");
@@ -173,7 +173,7 @@ describe("buildBannerNode priority queue & interactions", () => {
     assert.ok(expired.textContent.includes("Session expired"));
     assert.ok(
       expired.textContent.includes(
-        "Close and reopen the Antigravity Companion panel to reconnect with a fresh session token.",
+        "Close and reopen the AntiBuddy panel to reconnect with a fresh session token.",
       ),
     );
     const reloadBtn = expired.querySelector("button");
@@ -194,7 +194,7 @@ describe("buildBannerNode priority queue & interactions", () => {
     assert.ok(disc);
     assert.equal(disc.className, "banner warn");
     assert.equal(disc.getAttribute("role"), "alert");
-    assert.ok(disc.textContent.includes("Companion sidecar unreachable"));
+    assert.ok(disc.textContent.includes("AntiBuddy sidecar unreachable"));
     const recheckBtn = disc.querySelector("button");
     assert.ok(recheckBtn);
     assert.equal(recheckBtn.textContent, "Re-check");
@@ -225,7 +225,7 @@ describe("buildBannerNode priority queue & interactions", () => {
     ) as unknown as FakeElement;
     assert.ok(errBanner);
     assert.equal(errBanner.getAttribute("role"), "alert");
-    assert.ok(errBanner.textContent.includes("Unable to load companion state"));
+    assert.ok(errBanner.textContent.includes("Unable to load AntiBuddy state"));
     assert.ok(errBanner.textContent.includes("Sidecar timeout"));
     const retryBtn = errBanner.querySelector("button");
     assert.ok(retryBtn);
@@ -298,7 +298,7 @@ describe("buildBannerNode priority queue & interactions", () => {
     assert.ok(
       fallbackNode
         .querySelector("code")
-        ?.textContent.includes('$HOME/.local/share/agy-companion/env.sh'),
+        ?.textContent.includes('$HOME/.local/share/antibuddy/env.sh'),
     );
   });
 
@@ -810,9 +810,9 @@ describe("buildBannerNode priority queue & interactions", () => {
       const winNode = buildBannerNode(busyWinState, actions) as unknown as FakeElement;
       const reopenBtn = winNode
         .querySelectorAll("button")
-        .find((b) => b.textContent === "Reopen with Companion");
-      assert.ok(reopenBtn, `${flag}: expected Reopen with Companion button`);
-      assert.equal(reopenBtn.disabled, true, `${flag} must disable Reopen with Companion`);
+        .find((b) => b.textContent === "Reopen with AntiBuddy");
+      assert.ok(reopenBtn, `${flag}: expected Reopen with AntiBuddy button`);
+      assert.equal(reopenBtn.disabled, true, `${flag} must disable Reopen with AntiBuddy`);
     }
   });
 });

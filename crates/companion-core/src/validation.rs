@@ -6,7 +6,7 @@ use url::{Host, Url};
 
 use crate::config::{CoreError, DEFAULT_CLOUDCODE_UPSTREAM_URL, LoopbackHost};
 
-pub const PROXY_PLACEHOLDER_API_KEY: &str = "agy-companion-local";
+pub const PROXY_PLACEHOLDER_API_KEY: &str = "antibuddy-local";
 pub const MAX_CSRF_TOKEN_BYTES: usize = 512;
 
 /// Validated, non-empty, header-safe Antigravity Language Server CSRF token.
@@ -187,7 +187,7 @@ fn format_loopback_url(host: &str, port: u16, path: &str) -> String {
 }
 
 /// Returns `true` when `key` (ignoring surrounding whitespace) equals the
-/// internal local-proxy placeholder sentinel (`"agy-companion-local"`).
+/// internal local-proxy placeholder sentinel (`"antibuddy-local"`).
 pub fn is_placeholder_api_key(key: &str) -> bool {
     key.trim() == PROXY_PLACEHOLDER_API_KEY
 }
@@ -249,7 +249,7 @@ impl ApiKey {
     }
 
     /// Disk/config loader parser with S2 quarantine parity:
-    /// - Control chars (including `\tagy-companion-local\n`), non-ASCII, internal spaces -> `Err(CoreError::InvalidApiKey)`.
+    /// - Control chars (including `\tantibuddy-local\n`), non-ASCII, internal spaces -> `Err(CoreError::InvalidApiKey)`.
     /// - Empty, ASCII spaces only, or syntactically valid `PROXY_PLACEHOLDER_API_KEY` -> `Ok(None)`.
     /// - Valid key -> `Ok(Some(Self))`.
     pub fn parse_from_disk(raw: &str) -> Result<Option<Self>, CoreError> {
@@ -290,7 +290,7 @@ impl<'de> Deserialize<'de> for ApiKey {
 }
 
 /// Custom serde deserializer for `Option<ApiKey>` on disk:
-/// normalizes `null`, `""`, `"   "`, and `"agy-companion-local"` (with optional ASCII spaces)
+/// normalizes `null`, `""`, `"   "`, and `"antibuddy-local"` (with optional ASCII spaces)
 /// to `None`, while rejecting control chars, non-ASCII, and internal spaces without echoing input.
 pub fn deserialize_optional_api_key<'de, D>(deserializer: D) -> Result<Option<ApiKey>, D::Error>
 where
@@ -697,7 +697,7 @@ mod tests {
         assert_eq!(format!("{short:?}"), "ApiKey(\"****\")");
 
         // Strict rejects placeholder with dedicated PlaceholderApiKey containing "placeholder"
-        for placeholder in [PROXY_PLACEHOLDER_API_KEY, "  agy-companion-local  "] {
+        for placeholder in [PROXY_PLACEHOLDER_API_KEY, "  antibuddy-local  "] {
             let err = ApiKey::parse_strict(placeholder).expect_err("placeholder must fail strict");
             assert!(matches!(err, CoreError::PlaceholderApiKey));
             assert!(err.to_string().to_lowercase().contains("placeholder"));
@@ -725,9 +725,9 @@ mod tests {
             "AIzaSy\u{0085}Key1234",
             "\tAIzaSyKey1234",
             "AIzaSyKey1234\t",
-            "\tagy-companion-local\n",
-            "agy-companion-local\r\n",
-            "agy-companion-local\u{00A0}",
+            "\tantibuddy-local\n",
+            "antibuddy-local\r\n",
+            "antibuddy-local\u{00A0}",
         ] {
             let strict_err = ApiKey::parse_strict(bad).expect_err("strict must reject");
             assert!(matches!(strict_err, CoreError::InvalidApiKey));
@@ -746,12 +746,7 @@ mod tests {
         }
 
         // Disk loader normalizes blank, spaces, and clean placeholder to Ok(None)
-        for none_case in [
-            "",
-            "   ",
-            PROXY_PLACEHOLDER_API_KEY,
-            "  agy-companion-local  ",
-        ] {
+        for none_case in ["", "   ", PROXY_PLACEHOLDER_API_KEY, "  antibuddy-local  "] {
             assert_eq!(ApiKey::parse_from_disk(none_case).expect("disk ok"), None);
             assert_eq!(validate_api_key_str(none_case).expect("validate ok"), None);
         }
@@ -762,7 +757,7 @@ mod tests {
             #[serde(default, deserialize_with = "deserialize_optional_api_key")]
             api_key: Option<ApiKey>,
         }
-        let w: Wrapper = serde_json::from_str(r#"{"api_key":"agy-companion-local"}"#).unwrap();
+        let w: Wrapper = serde_json::from_str(r#"{"api_key":"antibuddy-local"}"#).unwrap();
         assert_eq!(w.api_key, None);
         let w2: Wrapper = serde_json::from_str(r#"{"api_key":"  AIzaSyTest123456  "}"#).unwrap();
         assert_eq!(
@@ -1026,14 +1021,14 @@ mod tests {
     #[test]
     fn placeholder_api_key_predicate_positive_and_negative_cases() {
         assert!(is_placeholder_api_key(PROXY_PLACEHOLDER_API_KEY));
-        assert!(is_placeholder_api_key("  agy-companion-local  "));
-        assert!(is_placeholder_api_key("\tagy-companion-local\n"));
+        assert!(is_placeholder_api_key("  antibuddy-local  "));
+        assert!(is_placeholder_api_key("\tantibuddy-local\n"));
 
         for non_placeholder in [
             "",
             "   ",
-            "agy-companion-local-2",
-            "AGY-COMPANION-LOCAL",
+            "antibuddy-local-2",
+            "ANTIBUDDY-LOCAL",
             "AIzaSyRealKeyTest1234",
         ] {
             assert!(

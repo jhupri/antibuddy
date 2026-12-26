@@ -25,8 +25,8 @@ fn install_and_uninstall_full_isolated_lifecycle_respects_symlink_guard_dry_run_
     fs::create_dir_all(&plugins_dir).expect("mkdir plugins");
 
     // Pre-write an isolated config with an ephemeral free port so we never touch default 24141.
-    let cfg_path = xdg_config.join("agy-companion").join("config.json");
-    let usage_dir = xdg_data.join("agy-companion").join("usage");
+    let cfg_path = xdg_config.join("antibuddy").join("config.json");
+    let usage_dir = xdg_data.join("antibuddy").join("usage");
     fs::create_dir_all(&usage_dir).expect("mkdir usage");
     fs::write(usage_dir.join("usage.db"), b"SQLite format 3\0").expect("write usage db");
     fs::write(usage_dir.join("usage.db-wal"), b"wal-canary").expect("write usage wal");
@@ -53,7 +53,7 @@ fn install_and_uninstall_full_isolated_lifecycle_respects_symlink_guard_dry_run_
     let dev_target = temp.path().join("dev_plugin");
     fs::create_dir_all(&dev_target).expect("mkdir dev target");
     fs::write(dev_target.join("sentinel.txt"), "DEV_TARGET\n").expect("write sentinel");
-    let plugin_link = plugins_dir.join("agy-companion");
+    let plugin_link = plugins_dir.join("antibuddy");
     symlink(&dev_target, &plugin_link).expect("symlink");
 
     let blocked = isolated_cli_command(&home)
@@ -108,8 +108,8 @@ fn install_and_uninstall_full_isolated_lifecycle_respects_symlink_guard_dry_run_
     assert_eq!(install_json["ok"], true);
     assert!(dev_target.join("sentinel.txt").is_file());
     assert!(plugin_link.join("plugin.json").is_file());
-    assert!(xdg_data.join("agy-companion/bin/agy-companion").is_file());
-    assert!(xdg_data.join("agy-companion/env.sh").is_file());
+    assert!(xdg_data.join("antibuddy/bin/antibuddy").is_file());
+    assert!(xdg_data.join("antibuddy/env.sh").is_file());
     assert!(home.join(".zlogin").is_file());
 
     // 2. --dry-run uninstall mutates nothing.
@@ -160,8 +160,8 @@ fn install_and_uninstall_full_isolated_lifecycle_respects_symlink_guard_dry_run_
         "auth/ must be listed in preserved_paths: {preserved:?}"
     );
     assert!(!plugin_link.exists());
-    assert!(!xdg_data.join("agy-companion/bin/agy-companion").exists());
-    assert!(!xdg_data.join("agy-companion/env.sh").exists());
+    assert!(!xdg_data.join("antibuddy/bin/antibuddy").exists());
+    assert!(!xdg_data.join("antibuddy/env.sh").exists());
     assert!(!home.join(".zlogin").exists());
     assert!(cfg_path.is_file(), "config.json preserved without --purge");
     assert!(
@@ -171,7 +171,7 @@ fn install_and_uninstall_full_isolated_lifecycle_respects_symlink_guard_dry_run_
     assert!(usage_dir.is_dir(), "usage/ preserved without --purge");
     assert_eq!(fs::read_to_string(&agy_cfg).unwrap(), "{\"keep\":true}\n");
 
-    // 4. --purge removes config.json, auth/, empty agy-companion config dir, and usage/, leaving ~/.gemini/config/config.json untouched.
+    // 4. --purge removes config.json, auth/, empty antibuddy config dir, and usage/, leaving ~/.gemini/config/config.json untouched.
     let purged = isolated_cli_command(&home)
         .env("XDG_CONFIG_HOME", &xdg_config)
         .env("XDG_DATA_HOME", &xdg_data)
@@ -197,7 +197,7 @@ fn install_and_uninstall_full_isolated_lifecycle_respects_symlink_guard_dry_run_
     assert!(!cfg_path.exists());
     assert!(!auth_file.exists());
     assert!(!auth_dir.exists());
-    assert!(!xdg_config.join("agy-companion").exists());
+    assert!(!xdg_config.join("antibuddy").exists());
     assert!(!usage_dir.exists());
     assert_eq!(fs::read_to_string(&agy_cfg).unwrap(), "{\"keep\":true}\n");
 }
@@ -215,7 +215,7 @@ fn install_step1_failure_does_not_create_default_gemini_plugins_dir() {
     fs::create_dir_all(&home).expect("mkdir home");
     fs::create_dir_all(&xdg_config).expect("mkdir xdg_config");
     fs::create_dir_all(&victim_cfg_dir).expect("mkdir victim_cfg_dir");
-    symlink(&victim_cfg_dir, xdg_config.join("agy-companion")).expect("symlink config dir");
+    symlink(&victim_cfg_dir, xdg_config.join("antibuddy")).expect("symlink config dir");
 
     assert!(
         !home.join(".gemini").exists(),
@@ -260,7 +260,7 @@ fn install_step1_symlinked_bin_dir_does_not_create_default_gemini_plugins_dir() 
         let home = temp.path().join("home");
         let xdg_config = temp.path().join("xdg_config");
         let xdg_data = temp.path().join("xdg_data");
-        let data_dir = xdg_data.join("agy-companion");
+        let data_dir = xdg_data.join("antibuddy");
         fs::create_dir_all(&home).expect("mkdir home");
         fs::create_dir_all(&data_dir).expect("mkdir data_dir");
 
@@ -325,11 +325,11 @@ fn install_step1_unsafe_leaf_env_sh_fails_before_creating_dirs_unless_fish_or_no
         let home = temp.path().join("home");
         let xdg_config = temp.path().join("xdg_config");
         let xdg_data = temp.path().join("xdg_data");
-        let data_dir = xdg_data.join("agy-companion");
+        let data_dir = xdg_data.join("antibuddy");
         fs::create_dir_all(&home).expect("mkdir home");
         fs::create_dir_all(&data_dir).expect("mkdir data_dir");
 
-        let cfg_path = xdg_config.join("agy-companion").join("config.json");
+        let cfg_path = xdg_config.join("antibuddy").join("config.json");
         let cfg = config_with_port(free_loopback_port());
         cfg.save_secure(&cfg_path).expect("save config");
 
@@ -406,11 +406,11 @@ fn install_step1_unsafe_leaf_env_sh_fails_before_creating_dirs_unless_fish_or_no
         let home = temp.path().join("home");
         let xdg_config = temp.path().join("xdg_config");
         let xdg_data = temp.path().join("xdg_data");
-        let data_dir = xdg_data.join("agy-companion");
+        let data_dir = xdg_data.join("antibuddy");
         fs::create_dir_all(&home).expect("mkdir home");
         fs::create_dir_all(&data_dir).expect("mkdir data_dir");
 
-        let cfg_path = xdg_config.join("agy-companion").join("config.json");
+        let cfg_path = xdg_config.join("antibuddy").join("config.json");
         let cfg = config_with_port(free_loopback_port());
         cfg.save_secure(&cfg_path).expect("save config");
 
@@ -446,10 +446,10 @@ fn install_step1_unsafe_leaf_env_sh_fails_before_creating_dirs_unless_fish_or_no
         let rep: Value = serde_json::from_slice(&out.stdout).expect("parse install json");
         assert_eq!(rep["ok"], true);
         assert!(
-            home.join(".gemini/config/plugins/agy-companion/plugin.json")
+            home.join(".gemini/config/plugins/antibuddy/plugin.json")
                 .is_file()
         );
-        assert!(data_dir.join("bin/agy-companion").is_file());
+        assert!(data_dir.join("bin/antibuddy").is_file());
         assert_eq!(
             fs::read_to_string(&victim_env).expect("read victim"),
             sentinel,
@@ -468,12 +468,12 @@ fn install_and_uninstall_respect_explicit_config_flag_and_fail_closed_on_invalid
     fs::create_dir_all(&home).expect("mkdir home");
 
     // Seed default XDG config with a different port so we prove --config overrides XDG.
-    let default_cfg_path = xdg_config.join("agy-companion").join("config.json");
+    let default_cfg_path = xdg_config.join("antibuddy").join("config.json");
     config_with_port(free_loopback_port())
         .save_secure(&default_cfg_path)
         .expect("save default xdg config");
 
-    // Custom config in a non-`agy-companion` directory with a distinct port.
+    // Custom config in a non-`antibuddy` directory with a distinct port.
     let custom_dir = temp.path().join("custom_cfg_dir");
     fs::create_dir_all(&custom_dir).expect("mkdir custom dir");
     let keep_sibling = custom_dir.join("keep.txt");
@@ -568,7 +568,7 @@ fn install_and_uninstall_respect_explicit_config_flag_and_fail_closed_on_invalid
     );
 
     // 4. `uninstall --config <custom_cfg> --purge` removes custom_cfg, keeps default XDG config,
-    //    and NEVER removes the non-`agy-companion` custom parent directory.
+    //    and NEVER removes the non-`antibuddy` custom parent directory.
     let uninstall_purge = isolated_cli_command(&home)
         .env("XDG_CONFIG_HOME", &xdg_config)
         .env("XDG_DATA_HOME", &xdg_data)
@@ -597,7 +597,7 @@ fn install_and_uninstall_respect_explicit_config_flag_and_fail_closed_on_invalid
     );
     assert!(
         custom_dir.is_dir() && keep_sibling.is_file(),
-        "non-agy-companion parent directory must never be deleted"
+        "non-antibuddy parent directory must never be deleted"
     );
     let purged = purge_rep["purged_paths"].as_array().expect("purged_paths");
     assert!(
@@ -719,7 +719,7 @@ fn install_persists_launcher_auto_start_and_uninstall_purge_removes_integration_
     let loaded_opt_out = companion_core::Config::load_or_default(&cfg_opt_out).unwrap();
     assert_eq!(loaded_opt_out.launcher_auto_start, Some(false));
     let lock_path = xdg_data
-        .join("agy-companion")
+        .join("antibuddy")
         .join(companion_core::INTEGRATION_LOCK_FILENAME);
     assert!(lock_path.is_file(), "integration.lock must exist");
 
@@ -782,7 +782,7 @@ fn install_persists_launcher_auto_start_and_uninstall_purge_removes_integration_
         "uninstall --purge must remove integration.lock"
     );
     assert!(
-        !xdg_data.join("agy-companion").exists(),
+        !xdg_data.join("antibuddy").exists(),
         "empty data_dir must be removed cleanly after integration.lock is purged"
     );
 }
@@ -806,15 +806,15 @@ async fn install_same_version_replaces_proxy_on_binary_change_or_relocated_pid_a
     fs::create_dir_all(&capture_dir).expect("mkdir capture");
 
     let port = free_loopback_port();
-    let cfg_path = xdg_config.join("agy-companion").join("config.json");
+    let cfg_path = xdg_config.join("antibuddy").join("config.json");
     let mut cfg = config_with_port(port);
-    let data_dir = xdg_data.join("agy-companion");
+    let data_dir = xdg_data.join("antibuddy");
     cfg.usage_dir = Some(data_dir.join("usage"));
     cfg.save_secure(&cfg_path).expect("save config");
 
     let pid_path = data_dir.join(PROXY_PID_FILENAME);
     let _pid_guard = DetachedPidFileGuard::new(pid_path.clone());
-    let stable_bin = data_dir.join("bin").join("agy-companion");
+    let stable_bin = data_dir.join("bin").join("antibuddy");
 
     struct InstallPaths<'a> {
         home: &'a std::path::Path,
@@ -914,7 +914,7 @@ async fn install_same_version_replaces_proxy_on_binary_change_or_relocated_pid_a
     );
 
     // 3. Atomically mutating stable_bin bytes on disk triggers same-version proxy replacement.
-    let mutated_tmp = data_dir.join("bin").join(".agy-companion.mutated");
+    let mutated_tmp = data_dir.join("bin").join(".antibuddy.mutated");
     fs::write(&mutated_tmp, b"mutated-stale-binary-bytes").expect("write mutated tmp");
     fs::rename(&mutated_tmp, &stable_bin).expect("atomic mutate stable_bin");
     let rep3 = run_install(&install_paths, "install_bytes_changed", &[]).await;
@@ -984,17 +984,17 @@ fn install_channel_precedence_persistence_and_output_contract() {
     fs::create_dir_all(&home).expect("mkdir home");
     fs::create_dir_all(&plugins_dir).expect("mkdir plugins");
 
-    let cfg_path = xdg_config.join("agy-companion").join("config.json");
+    let cfg_path = xdg_config.join("antibuddy").join("config.json");
     let cfg = config_with_port(free_loopback_port());
     cfg.save_secure(&cfg_path).expect("save config");
-    let state_path = update_state_path(&xdg_data.join("agy-companion"));
+    let state_path = update_state_path(&xdg_data.join("antibuddy"));
 
     // 1. Fresh cargo-target binary defaults via runtime inference to `local` (human output prints
     //    `  Channel:  local` and persists update-state.json).
     let out_default = isolated_cli_command(&home)
         .env("XDG_CONFIG_HOME", &xdg_config)
         .env("XDG_DATA_HOME", &xdg_data)
-        .env_remove("AGY_COMPANION_INSTALL_CHANNEL")
+        .env_remove("ANTIBUDDY_INSTALL_CHANNEL")
         .env_remove("VIRTUAL_ENV")
         .args([
             "install",
@@ -1025,7 +1025,7 @@ fn install_channel_precedence_persistence_and_output_contract() {
     let out_flag = isolated_cli_command(&home)
         .env("XDG_CONFIG_HOME", &xdg_config)
         .env("XDG_DATA_HOME", &xdg_data)
-        .env("AGY_COMPANION_INSTALL_CHANNEL", "npx")
+        .env("ANTIBUDDY_INSTALL_CHANNEL", "npx")
         .env_remove("VIRTUAL_ENV")
         .args([
             "install",
@@ -1074,7 +1074,7 @@ fn install_channel_precedence_persistence_and_output_contract() {
     let out_preserve = isolated_cli_command(&home)
         .env("XDG_CONFIG_HOME", &xdg_config)
         .env("XDG_DATA_HOME", &xdg_data)
-        .env("AGY_COMPANION_INSTALL_CHANNEL", "invalid-channel")
+        .env("ANTIBUDDY_INSTALL_CHANNEL", "invalid-channel")
         .env_remove("VIRTUAL_ENV")
         .args([
             "install",
@@ -1094,12 +1094,12 @@ fn install_channel_precedence_persistence_and_output_contract() {
         .expect("state exists");
     assert_eq!(after_preserve, seeded);
 
-    // 4. Switching channel via AGY_COMPANION_INSTALL_CHANNEL=NPX clears checked_at_ms/latest_version/etag
+    // 4. Switching channel via ANTIBUDDY_INSTALL_CHANNEL=NPX clears checked_at_ms/latest_version/etag
     //    but keeps last_upgrade.
     let out_env_switch = isolated_cli_command(&home)
         .env("XDG_CONFIG_HOME", &xdg_config)
         .env("XDG_DATA_HOME", &xdg_data)
-        .env("AGY_COMPANION_INSTALL_CHANNEL", "NPX")
+        .env("ANTIBUDDY_INSTALL_CHANNEL", "NPX")
         .env_remove("VIRTUAL_ENV")
         .args([
             "install",
@@ -1153,7 +1153,7 @@ fn install_channel_precedence_persistence_and_output_contract() {
     let out_recover = isolated_cli_command(&home)
         .env("XDG_CONFIG_HOME", &xdg_config)
         .env("XDG_DATA_HOME", &xdg_data)
-        .env_remove("AGY_COMPANION_INSTALL_CHANNEL")
+        .env_remove("ANTIBUDDY_INSTALL_CHANNEL")
         .env_remove("VIRTUAL_ENV")
         .args([
             "install",
@@ -1198,7 +1198,7 @@ fn windows_install_upgrade_ordering_and_uninstall_continuation_under_handle_lock
 
     let xdg_config = home.join("xdg-config");
     let xdg_data = home.join("xdg-data");
-    let cfg_path = xdg_config.join("agy-companion").join("config.json");
+    let cfg_path = xdg_config.join("antibuddy").join("config.json");
     config_with_port(free_loopback_port())
         .save_secure(&cfg_path)
         .expect("save isolated config");
@@ -1226,10 +1226,10 @@ fn windows_install_upgrade_ordering_and_uninstall_continuation_under_handle_lock
     let fresh_json: Value = serde_json::from_slice(&fresh_out.stdout).expect("parse fresh JSON");
     assert_eq!(fresh_json["ok"], true);
 
-    let plugin_target = plugins_dir.join("agy-companion");
+    let plugin_target = plugins_dir.join("antibuddy");
     let plugin_json_path = plugin_target.join("plugin.json");
-    let bin_dir = xdg_data.join("agy-companion").join("bin");
-    let stable_bin = bin_dir.join("agy-companion.exe");
+    let bin_dir = xdg_data.join("antibuddy").join("bin");
+    let stable_bin = bin_dir.join("antibuddy.exe");
     let version_file = bin_dir.join(".version");
     assert!(plugin_json_path.is_file(), "plugin.json must be installed");
     assert!(stable_bin.is_file(), "stable_bin must be installed");
@@ -1297,7 +1297,7 @@ fn windows_install_upgrade_ordering_and_uninstall_continuation_under_handle_lock
         assert_eq!(
             fs::read(&stable_bin).expect("read stable_bin after failed upgrade"),
             sentinel_exe,
-            "Decision 5: bin/agy-companion.exe must NOT be overwritten when plugin upgrade fails"
+            "Decision 5: bin/antibuddy.exe must NOT be overwritten when plugin upgrade fails"
         );
     }
 

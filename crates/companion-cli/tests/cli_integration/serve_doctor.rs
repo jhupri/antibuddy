@@ -18,7 +18,7 @@ use crate::common::{
 };
 
 #[test]
-fn binary_version_prints_agy_companion_version() {
+fn binary_version_prints_antibuddy_version() {
     let temp = TempDir::new().expect("tempdir");
     let output = isolated_cli_command(temp.path())
         .arg("--version")
@@ -27,7 +27,7 @@ fn binary_version_prints_agy_companion_version() {
     assert!(output.status.success());
     assert_eq!(
         String::from_utf8_lossy(&output.stdout).trim(),
-        format!("agy-companion {}", env!("CARGO_PKG_VERSION"))
+        format!("antibuddy {}", env!("CARGO_PKG_VERSION"))
     );
     assert!(output.stderr.is_empty());
 }
@@ -401,41 +401,32 @@ fn models_json_flag_emits_valid_custom_models_config_for_custom_port() {
         models[0]["modelName"],
         "gemini-api://http://127.0.0.1:5252/models/gemini--gemini-3.8-flash"
     );
-    assert_eq!(
-        models[0]["label"],
-        "Antigravity Companion (gemini-3.8-flash)"
-    );
+    assert_eq!(models[0]["label"], "AntiBuddy (gemini-3.8-flash)");
     assert_eq!(
         models[1]["modelName"],
         "gemini-api://http://127.0.0.1:5252/models/gemini--gemini-4-carbon"
     );
-    assert_eq!(
-        models[1]["label"],
-        "Antigravity Companion (gemini-4-carbon)"
-    );
+    assert_eq!(models[1]["label"], "AntiBuddy (gemini-4-carbon)");
     assert_eq!(
         models[2]["modelName"],
         "gemini-api://http://127.0.0.1:5252/models/gemini--gemini-4-neon"
     );
-    assert_eq!(models[2]["label"], "Antigravity Companion (gemini-4-neon)");
+    assert_eq!(models[2]["label"], "AntiBuddy (gemini-4-neon)");
     assert_eq!(
         models[3]["modelName"],
         "gemini-api://http://127.0.0.1:5252/models/gemini--gemini-helium"
     );
-    assert_eq!(models[3]["label"], "Antigravity Companion (gemini-helium)");
+    assert_eq!(models[3]["label"], "AntiBuddy (gemini-helium)");
     assert_eq!(
         models[4]["modelName"],
         "gemini-api://http://127.0.0.1:5252/models/gemini--gemini-4-hydrogen"
     );
-    assert_eq!(
-        models[4]["label"],
-        "Antigravity Companion (gemini-4-hydrogen)"
-    );
+    assert_eq!(models[4]["label"], "AntiBuddy (gemini-4-hydrogen)");
     assert_eq!(
         models[5]["modelName"],
         "gemini-api://http://127.0.0.1:5252/models/gemini--gemini-4-argon"
     );
-    assert_eq!(models[5]["label"], "Antigravity Companion (gemini-4-argon)");
+    assert_eq!(models[5]["label"], "AntiBuddy (gemini-4-argon)");
     assert!(!stdout.contains("AIzaSyModelsSecret4444"));
     assert!(!stderr.contains("AIzaSyModelsSecret4444"));
 
@@ -457,10 +448,10 @@ fn config_env_precedence_and_eager_path_traversal_rejection() {
     cfg.providers.gemini.default_model = "gemini-3.9-pro".to_string();
     cfg.save_secure(&env_cfg).expect("save env_cfg");
 
-    // AGY_COMPANION_CONFIG is honored when --config is omitted
+    // ANTIBUDDY_CONFIG is honored when --config is omitted
     let out = isolated_cli_command(temp.path())
         .args(["models", "--json"])
-        .env("AGY_COMPANION_CONFIG", &env_cfg)
+        .env("ANTIBUDDY_CONFIG", &env_cfg)
         .output()
         .expect("run models with env config");
     assert_eq!(out.status.code(), Some(0));
@@ -471,14 +462,14 @@ fn config_env_precedence_and_eager_path_traversal_rejection() {
         "gemini-api://http://127.0.0.1:5353/models/gemini--gemini-3.9-pro"
     );
 
-    // Explicit --config overrides even an invalid AGY_COMPANION_CONFIG
+    // Explicit --config overrides even an invalid ANTIBUDDY_CONFIG
     let cli_cfg = temp.path().join("cli_config.json");
     let cfg2 = config_with_port(5454);
     cfg2.save_secure(&cli_cfg).expect("save cli_cfg");
     let out = isolated_cli_command(temp.path())
         .args(["models", "--json", "--config"])
         .arg(&cli_cfg)
-        .env("AGY_COMPANION_CONFIG", "../invalid-env-path.json")
+        .env("ANTIBUDDY_CONFIG", "../invalid-env-path.json")
         .output()
         .expect("run models with --config override");
     assert_eq!(out.status.code(), Some(0));
@@ -569,7 +560,7 @@ async fn doctor_rejects_trailing_slash_and_dot_suffix_symlinks_via_flag_and_env(
                 let mut cmd = isolated_tokio_cli_command(temp.path());
                 cmd.arg("doctor");
                 if use_env {
-                    cmd.env("AGY_COMPANION_CONFIG", path);
+                    cmd.env("ANTIBUDDY_CONFIG", path);
                 } else {
                     cmd.arg("--config").arg(path);
                 }
@@ -584,7 +575,7 @@ async fn doctor_rejects_trailing_slash_and_dot_suffix_symlinks_via_flag_and_env(
                 let mode_desc = format!(
                     "{label} via {} ({})",
                     if use_env {
-                        "AGY_COMPANION_CONFIG"
+                        "ANTIBUDDY_CONFIG"
                     } else {
                         "--config"
                     },
@@ -706,7 +697,7 @@ async fn serve_writes_0600_proxy_pid_and_proxy_log_in_isolated_dir_and_cleans_pi
 
     let log_text = fs::read_to_string(&log_path).expect("read proxy.log");
     assert!(
-        log_text.contains("agy-companion proxy listening"),
+        log_text.contains("antibuddy proxy listening"),
         "proxy.log missing startup line: {log_text}"
     );
     assert!(!log_text.contains("AIzaSyPidLogSecret12345"));
@@ -1003,7 +994,7 @@ fn doctor_offline_update_status_reports_channel_and_cached_update() {
 
     // 2. Cached newer stable version on uvx -> non-critical Warn (exit 0 unaffected) + uvx fallback
     //    command + checked age + auto-check status + last_check_error.
-    let state_path = update_state_path(&xdg_data.join("agy-companion"));
+    let state_path = update_state_path(&xdg_data.join("antibuddy"));
     save_update_state(
         &state_path,
         &UpdateState {
@@ -1023,7 +1014,7 @@ fn doctor_offline_update_status_reports_channel_and_cached_update() {
     assert!(msg_avail.contains("checked "), "{msg_avail}");
     assert!(msg_avail.contains("99.0.0"), "{msg_avail}");
     assert!(
-        msg_avail.contains("uvx --refresh agy-companion install"),
+        msg_avail.contains("uvx --refresh antibuddy install"),
         "{msg_avail}"
     );
     assert!(
@@ -1227,22 +1218,22 @@ fn models_json_emits_canonical_or_and_ocgo_routing_slugs_with_bare_labels() {
 
     assert!(pairs.contains(&(
         "gemini-api://http://127.0.0.1:5252/models/gemini--gemini-helium",
-        "Antigravity Companion (gemini-helium)",
+        "AntiBuddy (gemini-helium)",
     )));
     assert!(pairs.contains(&(
         "gemini-api://http://127.0.0.1:5252/models/gemini--gemini-4-hydrogen",
-        "Antigravity Companion (gemini-4-hydrogen)",
+        "AntiBuddy (gemini-4-hydrogen)",
     )));
     assert!(pairs.contains(&(
         "gemini-api://http://127.0.0.1:5252/models/or--anthropic~sclaude-sonnet-5.5",
-        "Antigravity Companion (anthropic/claude-sonnet-5.5)",
+        "AntiBuddy (anthropic/claude-sonnet-5.5)",
     )));
     assert!(pairs.contains(&(
         "gemini-api://http://127.0.0.1:5252/models/ocgo--deepseek-v4.1-flash",
-        "Antigravity Companion (deepseek-v4.1-flash)",
+        "AntiBuddy (deepseek-v4.1-flash)",
     )));
     assert!(pairs.contains(&(
         "gemini-api://http://127.0.0.1:5252/models/ocgo--qwen4-max",
-        "Antigravity Companion (qwen4-max)",
+        "AntiBuddy (qwen4-max)",
     )));
 }

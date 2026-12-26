@@ -142,8 +142,8 @@
     "hybrid_active": true,
     "shell": "zsh",
     "rc_path": "/Users/dev/.zlogin",
-    "env_script_path": "/Users/dev/.local/share/agy-companion/env.sh",
-    "binary_path": "/Users/dev/.local/share/agy-companion/bin/agy-companion",
+    "env_script_path": "/Users/dev/.local/share/antibuddy/env.sh",
+    "binary_path": "/Users/dev/.local/share/antibuddy/bin/antibuddy",
     "symlink_target": null,
     "manual_snippet": null,
     "message": null

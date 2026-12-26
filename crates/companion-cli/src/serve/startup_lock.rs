@@ -86,7 +86,7 @@ where
                 tracing::info!(
                     addr = %listen_addr,
                     version = %health.version,
-                    "matching-version agy-companion proxy already occupies port after startup lock timeout; exiting cleanly"
+                    "matching-version antibuddy proxy already occupies port after startup lock timeout; exiting cleanly"
                 );
                 return Ok(StartupLockOutcome::ExitClean);
             }

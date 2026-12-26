@@ -1,4 +1,4 @@
-"""Python helper for locating the native ``agy-companion`` binary."""
+"""Python helper for locating the native ``antibuddy`` binary."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import sys
 import sysconfig
 from pathlib import Path
 
-BINARY_NAME = "agy-companion"
+BINARY_NAME = "antibuddy"
 __all__ = ["BINARY_NAME", "find_binary"]
 
 
@@ -76,23 +76,23 @@ def _candidate_scripts_dirs() -> list[Path]:
 
 
 def find_binary() -> Path | None:
-    """Locate the native ``agy-companion`` executable without spawning a shell.
+    """Locate the native ``antibuddy`` executable without spawning a shell.
 
     Resolution order:
-    1. ``AGY_COMPANION_BIN`` environment variable (if set, non-empty, an
+    1. ``ANTIBUDDY_BIN`` environment variable (if set, non-empty, an
        absolute path without ``..`` traversal components, and an executable
        regular file; relative, non-executable, or traversal values are
        ignored and fall through).
     2. Bundled binary adjacent to this package directory.
     3. Installed wheel scripts directories (``sysconfig.get_path("scripts")``,
        user-scheme scripts, and the active Python executable directory).
-    4. ``PATH`` lookup via ``shutil.which("agy-companion")``.
+    4. ``PATH`` lookup via ``shutil.which("antibuddy")``.
 
     Every non-``None`` return value is guaranteed to be an absolute ``Path``
     pointing to an existing executable regular file. Returns ``None`` if no
     executable binary is found.
     """
-    env_override = os.environ.get("AGY_COMPANION_BIN")
+    env_override = os.environ.get("ANTIBUDDY_BIN")
     if env_override is not None:
         stripped = env_override.strip()
         if stripped and "\x00" not in env_override:

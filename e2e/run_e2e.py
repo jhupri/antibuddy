@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Opaque-box intent-named parallel E2E test runner for agy-companion (pure Python 3 stdlib).
+"""Opaque-box intent-named parallel E2E test runner for antibuddy (pure Python 3 stdlib).
 
 Usage:
   python3 -B e2e/run_e2e.py --suite cuj|boundary|shims|ui-smoke|all
@@ -220,7 +220,7 @@ def build_counts(tests: list[DiscoveredTest]) -> tuple[dict[str, int], dict[str,
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="run_e2e.py",
-        description="Run opaque-box intent-named E2E tests for agy-companion (pure Python 3 stdlib).",
+        description="Run opaque-box intent-named E2E tests for antibuddy (pure Python 3 stdlib).",
     )
     selector = parser.add_mutually_exclusive_group()
     selector.add_argument(
@@ -246,7 +246,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--binary",
         type=str,
         default=None,
-        help="Path to agy-companion executable (overrides AGY_COMPANION_E2E_BIN and default).",
+        help="Path to antibuddy executable (overrides ANTIBUDDY_E2E_BIN and default).",
     )
     parser.add_argument(
         "--repo-root",
@@ -257,12 +257,12 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--self-test",
         action="store_true",
-        help="Run pure-Python harness self-test guardrails (no agy-companion binary required).",
+        help="Run pure-Python harness self-test guardrails (no antibuddy binary required).",
     )
     parser.add_argument(
         "--list",
         action="store_true",
-        help="List matching tests without executing them or requiring agy-companion.",
+        help="List matching tests without executing them or requiring antibuddy.",
     )
     parser.add_argument(
         "--filter",
@@ -575,14 +575,14 @@ def main(argv: list[str] | None = None) -> int:
     if needs_binary:
         binary_path = harness.resolve_binary(args.binary, repo_root)
         if not (binary_path.is_file() and os.access(binary_path, os.X_OK)):
-            default_bin = repo_root / "target" / "debug" / "agy-companion"
-            env_bin = os.environ.get("AGY_COMPANION_E2E_BIN", "(unset)")
+            default_bin = repo_root / "target" / "debug" / "antibuddy"
+            env_bin = os.environ.get("ANTIBUDDY_E2E_BIN", "(unset)")
             print(
-                "ERROR: agy-companion binary not found or not executable.\n"
+                "ERROR: antibuddy binary not found or not executable.\n"
                 f"  Resolved path: {binary_path}\n"
                 "  Searched locations (in precedence order):\n"
                 f"    1. --binary CLI flag:             {args.binary or '(not provided)'}\n"
-                f"    2. AGY_COMPANION_E2E_BIN env var: {env_bin}\n"
+                f"    2. ANTIBUDDY_E2E_BIN env var: {env_bin}\n"
                 f"    3. Default cargo debug binary:    {default_bin}\n"
                 "Hint: build with `cargo build -p companion-cli` or pass `--binary <path>`.",
                 file=sys.stderr,

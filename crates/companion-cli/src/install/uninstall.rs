@@ -296,7 +296,7 @@ pub async fn run_uninstall<W: Write>(opts: UninstallOptions, out: &mut W) -> Res
         plugin_dir_removed = finalize_plugin_dir_cleanup_windows(&plugin_target, &mut warnings)?;
     }
 
-    // Step 5: Validate bin_dir before checking ~/.local/bin/agy-companion symlink ownership
+    // Step 5: Validate bin_dir before checking ~/.local/bin/antibuddy symlink ownership
     // (macOS /var -> /private/var canonicalization needs stable_bin to still exist) or deleting
     // stable_bin / .version / bin_dir.
     let bin_dir = data_dir.join("bin");

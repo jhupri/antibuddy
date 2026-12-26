@@ -60,15 +60,15 @@ def _chmod_0600(path: Path) -> None:
 
 
 def resolve_host_config_dir() -> Path:
-    """Resolve the user's real agy-companion config directory without mutating it."""
+    """Resolve the user's real antibuddy config directory without mutating it."""
     if os.name == "nt":
         appdata = os.environ.get("APPDATA")
         if appdata:
-            return Path(appdata) / "agy-companion"
+            return Path(appdata) / "antibuddy"
     xdg = os.environ.get("XDG_CONFIG_HOME")
     if xdg:
-        return Path(xdg) / "agy-companion"
-    return Path.home() / ".config" / "agy-companion"
+        return Path(xdg) / "antibuddy"
+    return Path.home() / ".config" / "antibuddy"
 
 
 def resolve_host_gemini_config_path() -> Path:
@@ -101,7 +101,7 @@ class HostConfigSnapshot:
         if _sha256_or_none(self.gemini_config_path) != self.gemini_config_sha256:
             violations.append("host ~/.gemini/config/config.json was modified during live gate")
         if _sha256_or_none(self.companion_config_path) != self.companion_config_sha256:
-            violations.append("host agy-companion config.json was modified during live gate")
+            violations.append("host antibuddy config.json was modified during live gate")
         return violations
 
 
@@ -292,8 +292,8 @@ class LiveSandbox:
             extra={
                 "ANTIGRAVITY_SIDECAR_WEB_PORT": str(self.sidecar_port),
                 "ANTIGRAVITY_SIDECAR_UI_TOKEN": self.ui_token,
-                "AGY_COMPANION_CODEX_OAUTH_ISSUER": self.oauth_trap.issuer_url,
-                "AGY_COMPANION_NO_UPDATE_CHECK": "1",
+                "ANTIBUDDY_CODEX_OAUTH_ISSUER": self.oauth_trap.issuer_url,
+                "ANTIBUDDY_NO_UPDATE_CHECK": "1",
                 "RUST_LOG": "info",
             }
         )

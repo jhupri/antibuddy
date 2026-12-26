@@ -55,7 +55,7 @@ function makeUpdate(overrides: Partial<UpdateStatusSnapshot> = {}): UpdateStatus
     current_version: "0.1.3",
     latest_version: "0.1.3",
     can_one_click_upgrade: true,
-    fallback_command: "npx -y agy-companion@latest install",
+    fallback_command: "npx -y antibuddy@latest install",
     checked_at_ms: 1_760_000_000_000,
     error: null,
     checking: false,
@@ -132,7 +132,7 @@ describe("update wire types, SemVer comparator, formatters, and transport allow-
       current_version: "0.1.3-dev.1",
       latest_version: "0.1.4",
       can_one_click_upgrade: false,
-      fallback_command: "uvx --refresh agy-companion install",
+      fallback_command: "uvx --refresh antibuddy install",
     });
     const parsed = parseUpdateStatusSnapshot(rawUpdate);
     assert.deepEqual(parsed, rawUpdate);
@@ -494,7 +494,7 @@ describe("createUpdateHeaderController morphing action pill & honest popovers", 
         current_version: "0.1.3",
         latest_version: "0.2.0",
         can_one_click_upgrade: true,
-        fallback_command: "npx -y agy-companion@latest install",
+        fallback_command: "npx -y antibuddy@latest install",
       }),
     });
 
@@ -631,7 +631,7 @@ describe("createUpdateHeaderController morphing action pill & honest popovers", 
     assert.equal(h.reloadCalls, 0);
     assert.match(
       h.ctrl.upgradePopover.textContent ?? "",
-      /Proxy updated to v0\.2\.0\. Quit Antigravity \(File \u2192 Exit\) and reopen it from the "Antigravity \(Companion\)" Start Menu shortcut/,
+      /Proxy updated to v0\.2\.0\. Quit Antigravity \(File \u2192 Exit\) and reopen it from the "Antigravity \(AntiBuddy\)" Start Menu shortcut/,
     );
 
     // Unix upgraded (seen without initiating from this tab)
@@ -706,7 +706,7 @@ describe("createUpdateHeaderController morphing action pill & honest popovers", 
           state: "failed",
           latest_version: "0.2.0",
           can_one_click_upgrade: true,
-          fallback_command: "npx -y agy-companion@latest install",
+          fallback_command: "npx -y antibuddy@latest install",
           error: "npm exited with code 1",
         }),
       }),
@@ -720,7 +720,7 @@ describe("createUpdateHeaderController morphing action pill & honest popovers", 
     assert.match(h.ctrl.upgradePopover.textContent ?? "", /npm exited with code 1/);
     assert.equal(
       h.ctrl.upgradePopover.querySelector(".cmd code")?.textContent,
-      "npx -y agy-companion@latest install",
+      "npx -y antibuddy@latest install",
     );
 
     const retryBtn = h.ctrl.upgradePopover.querySelector(
@@ -1268,7 +1268,7 @@ describe("footer version-skew suppression during upgrading/upgraded", () => {
     });
     footer.update(makeAppState(skewed));
     assert.match(footer.footer.textContent ?? "", /Reopen needed/);
-    assert.match(footer.popover.textContent ?? "", /Companion/);
+    assert.match(footer.popover.textContent ?? "", /AntiBuddy/);
     assert.match(footer.popover.textContent ?? "", /Reopen needed/);
 
     footer.update(
@@ -1319,11 +1319,11 @@ describe("resolveWhatsNew minor-version comparison and #version-popover renderin
     assert.equal(dev019.highlights.length, 4);
     assert.equal(
       dev019.compareUrl,
-      "https://github.com/Jacksunwei/agy-companion/blob/main/CHANGELOG.md",
+      "https://github.com/jhupri/antibuddy/blob/main/CHANGELOG.md",
     );
     assert.equal(
       dev019.compareDisplayUrl,
-      "github.com/Jacksunwei/agy-companion/blob/main/CHANGELOG.md",
+      "github.com/jhupri/antibuddy/blob/main/CHANGELOG.md",
     );
 
     const final018 = resolveWhatsNew("0.1.8");
@@ -1344,7 +1344,7 @@ describe("resolveWhatsNew minor-version comparison and #version-popover renderin
         // testing "future release" resolution even after 0.2 became a real entry.
         minor: "0.3",
         prevLabel: "0.2",
-        compareUrl: "https://github.com/Jacksunwei/agy-companion/compare/v0.2.0...v0.3.0",
+        compareUrl: "https://github.com/jhupri/antibuddy/compare/v0.2.0...v0.3.0",
         highlights: [
           {
             kind: "new",
@@ -1356,7 +1356,7 @@ describe("resolveWhatsNew minor-version comparison and #version-popover renderin
       {
         minor: "1.0",
         prevLabel: "0.2",
-        compareUrl: "https://github.com/Jacksunwei/agy-companion/compare/v0.2.0...v1.0.0",
+        compareUrl: "https://github.com/jhupri/antibuddy/compare/v0.2.0...v1.0.0",
         highlights: [
           {
             kind: "improved",
@@ -1493,8 +1493,8 @@ describe("resolveWhatsNew minor-version comparison and #version-popover renderin
     changelogBtn.dispatchEvent(new FakeEvent("click"));
     assert.deepEqual(opened, [
       {
-        url: "https://github.com/Jacksunwei/agy-companion/blob/main/CHANGELOG.md",
-        displayUrl: "github.com/Jacksunwei/agy-companion/blob/main/CHANGELOG.md",
+        url: "https://github.com/jhupri/antibuddy/blob/main/CHANGELOG.md",
+        displayUrl: "github.com/jhupri/antibuddy/blob/main/CHANGELOG.md",
       },
     ]);
 

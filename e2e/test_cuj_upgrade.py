@@ -83,8 +83,8 @@ class TestCujUpgrade(E2ETestCase):
         binary = self.require_binary()
 
         cases = (
-            ("npx", "99.0.0", "npx -y agy-companion@latest install"),
-            ("uvx", "99.1.0", "uvx --refresh agy-companion install"),
+            ("npx", "99.0.0", "npx -y antibuddy@latest install"),
+            ("uvx", "99.1.0", "uvx --refresh antibuddy install"),
         )
         for channel, expected_latest, expected_cmd in cases:
             env = self.make_env()
@@ -100,10 +100,10 @@ class TestCujUpgrade(E2ETestCase):
             )
 
             extra_env: dict[str, str | None] = {
-                "AGY_COMPANION_NO_UPDATE_CHECK": "0",
+                "ANTIBUDDY_NO_UPDATE_CHECK": "0",
                 "CI": "0",
-                "AGY_COMPANION_TEST_NPM_REGISTRY_URL": f"{mock.base_url}/npm/latest",
-                "AGY_COMPANION_TEST_PYPI_REGISTRY_URL": f"{mock.base_url}/pypi/json",
+                "ANTIBUDDY_TEST_NPM_REGISTRY_URL": f"{mock.base_url}/npm/latest",
+                "ANTIBUDDY_TEST_PYPI_REGISTRY_URL": f"{mock.base_url}/pypi/json",
             }
             sidecar = self.start_sidecar_ui(env, extra_env=extra_env)
 
@@ -159,9 +159,9 @@ class TestCujUpgrade(E2ETestCase):
         state_path.write_text(json.dumps(stale_state) + "\n", encoding="utf-8")
 
         extra_env: dict[str, str | None] = {
-            "AGY_COMPANION_NO_UPDATE_CHECK": "0",
+            "ANTIBUDDY_NO_UPDATE_CHECK": "0",
             "CI": "0",
-            "AGY_COMPANION_TEST_NPM_REGISTRY_URL": f"{mock.base_url}/npm/latest",
+            "ANTIBUDDY_TEST_NPM_REGISTRY_URL": f"{mock.base_url}/npm/latest",
         }
         sidecar = self.start_sidecar_ui(env, extra_env=extra_env)
         try:
@@ -245,7 +245,7 @@ class TestCujUpgrade(E2ETestCase):
             env=env.build_env(),
         )
         self.assertEqual(first_install.returncode, 0, first_install.stderr)
-        plugin_dir = env.home_dir / ".gemini" / "config" / "plugins" / "agy-companion"
+        plugin_dir = env.home_dir / ".gemini" / "config" / "plugins" / "antibuddy"
         self.assertTrue(plugin_dir.is_dir(), f"missing plugin dir: {plugin_dir}")
         initial_inode = os.stat(plugin_dir).st_ino
 
@@ -270,9 +270,9 @@ class TestCujUpgrade(E2ETestCase):
         fake_npx.chmod(stat.S_IRWXU | stat.S_IRGRP | stat.S_IXGRP | stat.S_IROTH | stat.S_IXOTH)
 
         extra_env: dict[str, str | None] = {
-            "AGY_COMPANION_NO_UPDATE_CHECK": "0",
+            "ANTIBUDDY_NO_UPDATE_CHECK": "0",
             "CI": "0",
-            "AGY_COMPANION_TEST_NPM_REGISTRY_URL": f"{mock.base_url}/npm/latest",
+            "ANTIBUDDY_TEST_NPM_REGISTRY_URL": f"{mock.base_url}/npm/latest",
             "PATH": f"{fake_bin}{os.pathsep}{os.environ.get('PATH', '/usr/bin:/bin')}",
         }
         # Start the sidecar WITH cwd inside the installed plugin dir (real Antigravity launch).
@@ -326,7 +326,7 @@ class TestCujUpgrade(E2ETestCase):
             self.assertEqual(observed["prefer_online"], "true")
             self.assertEqual(
                 observed["argv"],
-                ["-y", "agy-companion@latest", "install", "--channel", "npx"],
+                ["-y", "antibuddy@latest", "install", "--channel", "npx"],
             )
         finally:
             sidecar.close()

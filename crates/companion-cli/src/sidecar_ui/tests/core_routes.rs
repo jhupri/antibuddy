@@ -31,7 +31,7 @@ async fn sidecar_ui_serves_html_and_enforces_token_on_api() {
             .is_some()
     );
     let html = root_resp.text().await.expect("html");
-    assert!(html.contains("Antigravity Companion"));
+    assert!(html.contains("AntiBuddy"));
 
     // POST /_api/get_settings without token -> 401.
     let unauth = client
@@ -850,7 +850,7 @@ async fn sidecar_ui_codex_oauth_endpoints_and_provider_test_connection() {
         integration_options_override: Some(IntegrationOptions {
             shell: None,
             rc_file: Some(tmp.path().join(".zlogin")),
-            binary_path: Some(tmp.path().join("agy-companion")),
+            binary_path: Some(tmp.path().join("antibuddy")),
             data_dir: Some(tmp.path().join("data")),
             follow_rc_symlink: false,
         }),
@@ -1380,7 +1380,7 @@ async fn sidecar_ui_reopen_lifecycle_overlays_pending_forwards_conversation_id_a
     let reopen_mgr = Arc::new(ReopenManager::with_platform(
         tmp.path(),
         tmp.path().join("config.json"),
-        std::env::temp_dir().join("agy-companion.exe"),
+        std::env::temp_dir().join("antibuddy.exe"),
         Arc::new(fake.clone()),
     ));
 
