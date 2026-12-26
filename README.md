@@ -163,7 +163,7 @@ uvx --refresh antibuddy install
 <details>
 <summary>Upgrade, Uninstall, Full Purge &amp; Troubleshooting</summary>
 
-- **Upgrade:** AntiBuddy checks for updates hourly while running (including after laptop sleep/wake) and shows **Update Available** in the panel header for one-click upgrades on `npx`/`uvx` installs. Click **Check for updates** (or the version pill) to check anytime, toggle **Settings → Advanced → Auto-check for updates** to turn off hourly background checks while keeping manual checks available, or set `ANTIBUDDY_NO_UPDATE_CHECK=1` to disable all update checks. You can also upgrade from the terminal with `npx -y antibuddy@latest install` or `uvx --refresh antibuddy install`.
+- **Upgrade:** AntiBuddy checks for published GitHub releases hourly while running (including after laptop sleep/wake); checks never install updates automatically. Click **Check for updates** (or the version pill), then click **Update** when a release is available. The install uses the recorded install channel and may require quitting/reopening Antigravity to load the new version. Toggle **Settings → Advanced → Auto-check for updates** to turn off hourly checks while keeping manual checks available, or set `ANTIBUDDY_NO_UPDATE_CHECK=1` to disable all checks. Terminal alternatives: `npx -y antibuddy@latest install` or `uvx --refresh antibuddy install`.
 - **Uninstall (keeps your config and usage history):**
   ```bash
   npx -y antibuddy@latest uninstall
