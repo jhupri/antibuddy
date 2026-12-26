@@ -20,7 +20,7 @@ use super::icons::{
 use super::ollama_local_meta::{build_injected_ollama_local_details, ollama_local_base_id};
 use super::openrouter_meta::build_injected_openrouter_variant_details;
 use super::slots::{
-    ThinkingVariant, assign_deterministic_placeholder_enums,
+    ThinkingVariant, assign_custom_placeholder_enums, assign_deterministic_placeholder_enums,
     assign_gemini_helium_placeholder_enums, assign_ollama_local_placeholder_enums,
     assign_ollama_off_placeholder_enums, assign_opencode_go_placeholder_enums,
     assign_openrouter_placeholder_enums, available_placeholder_slots, collect_used_model_enums,
@@ -1073,6 +1073,43 @@ pub fn merge_available_models_with_ollama_local(
     ollama_local_metadata: &HashMap<String, LocalOllamaModelInfo>,
     ollama_local_num_ctx: Option<u64>,
 ) -> Result<Vec<u8>, serde_json::Error> {
+    merge_available_models_with_custom(
+        upstream_body,
+        gemini_models,
+        gemini_default_model,
+        codex_models,
+        codex_default_model,
+        ollama_models,
+        ollama_default_model,
+        openrouter_models,
+        openrouter_metadata,
+        opencode_go_models,
+        ollama_local_models,
+        ollama_local_metadata,
+        ollama_local_num_ctx,
+        &[],
+    )
+}
+
+/// Merge every companion provider — including custom providers in disjoint `M1200..=M1299` — into
+/// an upstream `FetchAvailableModelsResponse`.
+#[allow(clippy::too_many_arguments)]
+pub fn merge_available_models_with_custom(
+    upstream_body: &[u8],
+    gemini_models: &[String],
+    gemini_default_model: &str,
+    codex_models: &[String],
+    codex_default_model: &str,
+    ollama_models: &[String],
+    ollama_default_model: &str,
+    openrouter_models: &[String],
+    openrouter_metadata: &HashMap<String, OpenRouterModelPriceRecord>,
+    opencode_go_models: &[String],
+    ollama_local_models: &[String],
+    ollama_local_metadata: &HashMap<String, LocalOllamaModelInfo>,
+    ollama_local_num_ctx: Option<u64>,
+    custom_providers: &[companion_core::CustomProviderConfig],
+) -> Result<Vec<u8>, serde_json::Error> {
     let mut root: Value = serde_json::from_slice(upstream_body)?;
     let Some(root_obj) = root.as_object_mut() else {
         return serde_json::to_vec(&root);
@@ -1110,6 +1147,20 @@ pub fn merge_available_models_with_ollama_local(
     let selected_openrouter = select_openrouter_models(openrouter_models);
     let selected_opencode_go = select_opencode_go_models(opencode_go_models);
     let selected_ollama_local = select_ollama_local_models(ollama_local_models);
+    let mut custom_entries: Vec<(String, String, String)> = Vec::new();
+    for cp in custom_providers {
+        for model_id in &cp.enabled_models {
+            let upstream = format!("{}/{model_id}", cp.id);
+            let slug = companion_core::encode_routing_slug(
+                &companion_core::CanonicalModelRef {
+                    provider: ProviderId::Custom,
+                    upstream_model: upstream.clone(),
+                },
+                None,
+            );
+            custom_entries.push((slug, format!("{model_id} ({})", cp.name), upstream));
+        }
+    }
 
     if selected_gemini.is_empty()
         && selected_codex.is_empty()
@@ -1117,6 +1168,7 @@ pub fn merge_available_models_with_ollama_local(
         && selected_openrouter.is_empty()
         && selected_opencode_go.is_empty()
         && selected_ollama_local.is_empty()
+        && custom_entries.is_empty()
     {
         return serde_json::to_vec(&root);
     }
@@ -1158,6 +1210,15 @@ pub fn merge_available_models_with_ollama_local(
             ollama_local_metadata,
             &used_enums,
         )
+    };
+    let custom_slugs: Vec<String> = custom_entries
+        .iter()
+        .map(|(slug, _, _)| slug.clone())
+        .collect();
+    let custom_slot_map = if custom_slugs.is_empty() {
+        std::collections::HashMap::new()
+    } else {
+        assign_custom_placeholder_enums(&custom_slugs, &used_enums)
     };
 
     let mut injected_model_ids: Vec<String> = Vec::new();
@@ -1366,6 +1427,37 @@ pub fn merge_available_models_with_ollama_local(
         }
     }
 
+    for (slug, display_name, upstream) in &custom_entries {
+        let Some(enum_name) = custom_slot_map.get(slug) else {
+            continue;
+        };
+        let variant_id = format!("companion/{slug}");
+        let mut details_map = Map::new();
+        details_map.insert("model".to_string(), json!(enum_name));
+        details_map.insert("displayName".to_string(), json!(display_name));
+        details_map.insert(
+            "modelUrl".to_string(),
+            json!(canonical_model_url(ProviderId::Custom, upstream, None)),
+        );
+        details_map.insert("maxTokens".to_string(), json!(128_000_u64));
+        details_map.insert("maxOutputTokens".to_string(), json!(32_768_u64));
+        details_map.insert("supportsThinking".to_string(), json!(false));
+        details_map.insert("supportsImages".to_string(), json!(true));
+        details_map.insert("supportsVideo".to_string(), json!(false));
+        details_map.insert("supportsPdf".to_string(), json!(false));
+        details_map.insert(
+            "apiProvider".to_string(),
+            json!("API_PROVIDER_GOOGLE_GEMINI"),
+        );
+        details_map.insert("modelProvider".to_string(), json!("MODEL_PROVIDER_GOOGLE"));
+        details_map.insert(
+            "toolFormatterType".to_string(),
+            json!("TOOL_FORMATTER_TYPE_GEMINI"),
+        );
+        injected_model_ids.push(variant_id.clone());
+        injected_details.push((variant_id, Value::Object(details_map)));
+    }
+
     for picker_id in &selected_opencode_go {
         let base_id = format!("companion/{picker_id}");
         let variants = opencode_go_variants_for_model(picker_id);
@@ -1414,6 +1506,37 @@ pub fn merge_available_models_with_ollama_local(
             );
             injected_groups.push((base_id, Value::Object(group_obj)));
         }
+    }
+
+    for (slug, display_name, upstream) in &custom_entries {
+        let Some(enum_name) = custom_slot_map.get(slug) else {
+            continue;
+        };
+        let variant_id = format!("companion/{slug}");
+        let mut details_map = Map::new();
+        details_map.insert("model".to_string(), json!(enum_name));
+        details_map.insert("displayName".to_string(), json!(display_name));
+        details_map.insert(
+            "modelUrl".to_string(),
+            json!(canonical_model_url(ProviderId::Custom, upstream, None)),
+        );
+        details_map.insert("maxTokens".to_string(), json!(128_000_u64));
+        details_map.insert("maxOutputTokens".to_string(), json!(32_768_u64));
+        details_map.insert("supportsThinking".to_string(), json!(false));
+        details_map.insert("supportsImages".to_string(), json!(true));
+        details_map.insert("supportsVideo".to_string(), json!(false));
+        details_map.insert("supportsPdf".to_string(), json!(false));
+        details_map.insert(
+            "apiProvider".to_string(),
+            json!("API_PROVIDER_GOOGLE_GEMINI"),
+        );
+        details_map.insert("modelProvider".to_string(), json!("MODEL_PROVIDER_GOOGLE"));
+        details_map.insert(
+            "toolFormatterType".to_string(),
+            json!("TOOL_FORMATTER_TYPE_GEMINI"),
+        );
+        injected_model_ids.push(variant_id.clone());
+        injected_details.push((variant_id, Value::Object(details_map)));
     }
 
     for model_id in &selected_ollama_local {
@@ -1476,6 +1599,37 @@ pub fn merge_available_models_with_ollama_local(
             );
             injected_groups.push((base_id, Value::Object(group_obj)));
         }
+    }
+
+    for (slug, display_name, upstream) in &custom_entries {
+        let Some(enum_name) = custom_slot_map.get(slug) else {
+            continue;
+        };
+        let variant_id = format!("companion/{slug}");
+        let mut details_map = Map::new();
+        details_map.insert("model".to_string(), json!(enum_name));
+        details_map.insert("displayName".to_string(), json!(display_name));
+        details_map.insert(
+            "modelUrl".to_string(),
+            json!(canonical_model_url(ProviderId::Custom, upstream, None)),
+        );
+        details_map.insert("maxTokens".to_string(), json!(128_000_u64));
+        details_map.insert("maxOutputTokens".to_string(), json!(32_768_u64));
+        details_map.insert("supportsThinking".to_string(), json!(false));
+        details_map.insert("supportsImages".to_string(), json!(true));
+        details_map.insert("supportsVideo".to_string(), json!(false));
+        details_map.insert("supportsPdf".to_string(), json!(false));
+        details_map.insert(
+            "apiProvider".to_string(),
+            json!("API_PROVIDER_GOOGLE_GEMINI"),
+        );
+        details_map.insert("modelProvider".to_string(), json!("MODEL_PROVIDER_GOOGLE"));
+        details_map.insert(
+            "toolFormatterType".to_string(),
+            json!("TOOL_FORMATTER_TYPE_GEMINI"),
+        );
+        injected_model_ids.push(variant_id.clone());
+        injected_details.push((variant_id, Value::Object(details_map)));
     }
 
     if injected_model_ids.is_empty() {

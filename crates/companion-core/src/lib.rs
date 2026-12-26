@@ -23,12 +23,14 @@ pub mod wake;
 pub use auth::OpenCodeGoCredentials;
 pub use auth::{
     AUTH_DIR_NAME, AUTH_SCHEMA_VERSION, AuthStore, CODEX_AUTH_FILENAME,
-    CODEX_REFRESH_LOCK_FILENAME, CodexAuthMode, CodexCredentials, CodexRefreshLock, FileAuthStore,
-    GEMINI_AUTH_FILENAME, GeminiCredentials, MAX_AUTH_FILE_BYTES, MAX_OPENROUTER_API_KEY_BYTES,
-    MemoryAuthStore, OLLAMA_AUTH_FILENAME, OPENROUTER_AUTH_FILENAME,
-    OPENROUTER_CREDENTIALS_SCHEMA_VERSION, OllamaCredentials, OpenRouterCredentials, SecretString,
-    auth_dir_for_config_path, inspect_auth_file_stamp, openrouter_auth_path,
-    read_verified_auth_bytes_for_stamp, validate_openrouter_api_key,
+    CODEX_REFRESH_LOCK_FILENAME, CUSTOM_AUTH_DIR_NAME, CUSTOM_CREDENTIALS_SCHEMA_VERSION,
+    CodexAuthMode, CodexCredentials, CodexRefreshLock, CustomAuthStore, CustomCredentials,
+    FileAuthStore, GEMINI_AUTH_FILENAME, GeminiCredentials, MAX_AUTH_FILE_BYTES,
+    MAX_CUSTOM_API_KEY_BYTES, MAX_OPENROUTER_API_KEY_BYTES, MemoryAuthStore, OLLAMA_AUTH_FILENAME,
+    OPENROUTER_AUTH_FILENAME, OPENROUTER_CREDENTIALS_SCHEMA_VERSION, OllamaCredentials,
+    OpenRouterCredentials, SecretString, auth_dir_for_config_path, custom_auth_path,
+    inspect_auth_file_stamp, openrouter_auth_path, read_verified_auth_bytes_for_stamp,
+    validate_custom_api_key, validate_openrouter_api_key,
 };
 pub use codex_quota::{
     CodexRateLimitObservation, CodexRateLimitWindow, CodexRateLimitsSnapshot, CodexSignInBinding,
@@ -36,14 +38,18 @@ pub use codex_quota::{
 pub use config::{
     ApiKeyPatch, CLOUDCODE_DAILY_UPSTREAM_URL, CLOUDCODE_PROD_UPSTREAM_URL, CONFIG_PATH_ENV_VAR,
     CURRENT_SCHEMA_VERSION, CloudCodeConfig, CloudCodeConfigPatch, CloudCodeUpstream, CodexConfig,
-    CodexConfigPatch, Config, ConfigPatch, CoreError, DEFAULT_CLOUDCODE_UPSTREAM_URL,
-    DEFAULT_CODEX_BASE_URL, DEFAULT_GEMINI_BASE_URL, DEFAULT_LISTEN_HOST, DEFAULT_LISTEN_PORT,
-    DEFAULT_LISTEN_PORT_NONZERO, DEFAULT_OLLAMA_BASE_URL, DEFAULT_OPENROUTER_BASE_URL,
-    DEFAULT_TIMEOUT_SECS, GeminiConfig, GeminiConfigPatch, LoopbackHost, MAX_CONFIG_FILE_BYTES,
+    CodexConfigPatch, Config, ConfigPatch, CoreError, CustomProviderConfig, CustomProviderDialect,
+    DEFAULT_CLOUDCODE_UPSTREAM_URL, DEFAULT_CODEX_BASE_URL, DEFAULT_GEMINI_BASE_URL,
+    DEFAULT_LISTEN_HOST, DEFAULT_LISTEN_PORT, DEFAULT_LISTEN_PORT_NONZERO, DEFAULT_OLLAMA_BASE_URL,
+    DEFAULT_OPENROUTER_BASE_URL, DEFAULT_TIMEOUT_SECS, GeminiConfig, GeminiConfigPatch,
+    LoopbackHost, MAX_CONFIG_FILE_BYTES, MAX_CUSTOM_ENABLED_MODELS, MAX_CUSTOM_MODEL_LEN,
+    MAX_CUSTOM_PROVIDER_ID_LEN, MAX_CUSTOM_PROVIDER_NAME_LEN, MAX_CUSTOM_PROVIDERS,
     MAX_OPENROUTER_ENABLED_MODELS, OllamaConfig, OllamaConfigPatch, OllamaLocalConfig,
     OllamaLocalConfigPatch, OpenRouterConfig, OpenRouterConfigPatch, ProvidersConfig,
     ProvidersConfigPatch, ProxyConfig, ProxyConfigPatch, default_config_path, default_data_dir,
-    default_plugins_dir, default_usage_dir,
+    default_plugins_dir, default_usage_dir, normalize_custom_provider_config,
+    normalize_custom_providers, validate_base_url, validate_custom_model_id,
+    validate_custom_provider_config, validate_custom_provider_id, validate_custom_provider_name,
 };
 pub use config::{OpenCodeGoConfig, OpenCodeGoConfigPatch};
 pub use fs_safe::{
@@ -131,9 +137,9 @@ pub use protocol::{
 };
 pub use redaction::RedactedOpenCodeGoConfig;
 pub use redaction::{
-    RedactedCodexConfig, RedactedConfig, RedactedGeminiConfig, RedactedOllamaConfig,
-    RedactedOllamaLocalConfig, RedactedOpenRouterConfig, RedactedProvidersConfig, api_key_hint,
-    mask_account_id, mask_api_key,
+    RedactedCodexConfig, RedactedConfig, RedactedCustomProviderConfig, RedactedGeminiConfig,
+    RedactedOllamaConfig, RedactedOllamaLocalConfig, RedactedOpenRouterConfig,
+    RedactedProvidersConfig, api_key_hint, mask_account_id, mask_api_key,
 };
 pub use token::generate_bearer_token;
 pub use update::{

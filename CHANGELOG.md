@@ -4,6 +4,14 @@ All notable changes to AntiBuddy (and its upstream origin, Antigravity Companion
 
 ## [Unreleased]
 
+### Added
+- **Custom Providers & Models** — Add multiple OpenAI-compatible or Anthropic-compatible endpoints with custom URLs, credentials, and model IDs; add model IDs to supported built-in providers.
+- **Live Active-Model Cache Monitor** — Added a dark Material 3 Expressive SVG donut showing cached input, new input, output, thinking tokens, and cache-hit percentage.
+
+### Changed
+- **Dark-Only Sidecar** — Locked the UI to dark mode and removed the redundant left-sidebar MCP dashboard entry; open AntiBuddy from Plugins in the right-side Sidecar panel.
+- **Provider Setup Controls** — Added cancel/remove controls for provider cards and custom provider/model management.
+
 ## [0.1.3] - 2026-12-26
 
 ### Fixed

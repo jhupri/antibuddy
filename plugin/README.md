@@ -20,13 +20,19 @@ Bring your own **Google AI Studio**, **OpenAI Codex**, **Ollama Cloud**, **Local
   - **Main session card:** Provider badge, active model, sub-agent indicator (`Sub-agent of <root>`), live latest-prompt context/cache bar, call health dot strip, 3 metric tiles (`Session cache`, `Input`, `Output`), and main-thread estimated list price.
   - **Overall usage card:** Whole-tree rollup (`main + sub-agents`) ranked by estimated cost and model.
 - **Multi-Day Historical Analytics (`Usage` / `Usage & Costs`):** Backed by local WAL-mode SQLite (`usage.db`) with **`Today`** | **`7 days`** | **`30 days`** filters, **`$`** | **`Tokens`** toggle, hero total + estimated cache savings, stacked daily/hourly chart with sparse 1D/30D value labels, and **`Provider`** | **`Project`** | **`Model`** breakdowns.
-- **Full-Width Aux Panel, Left Sidebar Dashboard, Header Updates & Pinned Footer:** Renders a responsive full-width single-column layout in the Sidecar Aux Pane (`sidecar://antibuddy/proxy/`) and the Left Sidebar full-screen dashboard (**Plugins → AntiBuddy**) with visibility-aware automatic background sync, a header version pill (**Check for updates**, **`What's New`**, one-click **`Update`**), and a pinned footer (**`Live`** health popover + `XX MB RAM` readout).
-- **First-Run Local Proxy Hook & Loopback Proxy (`127.0.0.1`):** On macOS/Linux, `serve --auto-enable-launcher` configures an owned `0600` zero-`eval` `env.sh` + 1-line login-shell hook (`~/.zlogin`, `~/.profile` / existing Bash login profile, or `fish/conf.d/antibuddy.fish`) serialized via `integration.lock`, isolating MCP servers and integrated terminals while respecting symlinked dotfiles and explicit opt-outs. On Windows, `install` writes direct-`.exe` manifests and creates a Start Menu shortcut (`Antigravity (AntiBuddy).lnk`).
+- **Full-Width Sidecar Panel, Header Updates & Pinned Footer:** Renders a responsive full-width single-column layout in the Sidecar Aux Pane (`sidecar://antibuddy/proxy/`) with visibility-aware automatic background sync, a header version pill (**Check for updates**, **`What's New`**, one-click **`Update`**), and a pinned footer (**`Live`** health popover + `XX MB RAM` readout).
+- **First-Run Local Proxy Hook & Loopback Proxy (`127.0.0.1`):** On `serve --auto-enable-launcher` configures an owned `0600` zero-`eval` `env.sh` + 1-line login-shell hook (`~/.zlogin`, `~/.profile` / existing Bash login profile, or `fish/conf.d/antibuddy.fish`) serialized via `integration.lock`, isolating MCP servers and integrated terminals while respecting symlinked dotfiles and explicit opt-outs. On Windows, `install` writes direct-`.exe` manifests and creates a Start Menu shortcut (`Antigravity (AntiBuddy).lnk`).
 - **Bundled Agent Skills (`skills/antibuddy/SKILL.md`, `skills/lead-worker/SKILL.md`, `skills/worker/SKILL.md`):** Includes `/antibuddy` for panel, provider, quota, and `antibuddy doctor` workflows, plus slash-command-only `/lead-worker` (`skills/lead-worker/SKILL.md`) paired with `/worker` (`skills/worker/SKILL.md`) for cross-session Frontier Lead + fast/cheap Worker collaboration (`@[conversation:...]` or `CreateConversation`) with structured task/evidence handoffs and independent read-only review.
 
 ## Installation & Quick Setup
 
-### 1. Install or Upgrade (macOS, Linux & Windows)
+**Supported platform:** Windows x64. Windows 11 is supported; Windows 10 22H2 is best-effort and unsupported. Install with `npx -y antibuddy@latest install` or the Windows x64 ZIP from [GitHub Releases](https://github.com/jhupri/antibuddy/releases/latest).
+
+**Supported platform:** Windows x64. Windows 11 is supported; Windows 10 22H2 is best-effort and unsupported. Install with `npx -y antibuddy@latest install` or the Windows x64 ZIP from [GitHub Releases](https://github.com/jhupri/antibuddy/releases/latest).
+
+### 1. Install or Upgrade (Windows x64)
+
+**Compatibility:** Windows 11 is supported. Windows 10 22H2 is best-effort and unsupported.
 
 ```bash
 # Recommended one-command install (Node >= 18)
@@ -35,23 +41,18 @@ npx -y antibuddy@latest install
 # Or install globally via npm
 npm i -g antibuddy && antibuddy install
 
-# Or via Python / uvx
-uvx --refresh antibuddy install
 ```
 
-- **Upgrade:** Re-run `npx -y antibuddy@latest install` or click **`Update`** in the Sidecar Web UI header.
+- **Upgrade:** AntiBuddy checks for published releases hourly when Auto-check is enabled; it never installs updates automatically. Click **Check for updates**, then **Update** in the Sidecar header. Follow the restart/reopen guidance to load the updated plugin. You can also re-run `npx -y antibuddy@latest install`.
 - **Uninstall (preserves `config.json`, `auth/`, and usage/quota DBs):** `npx -y antibuddy@latest uninstall` (or `antibuddy uninstall`).
 - **Full purge (also removes `config.json`, `auth/`, `usage/`, `proxy.log`, and `sidecar_data/antibuddy`):** `npx -y antibuddy@latest uninstall --purge`. Never touches `~/.gemini/config/config.json`.
 - **Manual / local plugin install:** `agy plugin install ./plugin && agy plugin list` (or `./scripts/dev-install.sh` from a source checkout).
 
-After installing or re-enabling the local proxy hook, reopen Antigravity completely:
-- **macOS:** Quit (`⌘Q`) and reopen Antigravity (closing a window alone is not enough).
-- **Linux:** Quit and reopen Antigravity from your desktop launcher.
-- **Windows:** Close Antigravity and launch **Antigravity (AntiBuddy)** from the Start Menu.
+After installing or re-enabling AntiBuddy, close Antigravity and launch **Antigravity (AntiBuddy)** from the Windows Start Menu. Restart/reopen Antigravity after an update to load the new version.
 
 ### 2. Configure Providers in the Panel
 
-Open AntiBuddy via **Plugins → AntiBuddy**, the left sidebar **Plugins** view, or by asking your agent to open it. Use **Settings** to paste your **Google AI Studio**, **Ollama Cloud**, **OpenRouter**, or **OpenCode Go** API key, click **Sign in with ChatGPT ↗** for **OpenAI Codex**, toggle **Ollama Local** on for a local Ollama daemon (no API key required), and toggle **`Enabled models`** chips (changes hot-reload immediately).
+Open AntiBuddy via **Plugins → AntiBuddy**, or ask your agent to open it. Use **Settings** to paste your **Google AI Studio**, **Ollama Cloud**, **OpenRouter**, or **OpenCode Go** API key, click **Sign in with ChatGPT ↗** for **OpenAI Codex**, toggle **Ollama Local** on for a local Ollama daemon (no API key required), and toggle **`Enabled models`** chips (changes hot-reload immediately).
 
 ### 3. Connect Antigravity CLI (`agy`)
 
@@ -82,14 +83,14 @@ When `modelProvider` is `"gemini"`, `agy` CLI requires `GEMINI_API_KEY` to be no
 
 | Platform | Default Config & `auth/` Directory | Default Data & Usage Directory |
 | --- | --- | --- |
-| **macOS & Linux** | `~/.config/antibuddy/` (`config.json`, `auth/*.json`) | `~/.local/share/antibuddy/` (`usage/usage.db`, `codex-quota.db`, `ollama-quota.db`, `openrouter-quota.db`) |
+| **Windows x64** | `~/.config/antibuddy/` (`config.json`, `auth/*.json`) | `~/.local/share/antibuddy/` (`usage/usage.db`, `codex-quota.db`, `ollama-quota.db`, `openrouter-quota.db`) |
 | **Windows** | `%APPDATA%\antibuddy\` *(fallback: `%USERPROFILE%\.config\antibuddy\`)* | `%LOCALAPPDATA%\antibuddy\` *(fallback: `%USERPROFILE%\.local\share\antibuddy\`)* |
 
 Per the XDG Base Directory Specification, `XDG_CONFIG_HOME` and `XDG_DATA_HOME` are applied only when set, non-empty, and absolute; symlinks, FIFOs, NUL bytes, and `..` traversal are rejected fail-closed.
 
 ## Sidecar Binary Resolution (`plugin/scripts/run-antibuddy.sh`)
 
-On macOS/Linux, Antigravity's sidecar launcher (`plugin/scripts/run-antibuddy.sh`) resolves the native binary in 5 strict steps and scrubs injected proxy environment variables before `exec`ing `serve`:
+On Antigravity's sidecar launcher (`plugin/scripts/run-antibuddy.sh`) resolves the native binary in 5 strict steps and scrubs injected proxy environment variables before `exec`ing `serve`:
 
 1. **`ANTIBUDDY_BIN` override:** Uses the explicit executable file path if set (fails fast if invalid or self-referential).
 2. **Linked dev checkout:** If `./plugin` is symlinked into a local build tree, selects the newer of `target/debug/antibuddy` and `target/release/antibuddy`.
@@ -101,9 +102,9 @@ On macOS/Linux, Antigravity's sidecar launcher (`plugin/scripts/run-antibuddy.sh
 
 | Command | Description |
 | --- | --- |
-| `antibuddy install [--config <CONFIG>] [--plugins-dir <DIR>] [--no-launcher-hook] [--no-start-proxy] [--force] [--channel <npx\|uvx\|direct\|local>] [--json]` | Install embedded 8-file plugin, stable binary, Dock/Launcher hook (or Windows `.lnk`), and local proxy |
+| `antibuddy install [--config <CONFIG>] [--plugins-dir <DIR>] [--no-launcher-hook] [--no-start-proxy] [--force] [--channel <npx\|direct\|local>] [--json]` | Install embedded 8-file plugin, stable binary, Windows Start Menu shortcut, and local proxy |
 | `antibuddy uninstall [--config <CONFIG>] [--plugins-dir <DIR>] [--purge] [--dry-run] [--json]` | Strip shell hooks, remove plugin & binary, stop verified proxy, preserve config/usage unless `--purge` |
-| `antibuddy integration enable\|disable\|status [--shell <zsh\|bash\|fish>] [--rc-file <PATH>] [--binary <PATH>] [--follow-rc-symlink] [--config <CONFIG>] [--json]` | Manage macOS/Linux login-shell Dock/Launcher integration under `integration.lock` |
+| `antibuddy integration status [--config <CONFIG>] [--json]` | Inspect Windows local proxy integration state |
 | `antibuddy hook-env --ensure-running --print-port [--port <PORT>] [--config <CONFIG>] [--plugins-dir <DIR>]` | Fail-open login-shell helper ensuring daemon health and printing only the validated `u16` port |
 | `antibuddy serve [--port <PORT>] [--config <CONFIG>] [--adopt-running] [--auto-enable-launcher] [--idle-shutdown-secs <SECS>] [--watch-pid <PID>] [--replace-stale]` | Run loopback proxy (`127.0.0.1:<port>`) or Sidecar Web UI standby (`--adopt-running`) |
 | `antibuddy launch [--port <PORT>] [--config <CONFIG>] [--app <PATH>] [--print-env]` | Ensure proxy is running and launch Antigravity App in Hybrid Mode |
@@ -114,8 +115,8 @@ On macOS/Linux, Antigravity's sidecar launcher (`plugin/scripts/run-antibuddy.sh
 ## Troubleshooting
 
 1. **Run diagnostics:** `antibuddy doctor` (or `antibuddy doctor --json`) verifies config/auth permissions, config validity, proxy `/health`, and version/protocol match.
-2. **Check shell integration:** `antibuddy integration status`. On symlinked or read-only dotfiles (Nix, Home Manager, Stow), `integration` returns `state: "manual_required"` with a 1-line snippet (or opt in via `antibuddy integration enable --follow-rc-symlink`).
-3. **Fix config & auth permissions (macOS/Linux):**
+2. **Check integration:** `antibuddy integration status` reports Windows local proxy integration state.
+3. **Fix config & auth permissions (Windows):**
    ```bash
    chmod 600 ~/.config/antibuddy/config.json
    chmod 700 ~/.config/antibuddy/auth && chmod 600 ~/.config/antibuddy/auth/*.json

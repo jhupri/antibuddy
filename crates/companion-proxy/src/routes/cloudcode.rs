@@ -11,7 +11,7 @@ use http::{HeaderMap, Method, StatusCode, header};
 use crate::ProxyState;
 use crate::cloudcode::{
     CloudCodeError, is_cloudcode_path, is_uncompressed_content_encoding,
-    merge_available_models_with_ollama_local, validate_cloudcode_path,
+    merge_available_models_with_custom, validate_cloudcode_path,
 };
 
 use super::middleware::{
@@ -91,6 +91,7 @@ struct PickerInputs {
     ollama_local: Vec<String>,
     openrouter: Vec<String>,
     opencode_go: Vec<String>,
+    custom: Vec<companion_core::CustomProviderConfig>,
 }
 
 impl PickerInputs {
@@ -128,6 +129,12 @@ impl PickerInputs {
             ollama_local: pick(ollama_local_ready, &active.ollama_local_enabled_models),
             openrouter: pick(openrouter_ready, &active.openrouter_enabled_models),
             opencode_go,
+            custom: active
+                .custom_provider_configs
+                .iter()
+                .filter(|c| !c.enabled_models.is_empty())
+                .cloned()
+                .collect(),
         }
     }
 
@@ -138,6 +145,7 @@ impl PickerInputs {
             && self.ollama_local.is_empty()
             && self.openrouter.is_empty()
             && self.opencode_go.is_empty()
+            && self.custom.is_empty()
     }
 
     fn merge_into(
@@ -153,7 +161,7 @@ impl PickerInputs {
             companion_core::LocalOllamaModelInfo,
         >,
     ) -> Result<Vec<u8>, serde_json::Error> {
-        merge_available_models_with_ollama_local(
+        merge_available_models_with_custom(
             upstream_body,
             &self.gemini,
             &active.default_model,
@@ -167,6 +175,7 @@ impl PickerInputs {
             &self.ollama_local,
             ollama_local_metadata,
             active.ollama_local_num_ctx,
+            &self.custom,
         )
     }
 }

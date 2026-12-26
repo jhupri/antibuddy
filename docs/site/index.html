@@ -4,17 +4,17 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="dark light" />
-  <title>Antigravity Companion — Use ChatGPT, OpenRouter &amp; Ollama in Google Antigravity</title>
+  <title>AntiBuddy — Use ChatGPT, OpenRouter &amp; Ollama in Google Antigravity</title>
   <meta name="description" content="Use ChatGPT Codex, OpenRouter, Ollama Cloud, Local Ollama, OpenCode Go, and Gemini API inside Google Antigravity's native model picker with usage and cost insights." />
   <link rel="canonical" href="https://jacksunwei.github.io/agy-companion/" />
   <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="Antigravity Companion" />
-  <meta property="og:title" content="Antigravity Companion — Use ChatGPT, OpenRouter &amp; Ollama in Google Antigravity" />
+  <meta property="og:site_name" content="AntiBuddy" />
+  <meta property="og:title" content="AntiBuddy — Use ChatGPT, OpenRouter &amp; Ollama in Google Antigravity" />
   <meta property="og:description" content="Use ChatGPT Codex, OpenRouter, Ollama Cloud, Local Ollama, OpenCode Go, and Gemini API inside Google Antigravity's native model picker with usage and cost insights." />
   <meta property="og:url" content="https://jacksunwei.github.io/agy-companion/" />
   <meta property="og:image" content="https://jacksunwei.github.io/agy-companion/assets/settings.png" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Antigravity Companion — Use ChatGPT, OpenRouter &amp; Ollama in Google Antigravity" />
+  <meta name="twitter:title" content="AntiBuddy — Use ChatGPT, OpenRouter &amp; Ollama in Google Antigravity" />
   <meta name="twitter:description" content="Use ChatGPT Codex, OpenRouter, Ollama Cloud, Local Ollama, OpenCode Go, and Gemini API inside Google Antigravity's native model picker with usage and cost insights." />
   <meta name="twitter:image" content="https://jacksunwei.github.io/agy-companion/assets/settings.png" />
   <link rel="icon" type="image/svg+xml" href="./assets/logo.svg" />
@@ -24,10 +24,10 @@
   {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
-    "name": "Antigravity Companion",
+    "name": "AntiBuddy",
     "alternateName": "agy-companion",
     "applicationCategory": "DeveloperApplication",
-    "operatingSystem": "macOS, Linux, Windows",
+    "operatingSystem": "Windows 11; Windows 10 22H2 best-effort unsupported",
     "description": "Local loopback Rust plugin for Google Antigravity that adds ChatGPT Codex, OpenRouter (with Zero Data Retention), Ollama Cloud, Local Ollama, OpenCode Go, and Gemini API models to Antigravity's native model picker with usage and cost insights.",
     "url": "https://jacksunwei.github.io/agy-companion/",
     "downloadUrl": "https://github.com/Jacksunwei/agy-companion/releases",
@@ -58,7 +58,7 @@
         "name": "Does it store or inspect my prompts?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Never. Antigravity Companion runs locally on your machine, connects directly to your chosen provider, keeps credentials in owner-only auth files, and stores only token counts, latency, and model IDs locally to show your usage and estimated costs — never your prompts or responses."
+          "text": "Never. AntiBuddy runs locally on your machine, connects directly to your chosen provider, keeps credentials in owner-only auth files, and stores only token counts, latency, and model IDs locally to show your usage and estimated costs — never your prompts or responses."
         }
       },
       {
@@ -66,7 +66,7 @@
         "name": "How do I uninstall?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Run npx -y agy-companion@latest uninstall to remove the plugin and hooks while keeping your config and history, or add --purge for full removal."
+          "text": "Run npx -y antibuddy@latest uninstall to remove the plugin and hooks while keeping your config and history, or add --purge for full removal."
         }
       }
     ]
@@ -77,8 +77,8 @@
   <header class="site-header">
     <div class="container nav-bar">
       <a class="brand-link" href="./" aria-current="page">
-        <img class="brand-logo" src="./assets/logo.svg" width="32" height="32" alt="Antigravity Companion logo" />
-        <span>Antigravity Companion</span>
+        <img class="brand-logo" src="./assets/logo.svg" width="32" height="32" alt="AntiBuddy logo" />
+        <span>AntiBuddy</span>
       </a>
       <nav class="nav-links" aria-label="Primary navigation">
         <a class="nav-anchor" href="#demo">Demo</a>
@@ -118,15 +118,15 @@
           inside Antigravity’s native model picker — with usage and cost insights.
         </p>
 
+        <p class="platform-note">Windows x64 only. Windows 11 supported; Windows 10 22H2 best-effort and unsupported. Windows x64 ZIP: <a href="https://github.com/jhupri/antibuddy/releases/latest">GitHub Releases</a>.</p>
         <div class="install-box" data-install-box>
           <div class="install-bar">
             <div class="pm-tabs" role="tablist" aria-label="Install method">
               <button type="button" role="tab" id="tab-npx" aria-selected="true" aria-controls="install-cmd" data-pm="npx" class="pm-tab is-active">npx</button>
-              <button type="button" role="tab" id="tab-uvx" aria-selected="false" aria-controls="install-cmd" data-pm="uvx" class="pm-tab">uvx</button>
             </div>
             <button type="button" class="copy-btn" data-copy-btn aria-label="Copy install command">Copy</button>
           </div>
-          <pre id="install-cmd" role="tabpanel" aria-labelledby="tab-npx" class="install-pre"><code data-pm-cmd><span class="cmd-prompt" aria-hidden="true">$ </span>npx -y agy-companion@latest install</code></pre>
+          <pre id="install-cmd" role="tabpanel" aria-labelledby="tab-npx" class="install-pre"><code data-pm-cmd><span class="cmd-prompt" aria-hidden="true">$ </span>npx -y antibuddy@latest install</code></pre>
           <span class="sr-only" aria-live="polite" data-copy-status></span>
         </div>
       </div>
@@ -144,14 +144,14 @@
             playsinline
             preload="metadata"
             poster="./assets/demo-poster.webp"
-            aria-label="Walkthrough of installing Antigravity Companion, connecting providers, switching models, and inspecting live usage"
+            aria-label="Walkthrough of installing AntiBuddy, connecting providers, switching models, and inspecting live usage"
           >
             <source src="./assets/demo.mp4" type="video/mp4" />
             <img
               src="./assets/demo-poster.webp"
               width="1280"
               height="760"
-              alt="Walkthrough of installing Antigravity Companion, connecting providers, switching models, and inspecting live usage"
+              alt="Walkthrough of installing AntiBuddy, connecting providers, switching models, and inspecting live usage"
             />
           </video>
         </figure>
@@ -188,7 +188,7 @@
                 height="1480"
                 fetchpriority="low"
                 decoding="async"
-                alt="Antigravity Companion Monitor tab displaying context window occupancy bar, provider usage limits, prompt cache hit strip, and sub-agent rollup"
+                alt="AntiBuddy Monitor tab displaying context window occupancy bar, provider usage limits, prompt cache hit strip, and sub-agent rollup"
               />
             </div>
             <figcaption class="caption">Live context window fill, call health dots, and main + sub-agent rollups.</figcaption>
@@ -201,7 +201,7 @@
                 height="1480"
                 fetchpriority="low"
                 decoding="async"
-                alt="Antigravity Companion Usage tab showing 7-day stacked cost chart, cache savings, and per-model breakdown"
+                alt="AntiBuddy Usage tab showing 7-day stacked cost chart, cache savings, and per-model breakdown"
               />
             </div>
             <figcaption class="caption">Today, 7-day, and 30-day spend, token totals, and cache savings.</figcaption>
@@ -214,7 +214,7 @@
                 height="1480"
                 fetchpriority="low"
                 decoding="async"
-                alt="Antigravity Companion Settings tab showing ChatGPT, Ollama Cloud, Local Ollama, OpenRouter, OpenCode Go, and Gemini API cards with quota bars"
+                alt="AntiBuddy Settings tab showing ChatGPT, Ollama Cloud, Local Ollama, OpenRouter, OpenCode Go, and Gemini API cards with quota bars"
               />
             </div>
             <figcaption class="caption">One-click OAuth, API keys, live quota bars, and model toggles.</figcaption>
@@ -300,11 +300,11 @@
           </details>
           <details>
             <summary>Does it store or inspect my prompts?</summary>
-            <p><strong>Never.</strong> Antigravity Companion runs locally on your machine, connects directly to your chosen provider, keeps credentials in owner-only auth files, and stores only token counts, latency, and model IDs locally to show your usage and estimated costs — <strong>never</strong> your prompts or responses.</p>
+            <p><strong>Never.</strong> AntiBuddy runs locally on your machine, connects directly to your chosen provider, keeps credentials in owner-only auth files, and stores only token counts, latency, and model IDs locally to show your usage and estimated costs — <strong>never</strong> your prompts or responses.</p>
           </details>
           <details>
             <summary>How do I uninstall?</summary>
-            <p>Run <code>npx -y agy-companion@latest uninstall</code> to remove the plugin and hooks while keeping your config and history, or add <code>--purge</code> for full removal.</p>
+            <p>Run <code>npx -y antibuddy@latest uninstall</code> to remove the plugin and hooks while keeping your config and history, or add <code>--purge</code> for full removal.</p>
           </details>
         </div>
       </div>
@@ -314,7 +314,7 @@
   <footer class="site-footer">
     <div class="container footer-grid">
       <div class="footer-meta">
-        <span>Antigravity Companion · Apache-2.0</span>
+        <span>AntiBuddy · Apache-2.0</span>
         <span aria-hidden="true">·</span>
         <a href="https://github.com/Jacksunwei/agy-companion/blob/main/docs/CHARTER.md" rel="noopener">Privacy</a>
       </div>
@@ -331,21 +331,14 @@
           </svg>
           <span class="footer-ver" data-pkg-ver="npm">npm</span>
         </a>
-        <a class="footer-pkg-link" href="https://pypi.org/project/agy-companion/" rel="noopener" title="PyPI" aria-label="PyPI">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M12 2L3.5 6.9v10.2L12 22l8.5-4.9V6.9L12 2zm0 2.1l6.1 3.5-2.6 1.5-6.1-3.5L12 4.1zm-6.7 4l6.1 3.5v7l-6.1-3.5V8.1zm13.4 0v7l-6.1 3.5v-7l6.1-3.5z" />
-          </svg>
-          <span class="footer-ver" data-pkg-ver="pypi">PyPI</span>
-        </a>
-      </div>
+</div>
     </div>
   </footer>
 
   <script>
     (() => {
       const cmds = {
-        npx: "npx -y agy-companion@latest install",
-        uvx: "uvx --refresh agy-companion install"
+        npx: "npx -y antibuddy@latest install"
       };
 
       const installBox = document.querySelector("[data-install-box]");

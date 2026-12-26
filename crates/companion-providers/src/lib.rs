@@ -3,6 +3,7 @@
 pub mod anthropic_messages;
 pub mod chat_completions;
 pub mod codex;
+pub mod custom;
 #[cfg(feature = "dev-debug")]
 pub mod dev_debug;
 pub mod gemini;
@@ -72,6 +73,7 @@ pub use codex::translate::{
     normalize_gemini_schema, sanitize_codex_error_json, translate_gemini_to_codex_request,
     translate_gemini_to_codex_request_with_cache_key,
 };
+pub use custom::{CustomAnthropicProvider, CustomOpenAiProvider, probe_custom_provider_connection};
 pub use gemini::{
     AISTUDIO_THOUGHT_SIGNATURE_PREFIX, AiStudioDialect, GEMINI_API_KEY_ENV_VAR, GeminiAdapter,
     GeminiDialect, GeminiProvider, ResolvedGeminiModel,

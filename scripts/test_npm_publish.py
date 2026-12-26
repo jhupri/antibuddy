@@ -203,42 +203,30 @@ class AuthEnvTests(unittest.TestCase):
 
 
 class StagingTests(unittest.TestCase):
-    def test_stage_platform_unix_and_windows(self) -> None:
+    def test_supported_npm_target_is_windows_x64_only(self) -> None:
+        self.assertEqual(npub.SUPPORTED_TARGETS, ("win32-x64",))
+
+    def test_stage_platform_windows_x64(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = pathlib.Path(td)
             repo = root / "repo"
             _make_fake_repo(repo, version="0.2.1-dev.0")
-
-            bin_linux = root / "bin-linux"
-            bin_linux.mkdir()
-            (bin_linux / "antibuddy").write_bytes(b"ELF-FAKE")
 
             bin_win = root / "bin-win"
             bin_win.mkdir()
             (bin_win / "antibuddy.exe").write_bytes(b"MZ-FAKE")
 
             out_dir = root / "platforms"
-            staged_linux = npub.stage_platform(
-                target="linux-x64",
-                bin_dir=bin_linux,
-                out_dir=out_dir,
-                repo_root=repo,
-            )
-            self.assertEqual(staged_linux, out_dir / "linux-x64")
-            self.assertTrue((staged_linux / "package.json").is_file())
-            self.assertTrue((staged_linux / "README.md").is_file())
-            self.assertTrue((staged_linux / "LICENSE").is_file())
-            exe_linux = staged_linux / "bin" / "antibuddy"
-            self.assertEqual(exe_linux.read_bytes(), b"ELF-FAKE")
-            if os.name != "nt":
-                self.assertEqual(stat.S_IMODE(exe_linux.stat().st_mode), 0o755)
-
             staged_win = npub.stage_platform(
                 target="win32-x64",
                 bin_dir=bin_win,
                 out_dir=out_dir,
                 repo_root=repo,
             )
+            self.assertEqual(staged_win, out_dir / "win32-x64")
+            self.assertTrue((staged_win / "package.json").is_file())
+            self.assertTrue((staged_win / "README.md").is_file())
+            self.assertTrue((staged_win / "LICENSE").is_file())
             exe_win = staged_win / "bin" / "antibuddy.exe"
             self.assertEqual(exe_win.read_bytes(), b"MZ-FAKE")
             manifest = json.loads((staged_win / "package.json").read_text(encoding="utf-8"))
@@ -263,15 +251,15 @@ class StagingTests(unittest.TestCase):
                 )
             with self.assertRaises(npub.NpmPublishError):
                 npub.stage_platform(
-                    target="linux-x64",
+                    target="win32-x64",
                     bin_dir=bin_dir,
                     out_dir=out_dir,
                     repo_root=repo,
                 )
-            (bin_dir / "antibuddy").write_bytes(b"")
+            (bin_dir / "antibuddy.exe").write_bytes(b"")
             with self.assertRaises(npub.NpmPublishError):
                 npub.stage_platform(
-                    target="linux-x64",
+                    target="win32-x64",
                     bin_dir=bin_dir,
                     out_dir=out_dir,
                     repo_root=repo,
@@ -284,7 +272,7 @@ class StagingTests(unittest.TestCase):
                 sym_bin.symlink_to(real_bin)
                 with self.assertRaises(npub.NpmPublishError):
                     npub.stage_platform(
-                        target="linux-x64",
+                        target="win32-x64",
                         bin_dir=bin_dir,
                         out_dir=out_dir,
                         repo_root=repo,
@@ -322,7 +310,7 @@ class TarballProbeTests(unittest.TestCase):
             return statuses.pop(0)
 
         ok = npub.tarball_ok(
-            "@antibuddy/linux-x64",
+            "@antibuddy/win32-x64",
             "0.2.0",
             registry=npub.DEFAULT_REGISTRY,
             run_cmd=fake_run,
@@ -336,7 +324,7 @@ class TarballProbeTests(unittest.TestCase):
     def test_tarball_ok_fails_on_missing_url_or_repeated_500(self) -> None:
         clock = FakeClock()
         ok_missing = npub.tarball_ok(
-            "@antibuddy/linux-x64",
+            "@antibuddy/win32-x64",
             "0.2.0",
             registry=npub.DEFAULT_REGISTRY,
             run_cmd=lambda _a, _e: npub.CmdResult(0, "", ""),
@@ -347,7 +335,7 @@ class TarballProbeTests(unittest.TestCase):
         self.assertFalse(ok_missing)
 
         ok_500 = npub.tarball_ok(
-            "@antibuddy/linux-x64",
+            "@antibuddy/win32-x64",
             "0.2.0",
             registry=npub.DEFAULT_REGISTRY,
             run_cmd=lambda _a, _e: npub.CmdResult(0, "https://registry.npmjs.org/x.tgz\n", ""),
@@ -362,7 +350,7 @@ class TarballProbeTests(unittest.TestCase):
         clock = FakeClock()
         with self.assertRaises(npub.NpmPublishError):
             npub.tarball_ok(
-                "@antibuddy/linux-x64",
+                "@antibuddy/win32-x64",
                 "0.2.0",
                 registry=npub.DEFAULT_REGISTRY,
                 run_cmd=lambda _a, _e: npub.CmdResult(0, "http://evil.example.com/x.tgz\n", ""),
@@ -375,9 +363,9 @@ class TarballProbeTests(unittest.TestCase):
 
 class PublishPlatformTests(unittest.TestCase):
     def _make_pkg_dir(self, root: pathlib.Path) -> pathlib.Path:
-        pkg_dir = root / "linux-x64"
+        pkg_dir = root / "win32-x64"
         pkg_dir.mkdir(parents=True, exist_ok=True)
-        (pkg_dir / "package.json").write_text('{"name":"@antibuddy/linux-x64"}', encoding="utf-8")
+        (pkg_dir / "package.json").write_text('{"name":"@antibuddy/win32-x64"}', encoding="utf-8")
         return pkg_dir
 
     def test_publish_platform_happy_path_with_staged_delay_and_poll_floor(self) -> None:
@@ -397,7 +385,7 @@ class PublishPlatformTests(unittest.TestCase):
                     field = argv[3]
                     if field == "dist-tags.latest":
                         return npub.CmdResult(0, "0.2.0\n", "")
-                    if pkg_arg == "@antibuddy/linux-x64@0.2.1":
+                    if pkg_arg == "@antibuddy/win32-x64@0.2.1":
                         if not state["published"]:
                             return npub.CmdResult(1, "", "E404")
                         if field == "version":
@@ -408,17 +396,17 @@ class PublishPlatformTests(unittest.TestCase):
                         if field == "dist.tarball":
                             return npub.CmdResult(
                                 0,
-                                "https://registry.npmjs.org/@antibuddy/linux-x64/-/linux-x64-0.2.1.tgz\n",
+                                "https://registry.npmjs.org/@antibuddy/win32-x64/-/win32-x64-0.2.1.tgz\n",
                                 "",
                             )
                 if argv[:2] == ["npm", "publish"]:
                     state["published"] = True
-                    return npub.CmdResult(0, "+ @antibuddy/linux-x64@0.2.1\n", "")
+                    return npub.CmdResult(0, "+ @antibuddy/win32-x64@0.2.1\n", "")
                 raise AssertionError(f"Unexpected cmd: {argv}")
 
             out = io.StringIO()
             rc = npub.publish_platform(
-                target="linux-x64",
+                target="win32-x64",
                 pkg_dir=pkg_dir,
                 version="0.2.1",
                 env={
@@ -461,7 +449,7 @@ class PublishPlatformTests(unittest.TestCase):
 
             out = io.StringIO()
             rc = npub.publish_platform(
-                target="linux-x64",
+                target="win32-x64",
                 pkg_dir=pkg_dir,
                 version="0.2.1",
                 env={},
@@ -473,7 +461,7 @@ class PublishPlatformTests(unittest.TestCase):
             )
             self.assertEqual(rc, 0)
             self.assertEqual(publish_calls, 0)
-            self.assertIn("Skipping @antibuddy/linux-x64@0.2.1", out.getvalue())
+            self.assertIn("Skipping @antibuddy/win32-x64@0.2.1", out.getvalue())
 
             # Case 2: E409 staged -> warn & continue to polling
             checks = 0
@@ -494,7 +482,7 @@ class PublishPlatformTests(unittest.TestCase):
 
             out2 = io.StringIO()
             rc2 = npub.publish_platform(
-                target="linux-x64",
+                target="win32-x64",
                 pkg_dir=pkg_dir,
                 version="0.2.1",
                 env={},
@@ -535,7 +523,7 @@ class PublishPlatformTests(unittest.TestCase):
 
             out3 = io.StringIO()
             rc3 = npub.publish_platform(
-                target="linux-x64",
+                target="win32-x64",
                 pkg_dir=pkg_dir,
                 version="0.2.1",
                 env={},
@@ -556,7 +544,7 @@ class PublishPlatformTests(unittest.TestCase):
             # Downgrade guard
             out_dg = io.StringIO()
             rc_dg = npub.publish_platform(
-                target="linux-x64",
+                target="win32-x64",
                 pkg_dir=pkg_dir,
                 version="0.2.0",
                 env={},
@@ -579,7 +567,7 @@ class PublishPlatformTests(unittest.TestCase):
 
             out_403 = io.StringIO()
             rc_403 = npub.publish_platform(
-                target="linux-x64",
+                target="win32-x64",
                 pkg_dir=pkg_dir,
                 version="0.2.1",
                 env={},
@@ -602,7 +590,7 @@ class PublishPlatformTests(unittest.TestCase):
 
             out_to = io.StringIO()
             rc_to = npub.publish_platform(
-                target="linux-x64",
+                target="win32-x64",
                 pkg_dir=pkg_dir,
                 version="0.2.1",
                 env={"NPM_PLATFORM_WAIT_SECS": "60"},
@@ -632,12 +620,12 @@ class PublishPlatformTests(unittest.TestCase):
                     if argv[3] == "dist.tarball":
                         return npub.CmdResult(0, "http://127.0.0.1:4873/x.tgz\n", "")
                 if argv[:2] == ["npm", "publish"]:
-                    return npub.CmdResult(0, "+ @antibuddy/linux-x64@0.2.1\n", "")
+                    return npub.CmdResult(0, "+ @antibuddy/win32-x64@0.2.1\n", "")
                 raise AssertionError(argv)
 
             out = io.StringIO()
             rc = npub.publish_platform(
-                target="linux-x64",
+                target="win32-x64",
                 pkg_dir=pkg_dir,
                 version="0.2.1",
                 env={"NPM_REGISTRY": "http://127.0.0.1:4873"},
@@ -759,7 +747,7 @@ class PublishMetaTests(unittest.TestCase):
                             return npub.CmdResult(0, "0.2.1\n", "")
                         if field == "dist.tarball":
                             return npub.CmdResult(0, "https://registry.npmjs.org/meta.tgz\n", "")
-                    if pkg_arg.startswith("@antibuddy/linux-arm64@"):
+                    if pkg_arg.startswith("@antibuddy/win32-x64@"):
                         if field == "version":
                             state["arm64_checks"] += 1
                             return (
@@ -946,7 +934,7 @@ class PublishMetaTests(unittest.TestCase):
 
     def test_publish_meta_downgrade_guard_on_platform_or_meta_aborts_without_publish(self) -> None:
         for pkg_target, bad_latest, expected_msg in (
-            ("@antibuddy/linux-x64", "0.3.0", "predates the current release"),
+            ("@antibuddy/win32-x64", "0.3.0", "predates the current release"),
             ("antibuddy", "0.3.0", "predates the current release"),
             ("antibuddy", "not-semver", "invalid SemVer"),
         ):

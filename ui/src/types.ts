@@ -129,6 +129,19 @@ export interface GetOllamaLocalModelsResult {
   error: string | null;
 }
 
+export type CustomProviderDialect = "openai" | "anthropic";
+
+export interface RedactedCustomProviderConfig {
+  id: string;
+  name: string;
+  dialect: CustomProviderDialect;
+  base_url: string;
+  api_key_configured: boolean;
+  api_key_hint: string | null;
+  enabled_models: string[];
+  timeout_secs: number;
+}
+
 export interface RedactedConfig {
   schema_version: number;
   proxy: ProxyConfig;
@@ -139,6 +152,7 @@ export interface RedactedConfig {
     ollama_local?: RedactedOllamaLocalConfig;
     openrouter: RedactedOpenRouterConfig;
     opencode_go?: RedactedOpenCodeGoConfig;
+    custom?: RedactedCustomProviderConfig[];
   };
   launcher_auto_start: boolean | null;
   check_for_updates?: boolean | null;
@@ -498,7 +512,23 @@ export type UsageCache = Partial<Record<UsageRange, CachedUsageEntry>>;
 
 export type ApiKeyPatch = "clear" | { set: string };
 
-export type TestConnectionProvider = "gemini" | "codex" | "ollama" | "ollama_local" | "openrouter";
+export type TestConnectionProvider =
+  | "gemini"
+  | "codex"
+  | "ollama"
+  | "ollama_local"
+  | "openrouter"
+  | "custom";
+
+export interface CustomProviderPatch {
+  id: string;
+  name: string;
+  dialect: CustomProviderDialect;
+  base_url: string;
+  api_key?: ApiKeyPatch;
+  enabled_models: string[];
+  timeout_secs?: number;
+}
 
 export interface CodexSettingsPatch {
   base_url?: string;
@@ -537,6 +567,7 @@ export interface SaveSettingsArgs {
     ollama?: OllamaSettingsPatch;
     ollama_local?: OllamaLocalSettingsPatch;
     openrouter?: OpenRouterSettingsPatch;
+    custom?: CustomProviderPatch[];
   };
   account_plan?: AccountPlanChoice;
   check_for_updates?: boolean;

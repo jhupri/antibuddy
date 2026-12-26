@@ -242,6 +242,31 @@ pub(super) async fn proxy_gemini_handler(
                 path_and_query.to_string(),
             )
         }
+        ProviderId::Custom => {
+            let Some((provider_id, _model_id)) = routed.target.upstream_model.split_once('/')
+            else {
+                let msg = "Invalid custom model routing target";
+                return json_error_response(StatusCode::BAD_REQUEST, msg);
+            };
+            let Some(custom) = active.custom_providers.get(provider_id) else {
+                let msg = format!(
+                    "Custom provider '{provider_id}' is not configured — add it in AntiBuddy settings"
+                );
+                #[cfg(feature = "dev-debug")]
+                if let Some(mut session) = debug_session {
+                    session.set_provider(UsageOrigin::CustomProxy.provider());
+                    session.set_model(Some(routed.target.upstream_model.clone()));
+                    session.emit_early_json_error(StatusCode::NOT_FOUND, &msg, &msg);
+                }
+                return json_error_response(StatusCode::NOT_FOUND, &msg);
+            };
+            (
+                Arc::clone(&custom.adapter),
+                UsageOrigin::CustomProxy,
+                None,
+                path_and_query.to_string(),
+            )
+        }
     };
 
     let concrete_upstream = companion_core::resolve_upstream_model(
@@ -252,9 +277,10 @@ pub(super) async fn proxy_gemini_handler(
         ProviderId::Gemini | ProviderId::OpenAiCodex | ProviderId::Ollama => {
             companion_core::canonicalize_model_id(&concrete_upstream)
         }
-        ProviderId::OllamaLocal | ProviderId::OpenRouter | ProviderId::OpenCodeGo => {
-            concrete_upstream.into_owned()
-        }
+        ProviderId::OllamaLocal
+        | ProviderId::OpenRouter
+        | ProviderId::OpenCodeGo
+        | ProviderId::Custom => concrete_upstream.into_owned(),
     };
 
     #[cfg(feature = "dev-debug")]

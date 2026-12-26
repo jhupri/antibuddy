@@ -2,15 +2,14 @@
   const CACHE_KEY = "agyc_pkg_versions_v1";
   const CACHE_TTL_MS = 15 * 60 * 1000;
   const SEMVER_RE = /^v?[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$/;
-  const LABELS = { github: "GitHub", npm: "npm", pypi: "PyPI" };
+  const LABELS = { github: "GitHub", npm: "npm" };
 
   const els = {
     github: document.querySelector('[data-pkg-ver="github"]'),
     npm: document.querySelector('[data-pkg-ver="npm"]'),
-    pypi: document.querySelector('[data-pkg-ver="pypi"]')
   };
 
-  if (!els.github && !els.npm && !els.pypi) return;
+  if (!els.github && !els.npm) return;
 
   const normalizeVersion = (raw) => {
     if (typeof raw !== "string") return null;
@@ -79,7 +78,6 @@
   const sources = [
     ["github", "https://api.github.com/repos/Jacksunwei/agy-companion/releases/latest", (d) => d && d.tag_name],
     ["npm", "https://registry.npmjs.org/agy-companion/latest", (d) => d && d.version],
-    ["pypi", "https://pypi.org/pypi/agy-companion/json", (d) => d && d.info && d.info.version]
   ];
 
   Promise.all(

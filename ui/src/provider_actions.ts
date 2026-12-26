@@ -9,6 +9,7 @@ import {
   DEFAULT_ENABLED_OPENROUTER_MODELS,
 } from "./catalogs.ts";
 import type { CodexSettingsActions } from "./codex_settings.ts";
+import type { CustomProvidersActions } from "./custom_providers.ts";
 import {
   parseGetOpenRouterKeyResult,
   parseGetOpenRouterModelsResult,
@@ -47,6 +48,7 @@ import type {
 import type {
   AppState,
   CuratedModelInfo,
+  CustomProviderPatch,
   InlineFeedback,
   SaveSettingsArgs,
   SettingsSnapshot,
@@ -60,6 +62,7 @@ export interface ProviderActionSet {
   ollamaLocal: OllamaLocalSettingsActions;
   openrouter: OpenRouterSettingsActions;
   codex: CodexSettingsActions;
+  custom?: CustomProvidersActions;
 }
 
 export interface ProviderActionsDeps {
@@ -1022,12 +1025,50 @@ export function createProviderActions(deps: ProviderActionsDeps): ProviderAction
     renderAll: deps.renderAll,
   });
 
+  const custom: CustomProvidersActions = {
+    onSaveCustomProviders: async (customList: CustomProviderPatch[]): Promise<boolean> => {
+      const outcome = await deps.callTool(
+        "save_settings",
+        { providers: { custom: customList } },
+        parseSettingsSnapshot,
+      );
+      if (deps.isDestroyed()) return false;
+      if (outcome.ok) {
+        deps.recordSidecarSuccess();
+        deps.applySnapshot(outcome.data);
+        deps.markPollCompleted();
+        deps.updateSettingsViews();
+        if (state.activeTab !== "settings") deps.renderActiveTab();
+        return true;
+      }
+      deps.recordSidecarFailure(outcome);
+      deps.renderAll();
+      return false;
+    },
+    onTestCustomProvider: async (id: string) => {
+      const outcome = await deps.callTool(
+        "test_connection",
+        { provider: "custom", custom_id: id },
+        parseTestConnectionPayload,
+      );
+      if (deps.isDestroyed()) return { ok: false, message: "Cancelled" };
+      if (outcome.ok) {
+        deps.recordSidecarSuccess();
+        return { ok: outcome.data.ok, message: outcome.data.message };
+      }
+      deps.recordSidecarFailure(outcome);
+      deps.renderAll();
+      return { ok: false, message: outcome.error };
+    },
+  };
+
   return {
     gemini,
     ollama,
     ollamaLocal: ollamaLocalCtrl,
     openrouter,
     codex,
+    custom,
     loadOpenRouterKeyStatus,
     loadOpenRouterCatalog,
     loadOllamaLocalModels: ollamaLocalCtrl.loadModels,

@@ -893,4 +893,156 @@ describe("createSettingsView API key lifecycle, enabled_models, Advanced plan & 
     assert.equal(root.querySelector('[data-provider="codex"]')!.hidden, false);
   });
 
+  it("supports Cancel on unconfigured expanded cards, custom model IDs on built-in providers (except Codex), and multiple custom providers", async () => {
+    const { view, root, calls } = makeHarness();
+    const offline = loadOfflineSnapshot();
+
+    view.update(makeState({ snapshot: offline }));
+
+    // 1. Expand Ollama Cloud and then Cancel it before saving
+    const ollamaPill = root.querySelector('[data-add-provider="ollama"]')!;
+    ollamaPill.click();
+    const ollamaCard = root.querySelector('[data-provider="ollama"]')!;
+    assert.equal(ollamaCard.hidden, false);
+    const cancelOllamaBtn = root.querySelector('[data-cancel-add-provider="ollama"]')!;
+    assert.equal(cancelOllamaBtn.hidden, false);
+    cancelOllamaBtn.click();
+    assert.equal(ollamaCard.hidden, true);
+    assert.equal(ollamaPill.hidden, false);
+
+    // 2. Custom model ID input exists on Gemini & Ollama, NOT on Codex
+    const active = loadActiveSnapshot();
+    view.update(
+      makeState({
+        snapshot: {
+          ...active,
+          config: {
+            ...active.config,
+            providers: {
+              ...active.config.providers,
+              gemini: { ...active.config.providers.gemini, api_key_configured: true },
+              codex: { ...active.config.providers.codex, authenticated: true },
+            },
+          },
+        },
+      }),
+    );
+    const geminiCard = root.querySelector('[data-provider="gemini"]')!;
+    const geminiCustomInp = geminiCard.querySelector(".custom-model-input")!;
+    const geminiCustomAdd = geminiCard.querySelector(".custom-model-add-btn")!;
+    assert.ok(geminiCustomInp !== null && geminiCustomAdd !== null);
+    geminiCustomInp.value = "gemini-custom-exp";
+    geminiCustomAdd.click();
+    assert.ok(calls.includes("toggleModel:gemini-custom-exp"));
+
+    const codexCard = root.querySelector('[data-provider="codex"]')!;
+    assert.equal(codexCard.querySelector(".custom-model-input"), null);
+
+    // 3. Multiple Custom Providers: add draft, auto-slug ID, add model, save, test, and remove
+    const addCustomPill = root.querySelector('[data-add-provider="custom"]')!;
+    addCustomPill.click();
+    const draftCard = root.querySelector(".custom-prov-card")!;
+    assert.ok(draftCard !== null);
+    const inputs = draftCard.querySelectorAll("input");
+    const nameInp = inputs[0];
+    const idInp = inputs[1];
+    const urlInp = inputs[2];
+    const keyInp = inputs[3];
+    const modelInp = draftCard.querySelector(".custom-model-input")!;
+    const modelAddBtn = draftCard.querySelector(".custom-model-add-btn")!;
+
+    nameInp.value = "My Local Gateway";
+    nameInp.dispatchEvent(new FakeEvent("input"));
+    assert.equal(idInp.value, "my-local-gateway");
+
+    urlInp.value = "http://127.0.0.1:4000/v1";
+    urlInp.dispatchEvent(new FakeEvent("input"));
+    keyInp.value = "sk-custom-123";
+    keyInp.dispatchEvent(new FakeEvent("input"));
+
+    modelInp.value = "llama-3.3-70b";
+    modelAddBtn.click();
+
+    const updatedDraftCard = root.querySelector(".custom-prov-card")!;
+    const saveBtn = updatedDraftCard
+      .querySelectorAll("button")
+      .find((b) => b.textContent === "Save")!;
+    saveBtn.click();
+    await new Promise((r) => setTimeout(r, 0));
+
+    const saveCalls1 = calls
+      .filter((c) => c.startsWith("saveCustom:"))
+      .map((c) => JSON.parse(c.slice("saveCustom:".length)));
+    assert.deepEqual(saveCalls1, [
+      [
+        {
+          id: "my-local-gateway",
+          name: "My Local Gateway",
+          dialect: "openai",
+          base_url: "http://127.0.0.1:4000/v1",
+          api_key: { set: "sk-custom-123" },
+          enabled_models: ["llama-3.3-70b"],
+          timeout_secs: 120,
+        },
+      ],
+    ]);
+
+    // Render configured custom provider & test Remove
+    view.update(
+      makeState({
+        snapshot: {
+          ...active,
+          config: {
+            ...active.config,
+            providers: {
+              ...active.config.providers,
+              custom: [
+                {
+                  id: "my-local-gateway",
+                  name: "My Local Gateway",
+                  dialect: "openai",
+                  base_url: "http://127.0.0.1:4000/v1",
+                  api_key_configured: true,
+                  api_key_hint: "sk-...123",
+                  enabled_models: ["llama-3.3-70b"],
+                  timeout_secs: 120,
+                },
+              ],
+            },
+          },
+        },
+      }),
+    );
+    const configuredCard = root.querySelector('[data-custom-provider="my-local-gateway"]')!;
+    assert.ok(configuredCard !== null);
+    const testBtn = configuredCard
+      .querySelectorAll("button")
+      .find((b) => b.textContent === "Test connection")!;
+    testBtn.click();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.ok(calls.includes("testCustom:my-local-gateway"));
+
+    const removeBtn = configuredCard
+      .querySelectorAll("button")
+      .find((b) => b.textContent === "Remove")!;
+    removeBtn.click();
+    await new Promise((r) => setTimeout(r, 0));
+    const saveCalls2 = calls
+      .filter((c) => c.startsWith("saveCustom:"))
+      .map((c) => JSON.parse(c.slice("saveCustom:".length)));
+    assert.deepEqual(saveCalls2, [
+      [
+        {
+          id: "my-local-gateway",
+          name: "My Local Gateway",
+          dialect: "openai",
+          base_url: "http://127.0.0.1:4000/v1",
+          api_key: { set: "sk-custom-123" },
+          enabled_models: ["llama-3.3-70b"],
+          timeout_secs: 120,
+        },
+      ],
+      [],
+    ]);
+  });
 });

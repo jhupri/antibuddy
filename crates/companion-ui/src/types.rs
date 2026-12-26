@@ -11,8 +11,9 @@ use companion_core::config::{
 use companion_core::integration::{IntegrationOptions, IntegrationStatus};
 use companion_core::{
     AuthStore, CLOUDCODE_DAILY_UPSTREAM_URL, CLOUDCODE_PROD_UPSTREAM_URL, CloudCodeStatsSnapshot,
-    CloudCodeStatus, CloudCodeUpstream, Config, DEFAULT_CLOUDCODE_UPSTREAM_URL, HostPlatform,
-    InstallChannel, LocalOllamaModelInfo, ModelPreset, OllamaBalanceSnapshot, OllamaQuotaRecord,
+    CloudCodeStatus, CloudCodeUpstream, Config, CustomProviderConfig, CustomProviderDialect,
+    DEFAULT_CLOUDCODE_UPSTREAM_URL, DEFAULT_TIMEOUT_SECS, HostPlatform, InstallChannel,
+    LocalOllamaModelInfo, ModelPreset, OllamaBalanceSnapshot, OllamaQuotaRecord,
     OpenRouterKeyStatusRecord, OpenRouterModelPriceRecord, ProxyHealthSummary, RedactedConfig,
     SessionUsage, StatsSnapshot, UsageRange, api_key_hint, curated_codex_model_presets,
     curated_model_presets, curated_ollama_model_presets,
@@ -692,12 +693,41 @@ pub struct OpenRouterSettingsPatch {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
+pub struct CustomProviderSettingsPatch {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub dialect: CustomProviderDialect,
+    pub base_url: String,
+    #[serde(default)]
+    pub enabled_models: Vec<String>,
+    pub timeout_secs: Option<u64>,
+    #[serde(default)]
+    pub api_key: Option<ApiKeyPatch>,
+}
+
+impl CustomProviderSettingsPatch {
+    pub(crate) fn into_config(self) -> CustomProviderConfig {
+        CustomProviderConfig {
+            id: self.id,
+            name: self.name,
+            dialect: self.dialect,
+            base_url: self.base_url,
+            enabled_models: self.enabled_models,
+            timeout_secs: self.timeout_secs.unwrap_or(DEFAULT_TIMEOUT_SECS),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub struct ProvidersSettingsPatch {
     pub gemini: Option<GeminiSettingsPatch>,
     pub codex: Option<CodexSettingsPatch>,
     pub ollama: Option<OllamaSettingsPatch>,
     pub ollama_local: Option<OllamaLocalSettingsPatch>,
     pub openrouter: Option<OpenRouterSettingsPatch>,
+    pub custom: Option<Vec<CustomProviderSettingsPatch>>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
@@ -789,6 +819,7 @@ pub(crate) struct SplitSettingsPatch {
     pub gemini_api_key: Option<ApiKeyPatch>,
     pub ollama_api_key: Option<ApiKeyPatch>,
     pub openrouter_api_key: Option<ApiKeyPatch>,
+    pub custom_api_keys: Option<Vec<(String, Option<ApiKeyPatch>)>>,
     pub has_config_changes: bool,
 }
 
@@ -809,6 +840,15 @@ impl SaveSettingsArgs {
             .as_mut()
             .and_then(|p| p.openrouter.as_mut())
             .and_then(|o| o.api_key.take());
+        let custom_api_keys = self
+            .providers
+            .as_mut()
+            .and_then(|p| p.custom.as_mut())
+            .map(|list| {
+                list.iter_mut()
+                    .map(|item| (item.id.trim().to_string(), item.api_key.take()))
+                    .collect::<Vec<_>>()
+            });
 
         let has_config_changes = self
             .proxy
@@ -861,6 +901,7 @@ impl SaveSettingsArgs {
                         || o.timeout_secs.is_some()
                         || o.zdr_only.is_some()
                 })
+            || self.providers.as_ref().is_some_and(|p| p.custom.is_some())
             || self.check_for_updates.is_some();
 
         let config_patch = ConfigPatch::try_from(self)?;
@@ -869,6 +910,7 @@ impl SaveSettingsArgs {
             gemini_api_key,
             ollama_api_key,
             openrouter_api_key,
+            custom_api_keys,
             has_config_changes,
         })
     }
@@ -883,6 +925,11 @@ impl From<ProvidersSettingsPatch> for ProvidersConfigPatch {
             ollama_local: patch.ollama_local.map(Into::into),
             openrouter: patch.openrouter.map(Into::into),
             opencode_go: None,
+            custom: patch.custom.map(|list| {
+                list.into_iter()
+                    .map(CustomProviderSettingsPatch::into_config)
+                    .collect()
+            }),
         }
     }
 }
@@ -927,6 +974,7 @@ pub enum TestConnectionProvider {
     OllamaLocal,
     #[serde(rename = "openrouter")]
     OpenRouter,
+    Custom,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
@@ -949,6 +997,10 @@ pub struct GetOllamaLocalModelsResult {
 #[serde(default, deny_unknown_fields)]
 pub struct TestConnectionArgs {
     pub provider: TestConnectionProvider,
+    pub custom_id: Option<String>,
+    pub dialect: Option<CustomProviderDialect>,
+    pub base_url: Option<String>,
+    pub api_key: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

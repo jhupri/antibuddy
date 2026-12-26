@@ -11,6 +11,7 @@ import {
 } from "./catalogs.ts";
 import { createOllamaLimitsView } from "./codex_limits.ts";
 import { createCodexSettingsCard } from "./codex_settings.ts";
+import { createCustomProvidersSection } from "./custom_providers.ts";
 import { el, type TooltipController } from "./dom.ts";
 import { createOllamaLocalSettingsCard } from "./ollama_local_settings.ts";
 import {
@@ -108,12 +109,20 @@ export function createSettingsView(deps: SettingsViewDeps): SettingsViewControll
     label: model.label,
     tooltip: { kind: "model", model },
   }));
+  const geminiCuratedIds = new Set(geminiProvider.models.map((m) => m.id));
+  let currentGeminiEnabledSet: ReadonlySet<string> = new Set(DEFAULT_ENABLED_MODELS);
   const geminiChipStrip = createModelChipStrip({
     ariaLabel: "Enabled Google AI Studio models",
     tooltip,
     initialCountText: `${DEFAULT_ENABLED_MODELS.length} enabled`,
     feedbackPlacement: "count",
     onToggleModel: providers.gemini.onToggleModel,
+    onAddCustomModel: (modelId) => {
+      if (!currentGeminiEnabledSet.has(modelId)) {
+        providers.gemini.onToggleModel(modelId);
+      }
+    },
+    customModelPlaceholder: "Add custom Gemini model ID",
     onRestoreDefaultModels: providers.gemini.onRestoreDefaultModels,
   });
   geminiKeySection.root.append(geminiChipStrip.root);
@@ -146,12 +155,20 @@ export function createSettingsView(deps: SettingsViewDeps): SettingsViewControll
       tooltip: { kind: "model", model },
     }),
   );
+  const ollamaCuratedIds = new Set(CURATED_OLLAMA_MODEL_CATALOG.map((m) => m.id));
+  let currentOllamaEnabledSet: ReadonlySet<string> = new Set(DEFAULT_ENABLED_OLLAMA_MODELS);
   const ollamaChipStrip = createModelChipStrip({
     ariaLabel: "Enabled Ollama models",
     tooltip,
     initialCountText: `${DEFAULT_ENABLED_OLLAMA_MODELS.length} enabled`,
     feedbackPlacement: "count",
     onToggleModel: providers.ollama.onToggleModel,
+    onAddCustomModel: (modelId) => {
+      if (!currentOllamaEnabledSet.has(modelId)) {
+        providers.ollama.onToggleModel(modelId);
+      }
+    },
+    customModelPlaceholder: "Add custom Ollama model ID",
     onRestoreDefaultModels: providers.ollama.onRestoreDefaultModels,
   });
   const ollamaLimitsView = createOllamaLimitsView();
@@ -169,6 +186,63 @@ export function createSettingsView(deps: SettingsViewDeps): SettingsViewControll
   // Provider 6: Ollama Local
   const ollamaLocalCard = createOllamaLocalSettingsCard(providers.ollamaLocal, tooltip);
   providerStack.append(ollamaLocalCard.root);
+
+  // Provider 7+: Multiple Custom Providers
+  const customProvidersSection = createCustomProvidersSection(
+    providers.custom ?? {
+      onSaveCustomProviders: async () => false,
+      onTestCustomProvider: async () => ({ ok: false, message: "Unavailable" }),
+    },
+  );
+  providerStack.append(customProvidersSection.root);
+
+  const cancelAddBtns = new Map<AddableProviderId, HTMLButtonElement>();
+  const attachCancelAddButton = (id: AddableProviderId, cardRoot: HTMLElement): void => {
+    const btn = el("button", "btn btn-sm btn-ghost prov-cancel-add-btn", "Cancel");
+    btn.type = "button";
+    btn.hidden = true;
+    btn.setAttribute("data-cancel-add-provider", id);
+    btn.addEventListener("click", () => {
+      expandedProviders.delete(id);
+      if (lastState) {
+        if (id === "gemini") {
+          lastState.apiKeyDraft = "";
+          lastState.keyFeedback = null;
+          lastState.geminiKeyEditOpen = false;
+          geminiKeySection.clearKeyInputDom();
+        } else if (id === "ollama") {
+          lastState.ollamaApiKeyDraft = "";
+          lastState.ollamaKeyFeedback = null;
+          lastState.ollamaKeyEditOpen = false;
+          ollamaKeySection.clearKeyInputDom();
+        } else if (id === "openrouter") {
+          lastState.openrouterApiKeyDraft = "";
+          lastState.openrouterKeyFeedback = null;
+          lastState.openrouterKeyEditOpen = false;
+          openRouterCard.clearKeyInputDom();
+        } else if (id === "codex") {
+          lastState.codexFeedback = null;
+          lastState.codexManualFallbackOpen = false;
+        } else if (id === "ollama-local") {
+          lastState.ollamaLocalFeedback = null;
+        }
+        update(lastState);
+      }
+    });
+    const host =
+      cardRoot.querySelector(".prov-actions") ??
+      cardRoot.querySelector(".prov-hdr") ??
+      cardRoot;
+    host.append(btn);
+    cancelAddBtns.set(id, btn);
+  };
+
+  attachCancelAddButton("gemini", geminiKeySection.root);
+  attachCancelAddButton("codex", codexCard.root);
+  attachCancelAddButton("ollama", ollamaKeySection.root);
+  attachCancelAddButton("openrouter", openRouterCard.root);
+  attachCancelAddButton("opencode-go", openCodeGoCard.root);
+  attachCancelAddButton("ollama-local", ollamaLocalCard.root);
 
   root.append(providerStack);
 
@@ -197,6 +271,13 @@ export function createSettingsView(deps: SettingsViewDeps): SettingsViewControll
     addProviderBtns.set(item.id, btn);
     addProviderPills.append(btn);
   }
+  const addCustomBtn = el("button", "add-provider-pill", "+ Custom provider");
+  addCustomBtn.type = "button";
+  addCustomBtn.setAttribute("data-add-provider", "custom");
+  addCustomBtn.addEventListener("click", () => {
+    customProvidersSection.addDraftCard();
+  });
+  addProviderPills.append(addCustomBtn);
   addProviderWrap.append(addProviderPills);
   root.append(addProviderWrap);
 
@@ -212,7 +293,22 @@ export function createSettingsView(deps: SettingsViewDeps): SettingsViewControll
 
     const gemini = snap?.config.providers.gemini;
     const geminiConfigured = gemini?.api_key_configured === true;
-    const geminiEnabledSet = new Set(gemini?.enabled_models ?? DEFAULT_ENABLED_MODELS);
+    const geminiEnabledList = gemini?.enabled_models ?? DEFAULT_ENABLED_MODELS;
+    const geminiEnabledSet = new Set(geminiEnabledList);
+    currentGeminiEnabledSet = geminiEnabledSet;
+    const geminiMergedItems: ModelChipItem[] = [
+      ...geminiChipItems,
+      ...geminiEnabledList
+        .filter((id) => !geminiCuratedIds.has(id))
+        .map(
+          (id): ModelChipItem => ({
+            id,
+            label: id,
+            extraClass: "is-custom",
+            tooltip: { kind: "info", content: { title: id, desc: "Custom model ID" } },
+          }),
+        ),
+    ];
 
     geminiKeySection.update({
       configured: geminiConfigured,
@@ -229,7 +325,7 @@ export function createSettingsView(deps: SettingsViewDeps): SettingsViewControll
     });
     geminiChipStrip.update({
       visible: geminiConfigured,
-      items: geminiChipItems,
+      items: geminiMergedItems,
       enabledIds: geminiEnabledSet,
       canCall,
       writeBusy,
@@ -247,7 +343,22 @@ export function createSettingsView(deps: SettingsViewDeps): SettingsViewControll
 
     const ollama = snap?.config.providers.ollama;
     const ollamaConfigured = ollama?.api_key_configured === true;
-    const ollamaEnabledSet = new Set(ollama?.enabled_models ?? DEFAULT_ENABLED_OLLAMA_MODELS);
+    const ollamaEnabledList = ollama?.enabled_models ?? DEFAULT_ENABLED_OLLAMA_MODELS;
+    const ollamaEnabledSet = new Set(ollamaEnabledList);
+    currentOllamaEnabledSet = ollamaEnabledSet;
+    const ollamaMergedItems: ModelChipItem[] = [
+      ...ollamaChipItems,
+      ...ollamaEnabledList
+        .filter((id) => !ollamaCuratedIds.has(id))
+        .map(
+          (id): ModelChipItem => ({
+            id,
+            label: id,
+            extraClass: "is-custom",
+            tooltip: { kind: "info", content: { title: id, desc: "Custom model ID" } },
+          }),
+        ),
+    ];
 
     ollamaKeySection.update({
       configured: ollamaConfigured,
@@ -264,7 +375,7 @@ export function createSettingsView(deps: SettingsViewDeps): SettingsViewControll
     });
     ollamaChipStrip.update({
       visible: ollamaConfigured,
-      items: ollamaChipItems,
+      items: ollamaMergedItems,
       enabledIds: ollamaEnabledSet,
       canCall,
       writeBusy,
@@ -281,6 +392,7 @@ export function createSettingsView(deps: SettingsViewDeps): SettingsViewControll
     openRouterCard.update(state, writeBusy);
     openCodeGoCard.update(isWriteInFlight(state, true));
     ollamaLocalCard.update(state, writeBusy);
+    customProvidersSection.update(state, writeBusy);
     advSection.update(state, writeBusy);
 
     const openRouter = snap?.config.providers.openrouter;
@@ -347,18 +459,27 @@ export function createSettingsView(deps: SettingsViewDeps): SettingsViewControll
     openCodeGoCard.root.hidden = !visibility["opencode-go"];
     ollamaLocalCard.root.hidden = !visibility["ollama-local"];
 
-    let allVisible = true;
+    const configuredMap: Record<AddableProviderId, boolean> = {
+      gemini: geminiConfigured,
+      codex: snap?.config.providers.codex.authenticated === true,
+      ollama: ollamaConfigured,
+      openrouter: openRouter?.api_key_configured === true,
+      "opencode-go": state.openCodeGoConfigured === true || state.openCodeGoEnabled === true,
+      "ollama-local": ollamaLocal?.enabled === true,
+    };
+
     for (const item of ADDABLE_PROVIDERS) {
       const btn = addProviderBtns.get(item.id);
       const isVisible = visibility[item.id];
       if (btn) {
         btn.hidden = isVisible;
       }
-      if (!isVisible) {
-        allVisible = false;
+      const cancelBtn = cancelAddBtns.get(item.id);
+      if (cancelBtn) {
+        cancelBtn.hidden = !expandedProviders.has(item.id) || configuredMap[item.id];
       }
     }
-    addProviderWrap.hidden = allVisible;
+    addProviderWrap.hidden = false;
   };
 
   return {

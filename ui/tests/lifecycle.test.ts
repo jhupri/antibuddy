@@ -802,7 +802,7 @@ describe("ui/src/lifecycle.ts lifecycle controller", () => {
     ]);
     assert.deepEqual(themes, ["dark"]);
 
-    // Light theme inference + companion-refresh dispatch.
+    // Light theme host message maps to dark (dark-only UI) + antibuddy-refresh dispatch.
     dispatchHostMessage(
       {
         type: "theme-change",
@@ -810,7 +810,7 @@ describe("ui/src/lifecycle.ts lifecycle controller", () => {
       },
       handlers,
     );
-    assert.deepEqual(themes, ["dark", "light"]);
+    assert.deepEqual(themes, ["dark", "dark"]);
 
     dispatchHostMessage({ type: "antibuddy-refresh" }, handlers);
     assert.equal(refreshCount, 1);
@@ -838,8 +838,8 @@ describe("ui/src/lifecycle.ts lifecycle controller", () => {
         },
       });
     });
-    assert.deepEqual(enabled.appliedCssVars, [["--vscode-sideBar-background", "#f8f9fa"]]);
-    assert.deepEqual(enabled.hostThemes, ["light"]);
+    assert.deepEqual(enabled.appliedCssVars, []);
+    assert.deepEqual(enabled.hostThemes, ["dark"]);
 
     enabled.winEvents.dispatch("message", { data: { type: "antibuddy-refresh" } });
     assert.equal(enabled.hostRefreshes.length, 1);

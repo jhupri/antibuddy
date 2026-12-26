@@ -6961,3 +6961,67 @@ fn merge_available_models_sets_supports_thought_circulation_when_upstream_models
         true
     );
 }
+
+#[test]
+fn custom_providers_and_custom_ollama_cloud_models_inject_into_disjoint_slots() {
+    use companion_core::{CustomProviderConfig, CustomProviderDialect};
+
+    let template = json!({
+        "models": {
+            "gemini-4-neon": {
+                "model": "MODEL_PLACEHOLDER_M1",
+                "displayName": "Gemini 4 Neon",
+                "maxTokens": 1_000_000,
+                "maxOutputTokens": 65_536
+            }
+        }
+    });
+    let custom_providers = vec![CustomProviderConfig {
+        id: "my-vllm".to_string(),
+        name: "Local vLLM".to_string(),
+        dialect: CustomProviderDialect::OpenAi,
+        base_url: "http://127.0.0.1:8000/v1".to_string(),
+        enabled_models: vec!["meta-llama/Llama-3.3-70B:free".to_string()],
+        timeout_secs: 120,
+    }];
+    let merged = crate::cloudcode::merge_available_models_with_custom(
+        &serde_json::to_vec(&template).unwrap(),
+        &[],
+        "",
+        &[],
+        "",
+        &["llama3.3:70b".to_string()],
+        "llama3.3:70b",
+        &[],
+        &HashMap::new(),
+        &[],
+        &[],
+        &HashMap::new(),
+        None,
+        &custom_providers,
+    )
+    .expect("merge custom + custom ollama");
+    let parsed: Value = serde_json::from_slice(&merged).unwrap();
+
+    // Custom provider model injected with custom--<id>~s<model> and M1200..=M1299 enum.
+    let custom_key = "companion/custom--my-vllm~smeta-llama~sLlama-3.3-70B~cfree";
+    let custom_details = &parsed["models"][custom_key];
+    assert!(
+        custom_details["model"]
+            .as_str()
+            .is_some_and(|m| m.starts_with("MODEL_PLACEHOLDER_M12")),
+        "expected M1200..=M1299 enum, got {:?}",
+        custom_details["model"]
+    );
+    assert_eq!(
+        custom_details["displayName"],
+        "meta-llama/Llama-3.3-70B:free (Local vLLM)"
+    );
+
+    // Custom Ollama Cloud model (not in curated list) injected into Ollama slot.
+    let ollama_details = &parsed["models"]["companion/llama3.3:70b"];
+    assert!(
+        ollama_details["model"].as_str().is_some(),
+        "expected custom Ollama Cloud model to be injected"
+    );
+}

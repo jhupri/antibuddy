@@ -82,19 +82,13 @@ function contrastRatio(hexA: string, hexB: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-function extractLightDarkTokens(block: string): {
-  light: Map<string, string>;
-  dark: Map<string, string>;
-} {
-  const light = new Map<string, string>();
+function extractDarkHexTokens(block: string): Map<string, string> {
   const dark = new Map<string, string>();
-  const re =
-    /(--[a-z0-9-]+)\s*:\s*[^;]*?light-dark\(\s*(#[0-9a-fA-F]{6})\s*,\s*(#[0-9a-fA-F]{6})\s*\)/g;
+  const re = /(--[a-z0-9-]+)\s*:\s*(#[0-9a-fA-F]{6})\s*;/g;
   for (const m of block.matchAll(re)) {
-    light.set(m[1], m[2].toLowerCase());
-    dark.set(m[1], m[3].toLowerCase());
+    dark.set(m[1], m[2].toLowerCase());
   }
-  return { light, dark };
+  return dark;
 }
 
 function listFilesRecursive(dir: string): string[] {
@@ -1080,24 +1074,26 @@ describe("ui/src/style.css theme tokens & WCAG AA contrast", () => {
       css,
     );
 
-  it("unifies Light & Dark tokens with light-dark() in :root, switches color-scheme via [data-theme], and meets WCAG AA >= 4.5:1", () => {
+  it("enforces dark-only M3 Expressive tokens in :root with zero light-dark() or light overrides, and meets WCAG AA >= 4.5:1", () => {
     assert.ok(rootMatch, "Expected unified :root block in style.css");
     assert.ok(
-      /color-scheme\s*:\s*dark\s+light\s*;/.test(rootMatch[1]),
-      "Expected :root to declare color-scheme: dark light;",
+      /color-scheme\s*:\s*dark\s*;/.test(rootMatch[1]),
+      "Expected :root to declare color-scheme: dark;",
+    );
+    assert.equal(
+      /light-dark\(/.test(css),
+      false,
+      "Dark-only theme must not use light-dark() branches",
     );
     assert.equal(
       /@media\s*\(\s*prefers-color-scheme\s*:\s*light\s*\)/.test(css),
       false,
-      "Duplicated @media (prefers-color-scheme: light) block must be removed in favor of light-dark()",
+      "Duplicated @media (prefers-color-scheme: light) block must not exist",
     );
-
-    assert.ok(lightSwitchMatch, 'Expected :root[data-theme="light"] color-scheme switch');
-    assert.ok(/color-scheme\s*:\s*light\s*;/.test(lightSwitchMatch[1]));
     assert.equal(
-      /--[a-z0-9-]+\s*:/.test(lightSwitchMatch[1]),
-      false,
-      '[data-theme="light"] must switch color-scheme only with zero duplicated -- tokens',
+      lightSwitchMatch,
+      null,
+      '[data-theme="light"] override must be removed in dark-only mode',
     );
 
     assert.ok(darkSwitchMatch, 'Expected :root[data-theme="dark"] color-scheme switch');
@@ -1108,29 +1104,18 @@ describe("ui/src/style.css theme tokens & WCAG AA contrast", () => {
       '[data-theme="dark"] must switch color-scheme only with zero duplicated -- tokens',
     );
 
-    const { light, dark } = extractLightDarkTokens(rootMatch[1]);
-    assert.equal(light.size, 17, `Expected 17 light-dark() hex color tokens, found ${light.size}`);
-    assert.equal(dark.size, 17, `Expected 17 light-dark() hex color tokens, found ${dark.size}`);
-    assert.equal(light.has("--seg-think"), false, "Dead unused --seg-think token must be removed");
+    const dark = extractDarkHexTokens(rootMatch[1]);
+    assert.equal(dark.size, 17, `Expected 17 dark hex color tokens, found ${dark.size}`);
+    assert.equal(dark.has("--seg-think"), false, "Dead unused --seg-think token must be removed");
 
-    // Exact Light palette pins & WCAG AA contrast
-    assert.equal(light.get("--bg"), "#ffffff");
-    assert.equal(light.get("--surface"), "#f7f8fa");
-    assert.equal(light.get("--brand"), "#1558b0");
-    assert.equal(light.get("--brand-fg"), "#ffffff");
-    assert.equal(light.get("--seg-new"), "#8430ce");
-
-    // Exact Dark palette pins & WCAG AA contrast
-    assert.equal(dark.get("--bg"), "#1b1c1f");
-    assert.equal(dark.get("--surface"), "#232428");
-    assert.equal(dark.get("--brand"), "#8ab4f8");
-    assert.equal(dark.get("--brand-fg"), "#0f1b2e");
+    // Exact M3 Expressive Dark palette pins & WCAG AA contrast
+    assert.equal(dark.get("--bg"), "#141218");
+    assert.equal(dark.get("--surface"), "#1d1b20");
+    assert.equal(dark.get("--brand"), "#a8c7fa");
+    assert.equal(dark.get("--brand-fg"), "#062e6f");
     assert.equal(dark.get("--seg-new"), "#c58af9");
 
-    for (const [label, tokens] of [
-      ["Light (light-dark())", light],
-      ["Dark (light-dark())", dark],
-    ] as const) {
+    for (const [label, tokens] of [["Dark (M3 Expressive)", dark]] as const) {
       const bg = tokens.get("--bg")!;
       const surface = tokens.get("--surface")!;
       const brand = tokens.get("--brand")!;
@@ -1318,7 +1303,7 @@ describe("createThemeController live OS matchMedia & host precedence", () => {
     };
   }
 
-  it("syncs initial OS theme, follows live matchMedia flips, honors explicit host override, and cleans up on destroy", () => {
+  it("stays dark-only across initial OS light/dark preference, live matchMedia flips, and explicit host theme overrides", () => {
     const env = installFakeDom();
     try {
       const root = env.document.createElement("div");
@@ -1342,41 +1327,40 @@ describe("createThemeController live OS matchMedia & host precedence", () => {
       assert.equal(root.getAttribute("data-theme"), "dark");
       assert.equal(mql.listenerCount(), 1);
 
-      // Live OS flip: dark -> light -> dark
+      // Live OS flip: dark -> light -> dark stays dark-only
       mql.emit(true);
-      assert.equal(ctrl.currentTheme(), "light");
-      assert.equal(env.document.documentElement.dataset.theme, "light");
-      assert.equal(env.document.documentElement.style.colorScheme, "light");
-      assert.equal(root.getAttribute("data-theme"), "light");
+      assert.equal(ctrl.currentTheme(), "dark");
+      assert.equal(env.document.documentElement.dataset.theme, "dark");
+      assert.equal(env.document.documentElement.style.colorScheme, "dark");
+      assert.equal(root.getAttribute("data-theme"), "dark");
 
       mql.emit(false);
       assert.equal(ctrl.currentTheme(), "dark");
       assert.equal(root.getAttribute("data-theme"), "dark");
 
-      // Explicit host theme-change locks precedence over subsequent OS flips
+      // Explicit host theme-change locks precedence and maps light -> dark
       ctrl.applyHostTheme("dark");
       assert.equal(ctrl.isHostExplicit(), true);
       mql.emit(true);
       assert.equal(ctrl.currentTheme(), "dark");
       assert.equal(env.document.documentElement.dataset.theme, "dark");
 
-      // Subsequent explicit host change still applies
       ctrl.applyHostTheme("light");
-      assert.equal(ctrl.currentTheme(), "light");
-      assert.equal(env.document.documentElement.style.colorScheme, "light");
-      assert.equal(root.getAttribute("data-theme"), "light");
+      assert.equal(ctrl.currentTheme(), "dark");
+      assert.equal(env.document.documentElement.style.colorScheme, "dark");
+      assert.equal(root.getAttribute("data-theme"), "dark");
 
       // destroy() removes listener cleanly
       ctrl.destroy();
       assert.equal(mql.listenerCount(), 0);
       mql.emit(false);
-      assert.equal(ctrl.currentTheme(), "light");
+      assert.equal(ctrl.currentTheme(), "dark");
     } finally {
       env.teardown();
     }
   });
 
-  it("handles initial OS light preference and missing matchMedia gracefully", () => {
+  it("handles initial OS light preference and missing matchMedia gracefully in dark-only mode", () => {
     const env = installFakeDom();
     try {
       const root = env.document.createElement("div");
@@ -1386,8 +1370,8 @@ describe("createThemeController live OS matchMedia & host precedence", () => {
         root as unknown as HTMLElement,
         () => lightMql,
       );
-      assert.equal(ctrl1.currentTheme(), "light");
-      assert.equal(env.document.documentElement.dataset.theme, "light");
+      assert.equal(ctrl1.currentTheme(), "dark");
+      assert.equal(env.document.documentElement.dataset.theme, "dark");
       ctrl1.destroy();
 
       const ctrl2 = createThemeController(
@@ -1397,7 +1381,7 @@ describe("createThemeController live OS matchMedia & host precedence", () => {
       );
       assert.equal(ctrl2.currentTheme(), "dark");
       ctrl2.applyHostTheme("light");
-      assert.equal(ctrl2.currentTheme(), "light");
+      assert.equal(ctrl2.currentTheme(), "dark");
       ctrl2.destroy();
     } finally {
       env.teardown();

@@ -173,6 +173,8 @@ export function createOpenRouterSettingsCard(
     onRefreshCatalog: () => actions.onRefreshCatalog(),
   });
 
+  let currentEnabledSet: ReadonlySet<string> = new Set();
+
   const chipStripCtrl = createModelChipStrip({
     ariaLabel: "Enabled OpenRouter models",
     tooltip,
@@ -183,6 +185,12 @@ export function createOpenRouterSettingsCard(
     belowChipsSlot: zdrChipWarnEl,
     footerSlot: [catalogNoteEl, searchTray.root],
     onToggleModel: (modelId) => actions.onToggleModel(modelId),
+    onAddCustomModel: (modelId) => {
+      if (!currentEnabledSet.has(modelId)) {
+        actions.onToggleModel(modelId);
+      }
+    },
+    customModelPlaceholder: "Add custom model ID (e.g. org/model)",
     onRestoreDefaultModels: () => actions.onRestoreDefaultModels(),
   });
   chipStripCtrl.root.hidden = true;
@@ -229,6 +237,7 @@ export function createOpenRouterSettingsCard(
       normalizeOpenRouterConfigModelId,
     );
     const enabledSet = new Set(enabledList);
+    currentEnabledSet = enabledSet;
 
     const draft = state.openrouterApiKeyDraft ?? "";
     const keyEditOpen = state.openrouterKeyEditOpen === true;

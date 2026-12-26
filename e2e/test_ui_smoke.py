@@ -485,8 +485,8 @@ class TestUiSmoke(E2ETestCase):
                             )
                             self.assertGreaterEqual(card_ratio, 4.5, f".card contrast ({ctx}): {card_ratio:.2f}")
 
-                        # Light --brand (#1558b0) contrast on `.lnk` and enabled `button.btn-primary`.
-                        if theme == "light" and tab_label == "Settings" and not checked_light_brand:
+                        # Dark --brand (#a8c7fa) contrast on `.lnk` and enabled `button.btn-primary`.
+                        if theme == "dark" and tab_label == "Settings" and not checked_light_brand:
                             session.eval_app(
                                 """(() => {
                                   const geminiCard = document.querySelector('[data-provider="gemini"]');
@@ -501,11 +501,11 @@ class TestUiSmoke(E2ETestCase):
                                   return true;
                                 })()"""
                             )
-                            # Allow .btn's 120ms background transition to settle on --brand (#1558b0).
+                            # Allow .btn's 120ms background transition to settle on --brand (#a8c7fa).
                             session.wait_for(
                                 """(() => {
                                   const btn = document.querySelector('[data-provider="gemini"] button.btn-primary');
-                                  return Boolean(btn && !btn.disabled && getComputedStyle(btn).backgroundColor === 'rgb(21, 88, 176)');
+                                  return Boolean(btn && !btn.disabled && getComputedStyle(btn).backgroundColor === 'rgb(168, 199, 250)');
                                 })()""",
                                 timeout=3.0,
                             )
@@ -531,18 +531,18 @@ class TestUiSmoke(E2ETestCase):
                                   return {{ rootColorScheme, lnkFg, lnkBg, btnDisabled, btnFg, btnBg }};
                                 }})()"""
                             )
-                            self.assertEqual(brand_check["rootColorScheme"], "light")
-                            self.assertEqual(parse_css_rgb(brand_check["lnkFg"]), (21, 88, 176))
+                            self.assertEqual(brand_check["rootColorScheme"], "dark")
+                            self.assertEqual(parse_css_rgb(brand_check["lnkFg"]), (168, 199, 250))
                             self.assertFalse(brand_check["btnDisabled"])
-                            self.assertEqual(parse_css_rgb(brand_check["btnBg"]), (21, 88, 176))
+                            self.assertEqual(parse_css_rgb(brand_check["btnBg"]), (168, 199, 250))
                             lnk_ratio = wcag_contrast_ratio(
                                 parse_css_rgb(brand_check["lnkFg"]), parse_css_rgb(brand_check["lnkBg"])
                             )
                             btn_ratio = wcag_contrast_ratio(
                                 parse_css_rgb(brand_check["btnFg"]), parse_css_rgb(brand_check["btnBg"])
                             )
-                            self.assertGreaterEqual(lnk_ratio, 4.5, f"Light .lnk contrast: {lnk_ratio:.2f}")
-                            self.assertGreaterEqual(btn_ratio, 4.5, f"Light .btn-primary contrast: {btn_ratio:.2f}")
+                            self.assertGreaterEqual(lnk_ratio, 4.5, f"Dark .lnk contrast: {lnk_ratio:.2f}")
+                            self.assertGreaterEqual(btn_ratio, 4.5, f"Dark .btn-primary contrast: {btn_ratio:.2f}")
                             checked_light_brand = True
 
             self.assertTrue(checked_light_brand)
@@ -1131,19 +1131,15 @@ class TestUiSmoke(E2ETestCase):
         if os.name != "nt":
             self.assertIn("MB RAM", alpha_text)
 
-        # 1b. Live OS prefers-color-scheme flips update light-dark() when no explicit host theme-change has fired.
+        # 1b. Live OS prefers-color-scheme flips and light host theme-change stay locked to dark mode.
         cdp.call(
             "Emulation.setEmulatedMedia",
             {"features": [{"name": "prefers-color-scheme", "value": "light"}]},
         )
-        wait_expr("document.documentElement.dataset.theme === 'light'")
-        self.assertEqual(
-            cdp.evaluate("getComputedStyle(document.body).backgroundColor"),
-            "rgb(255, 255, 255)",
-        )
+        wait_expr("document.documentElement.dataset.theme === 'dark'")
         self.assertEqual(
             cdp.evaluate("getComputedStyle(document.documentElement).colorScheme"),
-            "light",
+            "dark",
         )
 
         cdp.call(
@@ -1152,40 +1148,25 @@ class TestUiSmoke(E2ETestCase):
         )
         wait_expr("document.documentElement.dataset.theme === 'dark'")
         self.assertEqual(
-            cdp.evaluate("getComputedStyle(document.body).backgroundColor"),
-            "rgb(27, 28, 31)",
-        )
-        self.assertEqual(
             cdp.evaluate("getComputedStyle(document.documentElement).colorScheme"),
             "dark",
         )
 
-        # 2. Live theme-change postMessage from Antigravity host switches Light <-> Dark and takes precedence over OS media flips.
+        # 2. Live theme-change postMessage from Antigravity host remains locked to dark mode.
         cdp.evaluate(
             """window.postMessage({
               type: 'theme-change',
               payload: { cssVariables: { '--background': '#ffffff' } }
             }, '*')"""
         )
-        wait_expr("document.documentElement.dataset.theme === 'light'")
-        cdp.call(
-            "Emulation.setEmulatedMedia",
-            {"features": [{"name": "prefers-color-scheme", "value": "dark"}]},
-        )
         cdp.pump_events(0.05)
-        self.assertEqual(cdp.evaluate("document.documentElement.dataset.theme"), "light")
+        self.assertEqual(cdp.evaluate("document.documentElement.dataset.theme"), "dark")
         self.assertEqual(
-            cdp.evaluate("getComputedStyle(document.body).backgroundColor"),
-            "rgb(255, 255, 255)",
+            cdp.evaluate("getComputedStyle(document.documentElement).colorScheme"),
+            "dark",
         )
         cdp.call("Emulation.setEmulatedMedia", {"features": []})
-        cdp.evaluate(
-            """window.postMessage({
-              type: 'theme-change',
-              payload: { cssVariables: { '--background': '#141414' } }
-            }, '*')"""
-        )
-        wait_expr("document.documentElement.dataset.theme === 'dark'")
+        self.assertTrue(cdp.evaluate("Boolean(document.querySelector('[data-active-model-donut]'))"))
 
         # 3. Switch to conv-beta-222222: must show Gemini 4 Carbon and NOT Gemini 4 Neon.
         cdp.call(

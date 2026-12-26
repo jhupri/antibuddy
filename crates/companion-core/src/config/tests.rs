@@ -346,6 +346,7 @@ fn apply_patch_is_transactional_trims_host_and_rolls_back_on_error() {
             ollama: None,
             ollama_local: None,
             openrouter: None,
+            custom: None,
         }),
         launcher_auto_start: None,
         check_for_updates: None,
@@ -380,6 +381,7 @@ fn apply_patch_is_transactional_trims_host_and_rolls_back_on_error() {
                 ollama: None,
                 ollama_local: None,
                 openrouter: None,
+                custom: None,
             }),
             launcher_auto_start: None,
             check_for_updates: None,
@@ -1581,6 +1583,7 @@ fn apply_patch_updates_enabled_models_and_launcher_auto_start_transactionally() 
             ollama: None,
             ollama_local: None,
             openrouter: None,
+            custom: None,
         }),
         launcher_auto_start: Some(Some(false)),
         ..Default::default()
@@ -1604,6 +1607,7 @@ fn apply_patch_updates_enabled_models_and_launcher_auto_start_transactionally() 
             ollama: None,
             ollama_local: None,
             openrouter: None,
+            custom: None,
         }),
         launcher_auto_start: None,
         ..Default::default()
@@ -1626,6 +1630,7 @@ fn apply_patch_updates_enabled_models_and_launcher_auto_start_transactionally() 
                 ollama: None,
                 ollama_local: None,
                 openrouter: None,
+                custom: None,
             }),
             launcher_auto_start: Some(Some(true)),
             ..Default::default()
@@ -1717,6 +1722,7 @@ fn codex_config_defaults_additive_v1_load_validation_and_transactional_patch() {
             ollama: None,
             ollama_local: None,
             openrouter: None,
+            custom: None,
         }),
         ..Default::default()
     })
@@ -1745,6 +1751,7 @@ fn codex_config_defaults_additive_v1_load_validation_and_transactional_patch() {
                 ollama: None,
                 ollama_local: None,
                 openrouter: None,
+                custom: None,
             }),
             ..Default::default()
         })
@@ -1860,6 +1867,7 @@ fn ollama_config_defaults_additive_v1_load_validation_and_transactional_patch() 
             }),
             ollama_local: None,
             openrouter: None,
+            custom: None,
         }),
         ..Default::default()
     })
@@ -1888,6 +1896,7 @@ fn ollama_config_defaults_additive_v1_load_validation_and_transactional_patch() 
                 }),
                 ollama_local: None,
                 openrouter: None,
+                custom: None,
             }),
             ..Default::default()
         })
@@ -2494,4 +2503,92 @@ fn ollama_local_config_defaults_omission_validation_and_transactional_patch() {
         .expect_err("non-loopback HTTP must fail");
     assert!(matches!(err, CoreError::InvalidBaseUrl { .. }));
     assert_eq!(cfg, before, "failed patch must roll back completely");
+}
+
+#[test]
+fn custom_provider_config_validation_normalization_and_dialect_serde() {
+    use super::{CustomProviderConfig, CustomProviderDialect, validate_custom_model_id};
+
+    // Valid OpenAI & Anthropic custom providers, including loopback HTTP and '/' + ':' in models.
+    let raw = r#"{
+        "schema_version": 1,
+        "providers": {
+            "custom": [
+                {
+                    "id": "my-vllm",
+                    "name": "Local vLLM",
+                    "dialect": "openai",
+                    "base_url": "http://127.0.0.1:8000/v1",
+                    "enabled_models": ["meta-llama/Llama-3.3-70B-Instruct", "qwen3:32b", "qwen3:32b"]
+                },
+                {
+                    "id": "claude-proxy",
+                    "name": "Anthropic Gateway",
+                    "dialect": "anthropic",
+                    "base_url": "https://gateway.example.com",
+                    "enabled_models": ["claude-sonnet-4-5"],
+                    "timeout_secs": 90
+                }
+            ]
+        }
+    }"#;
+    let cfg = Config::from_json_str(raw, Path::new("custom.json")).expect("valid custom config");
+    assert_eq!(cfg.providers.custom.len(), 2);
+    assert_eq!(
+        cfg.providers.custom[0].dialect,
+        CustomProviderDialect::OpenAi
+    );
+    assert_eq!(cfg.providers.custom[0].timeout_secs, DEFAULT_TIMEOUT_SECS);
+    assert_eq!(
+        cfg.providers.custom[0].enabled_models,
+        vec![
+            "meta-llama/Llama-3.3-70B-Instruct".to_string(),
+            "qwen3:32b".to_string(),
+        ]
+    );
+    assert_eq!(
+        cfg.providers.custom[1].dialect,
+        CustomProviderDialect::Anthropic
+    );
+    assert_eq!(cfg.providers.custom[1].timeout_secs, 90);
+
+    // Model ID syntactic checks allow '/' and ':' but reject traversal/query chars.
+    assert!(validate_custom_model_id("org/model:free").is_ok());
+    assert!(validate_custom_model_id("../evil").is_err());
+    assert!(validate_custom_model_id("bad?query=1").is_err());
+    assert!(validate_custom_model_id("/leading").is_err());
+
+    // Reject invalid id, empty name, non-HTTPS remote URL, zero timeout, duplicate id.
+    let mut bad = cfg.clone();
+    bad.providers.custom[0].id = "Bad_ID".to_string();
+    assert!(bad.validate().is_err());
+
+    let mut bad_name = cfg.clone();
+    bad_name.providers.custom[0].name = "   ".to_string();
+    assert!(bad_name.validate().is_err());
+
+    let mut bad_url = cfg.clone();
+    bad_url.providers.custom[0].base_url = "http://remote.example.com/v1".to_string();
+    assert!(matches!(
+        bad_url.validate(),
+        Err(CoreError::InvalidBaseUrl { .. })
+    ));
+
+    let mut bad_timeout = cfg.clone();
+    bad_timeout.providers.custom[0].timeout_secs = 0;
+    assert!(matches!(
+        bad_timeout.validate(),
+        Err(CoreError::InvalidTimeout)
+    ));
+
+    let mut dup = cfg.clone();
+    dup.providers.custom.push(CustomProviderConfig {
+        id: "my-vllm".to_string(),
+        name: "Dup".to_string(),
+        dialect: CustomProviderDialect::OpenAi,
+        base_url: "https://api.example.com/v1".to_string(),
+        enabled_models: vec!["m1".to_string()],
+        timeout_secs: 120,
+    });
+    assert!(dup.validate().is_err());
 }

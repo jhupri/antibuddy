@@ -9,8 +9,8 @@ use tempfile::TempDir;
 
 use super::bundle::{
     EMBEDDED_PLUGIN_FILES, PLUGIN_DIR_NAME, STABLE_BIN_NAME, files_have_identical_bytes,
-    is_companion_plugin_dir, render_mcp_config, select_fresh_install_port,
-    swap_plugin_dir_two_step, write_staged_plugin_dir,
+    is_companion_plugin_dir, select_fresh_install_port, swap_plugin_dir_two_step,
+    write_staged_plugin_dir,
 };
 #[cfg(unix)]
 use super::proxy::verify_same_version_replacement_owner;
@@ -75,8 +75,8 @@ fn embedded_plugin_bundle_matches_repo_plugin_dir_byte_for_byte() {
 
     assert_eq!(
         EMBEDDED_PLUGIN_FILES.len(),
-        9,
-        "expected exactly 9 embedded plugin files"
+        8,
+        "expected exactly 8 embedded plugin files"
     );
     assert_eq!(
         EMBEDDED_PLUGIN_FILES.last().expect("non-empty").rel_path,
@@ -141,7 +141,6 @@ fn embedded_plugin_docs_enforce_open_source_copy_hygiene_and_ux_v2_contracts() {
     ];
     for rel_path in [
         "README.md",
-        "mcp_config.json",
         "skills/antibuddy/SKILL.md",
         "skills/lead-worker/SKILL.md",
         "skills/worker/SKILL.md",
@@ -168,7 +167,6 @@ fn embedded_plugin_docs_enforce_open_source_copy_hygiene_and_ux_v2_contracts() {
             "0.0.3",
             "companion-ui-mcp",
             "ui-mcp",
-            "mcp_config.json",
             "560px",
             "max-width: 560px",
             "/_api/",
@@ -2709,27 +2707,4 @@ mod windows_plugin_tests {
         );
         assert_eq!(warnings.len(), 1);
     }
-}
-
-#[test]
-fn render_mcp_config_patches_command_to_stable_bin_with_mcp_args() {
-    let tmp = TempDir::new().expect("tempdir");
-    let stable_bin = tmp.path().join("bin").join(STABLE_BIN_NAME);
-    let rendered = render_mcp_config(&stable_bin).expect("render_mcp_config");
-    let parsed: serde_json::Value = serde_json::from_str(&rendered).expect("parse mcp_config.json");
-    assert_eq!(
-        parsed["mcpServers"]["antibuddy"]["command"],
-        stable_bin.to_string_lossy().as_ref()
-    );
-    assert_eq!(
-        parsed["mcpServers"]["antibuddy"]["args"],
-        serde_json::json!(["mcp"])
-    );
-
-    let plugins_root = tmp.path().join("plugins");
-    fs::create_dir_all(&plugins_root).expect("mkdir plugins");
-    let (staged_dir, _guard) =
-        write_staged_plugin_dir(&plugins_root, &stable_bin).expect("write_staged_plugin_dir");
-    let staged_mcp = fs::read_to_string(staged_dir.join("mcp_config.json")).expect("read staged");
-    assert_eq!(staged_mcp, rendered);
 }

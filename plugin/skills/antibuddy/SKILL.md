@@ -49,20 +49,22 @@ Open the bundled Sidecar Web UI in Antigravity's auxiliary pane with `[AntiBuddy
 
 ## 2. Install, Proxy Hook & `agy` CLI
 
-- **Install or upgrade (macOS, Linux & Windows):**
+**Supported platform:** Windows x64. Windows 11 is supported; Windows 10 22H2 is best-effort and unsupported. Install with the npm command below or the Windows x64 ZIP from [GitHub Releases](https://github.com/jhupri/antibuddy/releases/latest).
+
+- **Install or upgrade (Windows x64):**
   ```bash
   npx -y antibuddy@latest install
   ```
-  Alternatives: `npm i -g antibuddy && antibuddy install` or `uvx --refresh antibuddy install`.
+  Alternatives: `npm i -g antibuddy && antibuddy install`.
 - **Uninstall:**
   ```bash
   npx -y antibuddy@latest uninstall [--purge]
   ```
   Default keeps `config.json`, `auth/`, and usage/quota databases; `--purge` removes all AntiBuddy data without ever touching `~/.gemini/config/config.json`.
 - **First-run local proxy hook & reopening Antigravity:**
-  - On macOS/Linux, the sidecar auto-enables the login-shell hook once on first run (`~/.zlogin`, `~/.profile` / existing Bash login profile, or `fish/conf.d/antibuddy.fish`) while isolating MCP servers and integrated terminals. Explicit opt-outs (`Disable proxy`, `install --no-launcher-hook`, `integration disable`) are always respected.
+  - On the sidecar auto-enables the login-shell hook once on first run (`~/.zlogin`, `~/.profile` / existing Bash login profile, or `fish/conf.d/antibuddy.fish`) while isolating MCP servers and integrated terminals. Explicit opt-outs (`Disable proxy`, `install --no-launcher-hook`, `integration disable`) are always respected.
   - On Windows, `install` writes direct-`.exe` manifests and creates the Start Menu shortcut **`Antigravity (AntiBuddy)`**.
-  - After installing or re-enabling the proxy hook, quit and reopen Antigravity completely (**macOS:** `⌘Q` and reopen; **Linux:** quit and reopen; **Windows:** close and launch **Antigravity (AntiBuddy)** from the Start Menu), or run `antibuddy launch` directly.
+  - After installing or re-enabling the proxy hook, close Antigravity and relaunch **Antigravity (AntiBuddy)** from the Windows Start Menu, or run `antibuddy launch` directly.
 - **Antigravity CLI (`agy`) configuration:**
   Run `antibuddy models --json` (optionally `--port <PORT>` or `--config <CONFIG>`) to print ready-to-paste `customModelsConfig` JSON for `~/.gemini/antigravity-cli/settings.json` (Gemini + Ollama Cloud, Local Ollama, and OpenCode Go models), or export `GOOGLE_GEMINI_BASE_URL="http://127.0.0.1:24141"`. When `modelProvider` is `"gemini"`, `agy` CLI requires `GEMINI_API_KEY` to be non-empty in the shell environment; if an API key is already saved in **Settings**, the proxy authenticates upstream with your saved key.
 
@@ -74,12 +76,12 @@ Open the bundled Sidecar Web UI in Antigravity's auxiliary pane with `[AntiBuddy
 | `npx -y antibuddy@latest uninstall [--purge]` | Remove hooks, plugin, binary, and daemon (`--purge` also deletes config, `auth/`, and DBs) |
 | `antibuddy doctor [--json]` | Validate config permissions, schema, proxy `/health`, version match, and environment |
 | `antibuddy models --json` | Print `customModelsConfig` JSON for `~/.gemini/antigravity-cli/settings.json` |
-| `antibuddy integration status` | Inspect macOS/Linux login-shell hook state (`enable` / `disable` / `status`) |
+| `antibuddy integration status` | Inspect Windows proxy integration state (`enable` / `disable` / `status`) |
 | `antibuddy launch` | Ensure local proxy is healthy and launch Antigravity App in Hybrid Mode |
 
 - **Config & data locations:**
-  - **Config & `auth/`:** `~/.config/antibuddy/` on macOS/Linux (`$XDG_CONFIG_HOME/antibuddy/`) or `%APPDATA%\antibuddy\` on Windows (`config.json` + `0700`/`0600` `auth/{gemini,codex,ollama,openrouter,opencode-go}.json`; keyless Ollama Local settings live in `config.json`).
-  - **Usage, quotas & daemon state:** `~/.local/share/antibuddy/` on macOS/Linux (`$XDG_DATA_HOME/antibuddy/`) or `%LOCALAPPDATA%\antibuddy\` on Windows (`usage/usage.db`, `usage/codex-quota.db`, `usage/ollama-quota.db`, `usage/openrouter-quota.db`, `proxy.log`, `proxy.pid`, `env.sh`).
+  - **Config & `auth/`:** `%APPDATA%\antibuddy\` on Windows (`config.json` + `0700`/`0600` `auth/{gemini,codex,ollama,openrouter,opencode-go}.json`; keyless Ollama Local settings live in `config.json`).
+  - **Usage, quotas & daemon state:** `%LOCALAPPDATA%\antibuddy\` on Windows (`usage/usage.db`, `usage/codex-quota.db`, `usage/ollama-quota.db`, `usage/openrouter-quota.db`, `proxy.log`, `proxy.pid`, `env.sh`).
 - **Quick troubleshooting:**
   1. Run `antibuddy doctor` and `antibuddy integration status`.
   2. On symlinked/read-only dotfiles (Nix, Home Manager, Stow), `integration` returns `state: "manual_required"` with a 1-line snippet (or opt in with `antibuddy integration enable --follow-rc-symlink`).

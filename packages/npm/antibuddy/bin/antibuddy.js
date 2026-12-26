@@ -16,34 +16,6 @@ const PACKAGE_VERSION = (() => {
 
 const SUPPORTED_TARGETS = new Map([
   [
-    'darwin:arm64',
-    Object.freeze({
-      pkg: '@antibuddy/darwin-arm64',
-      specifier: '@antibuddy/darwin-arm64/bin/antibuddy',
-    }),
-  ],
-  [
-    'darwin:x64',
-    Object.freeze({
-      pkg: '@antibuddy/darwin-x64',
-      specifier: '@antibuddy/darwin-x64/bin/antibuddy',
-    }),
-  ],
-  [
-    'linux:x64',
-    Object.freeze({
-      pkg: '@antibuddy/linux-x64',
-      specifier: '@antibuddy/linux-x64/bin/antibuddy',
-    }),
-  ],
-  [
-    'linux:arm64',
-    Object.freeze({
-      pkg: '@antibuddy/linux-arm64',
-      specifier: '@antibuddy/linux-arm64/bin/antibuddy',
-    }),
-  ],
-  [
     'win32:x64',
     Object.freeze({
       pkg: '@antibuddy/win32-x64',
@@ -52,7 +24,7 @@ const SUPPORTED_TARGETS = new Map([
   ],
 ]);
 
-const SUPPORTED_LIST = 'darwin-arm64, darwin-x64, linux-x64, linux-arm64, win32-x64';
+const SUPPORTED_LIST = 'win32-x64';
 
 function resolveTarget(platform = process.platform, arch = process.arch) {
   if (typeof platform !== 'string' || typeof arch !== 'string') {

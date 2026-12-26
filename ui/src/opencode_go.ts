@@ -370,6 +370,12 @@ export function createOpenCodeGoCard(deps: OpenCodeGoCardDeps): OpenCodeGoCardCo
     onToggleModel: (id) => {
       void toggleModel(id);
     },
+    onAddCustomModel: (id) => {
+      if (!status?.enabled_models.includes(id)) {
+        void toggleModel(id);
+      }
+    },
+    customModelPlaceholder: "Add custom model ID",
     onRestoreDefaultModels: () => {
       void save({ enabled_models: DEFAULT_OPENCODE_GO_MODELS }, "Default models restored");
     },
@@ -532,9 +538,11 @@ export function createOpenCodeGoCard(deps: OpenCodeGoCardDeps): OpenCodeGoCardCo
       toggleModelsBtn.disabled = !interactive;
     }
 
+    const presetIds = new Set(presets.map((p) => p.id));
     const chipItems: ModelChipItem[] = visibleItems.map((model) => ({
       id: model.id,
       label: model.display_name,
+      extraClass: presetIds.has(model.id) ? undefined : "is-custom",
       tooltip: { kind: "info", content: buildOpenCodeGoTooltip(model) },
     }));
 

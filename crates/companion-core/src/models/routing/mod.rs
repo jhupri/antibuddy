@@ -20,6 +20,7 @@ pub enum ProviderId {
     OllamaLocal,
     OpenRouter,
     OpenCodeGo,
+    Custom,
 }
 
 impl ProviderId {
@@ -31,6 +32,7 @@ impl ProviderId {
             Self::OllamaLocal => "olocal",
             Self::OpenRouter => "or",
             Self::OpenCodeGo => "ocgo",
+            Self::Custom => "custom",
         }
     }
 
@@ -42,6 +44,7 @@ impl ProviderId {
             "olocal" => Some(Self::OllamaLocal),
             "or" => Some(Self::OpenRouter),
             "ocgo" => Some(Self::OpenCodeGo),
+            "custom" => Some(Self::Custom),
             _ => None,
         }
     }
@@ -54,6 +57,7 @@ impl ProviderId {
             Self::OllamaLocal => "ollama-local",
             Self::OpenRouter => "openrouter",
             Self::OpenCodeGo => "opencode-go",
+            Self::Custom => "custom",
         }
     }
 
@@ -65,6 +69,7 @@ impl ProviderId {
             "ollama-local" => Some(Self::OllamaLocal),
             "openrouter" => Some(Self::OpenRouter),
             "opencode-go" => Some(Self::OpenCodeGo),
+            "custom" => Some(Self::Custom),
             _ => None,
         }
     }
@@ -285,6 +290,17 @@ fn validate_routing_upstream(provider: ProviderId, upstream: &str) -> Result<(),
                 )));
             }
             Ok(())
+        }
+        ProviderId::Custom => {
+            let Some((provider_id, model_id)) = upstream.split_once('/') else {
+                return Err(RoutingSlugError::InvalidUpstreamModel(
+                    "custom model upstream must have '<provider_id>/<model_id>' format".to_string(),
+                ));
+            };
+            crate::config::validate_custom_provider_id(provider_id)
+                .map_err(|e| RoutingSlugError::InvalidUpstreamModel(e.to_string()))?;
+            crate::config::validate_custom_model_id(model_id)
+                .map_err(|e| RoutingSlugError::InvalidUpstreamModel(e.to_string()))
         }
     }
 }

@@ -13,10 +13,9 @@
   <a href="https://github.com/jhupri/antibuddy/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License: Apache-2.0" /></a>
   <a href="https://github.com/jhupri/antibuddy/stargazers"><img src="https://img.shields.io/github/stars/jhupri/antibuddy.svg" alt="GitHub stars" /></a>
   <a href="https://www.npmjs.com/package/antibuddy"><img src="https://img.shields.io/npm/v/antibuddy.svg" alt="npm version" /></a>
-  <a href="https://pypi.org/project/antibuddy/"><img src="https://img.shields.io/pypi/v/antibuddy.svg" alt="PyPI version" /></a>
   <a href="https://github.com/jhupri/antibuddy/blob/main/Cargo.toml"><img src="https://img.shields.io/badge/Rust-2024%20%7C%20forbid%28unsafe__code%29-orange.svg" alt="Rust 2024 forbid(unsafe_code)" /></a>
   <img src="https://img.shields.io/badge/binary-one%20static%20native%20executable-orange.svg" alt="One static native executable" />
-  <img src="https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey.svg" alt="Platforms: macOS, Linux, Windows" />
+  <img src="https://img.shields.io/badge/platform-Windows%20x64-lightgrey.svg" alt="Platform: Windows x64" />
   <a href="https://github.com/jhupri/antibuddy/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush"><img src="https://github.com/jhupri/antibuddy/actions/workflows/ci.yml/badge.svg?branch=main&amp;event=push" alt="CI status on main" /></a>
   <a href="https://github.com/jhupri/antibuddy/blob/main/CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg" alt="PRs Welcome" /></a>
 </p>
@@ -124,9 +123,9 @@ Local Ollama models are discovered live from your local Ollama daemon at `http:/
 
 ## Install
 
-### Direct Install from GitHub Releases (No Node or Python Required)
+### Windows x64 ZIP Install from GitHub Releases (No Node Required)
 
-**Windows (Double-Click or PowerShell):**
+**Windows 11 (supported); Windows 10 22H2 (best-effort, unsupported):**
 - **Manual ZIP:** Download `antibuddy-v*-win32-x64.zip` from [GitHub Releases](https://github.com/jhupri/antibuddy/releases/latest), extract it, and **double-click `antibuddy.exe`** to install automatically.
 - **Or via PowerShell:**
 ```powershell
@@ -137,15 +136,8 @@ Expand-Archive "$d\antibuddy.zip" -DestinationPath $d -Force
 & "$d\antibuddy.exe" install
 ```
 
-**macOS / Linux:**
-```bash
-# Replace <target> with darwin-arm64, darwin-x64, linux-x64, or linux-arm64
-TAG=$(curl -fsSL https://api.github.com/repos/jhupri/antibuddy/releases/latest | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1)
-curl -fsSL "https://github.com/jhupri/antibuddy/releases/download/${TAG}/antibuddy-${TAG}-<target>.tar.gz" | tar -xz -C /tmp
-/tmp/antibuddy install
-```
 
-### Package Managers (Once Published to npm / PyPI)
+### Install with npm (Windows x64)
 
 ```bash
 # One-command install (Node >= 18)
@@ -154,16 +146,15 @@ npx -y antibuddy@latest install
 # Or install globally via npm
 npm i -g antibuddy && antibuddy install
 
-# Or via uv
-uvx --refresh antibuddy install
 ```
 
-> **Release channels:** Prebuilt binaries for macOS (`arm64`/`x64`), Linux (`x64`/`arm64`), and Windows (`x64`) are published via [GitHub Releases](https://github.com/jhupri/antibuddy/releases), [npm](https://www.npmjs.com/package/antibuddy), and [PyPI](https://pypi.org/project/antibuddy/) on each `v*.*.*` tag (see [`docs/design/release-pipeline.md`](https://github.com/jhupri/antibuddy/blob/main/docs/design/release-pipeline.md)). To run from a local checkout instead, see [Build from Source](https://github.com/jhupri/antibuddy/blob/main/CONTRIBUTING.md#build-from-source).
+> **Supported platform:** Windows x64. Windows 11 is supported; Windows 10 22H2 is best-effort and unsupported. Install using the Windows x64 GitHub ZIP above or `npx -y antibuddy@latest install`. GitHub Releases provide the Windows x64 ZIP; npm provides the Windows x64 package.
+
 
 <details>
 <summary>Upgrade, Uninstall, Full Purge &amp; Troubleshooting</summary>
 
-- **Upgrade:** AntiBuddy checks for updates hourly while running (including after laptop sleep/wake) and shows **Update Available** in the panel header for one-click upgrades on `npx`/`uvx` installs. Click **Check for updates** (or the version pill) to check anytime, toggle **Settings → Advanced → Auto-check for updates** to turn off hourly background checks while keeping manual checks available, or set `ANTIBUDDY_NO_UPDATE_CHECK=1` to disable all update checks. You can also upgrade from the terminal with `npx -y antibuddy@latest install` or `uvx --refresh antibuddy install`.
+- **Upgrade:** AntiBuddy checks for published GitHub releases hourly while running (including after laptop sleep/wake); checks never install updates automatically. Click **Check for updates** (or the version pill), then click **Update** when a release is available. The install uses the recorded install channel and may require quitting/reopening Antigravity to load the new version. Toggle **Settings → Advanced → Auto-check for updates** to turn off hourly checks while keeping manual checks available, or set `ANTIBUDDY_NO_UPDATE_CHECK=1` to disable all checks. Terminal alternatives: `npx -y antibuddy@latest install`.
 - **Uninstall (keeps your config and usage history):**
   ```bash
   npx -y antibuddy@latest uninstall
@@ -185,8 +176,8 @@ See [`docs/design/dock-launcher-and-install.md`](https://github.com/jhupri/antib
 
 ## Usage
 
-1. **Open Antigravity** from your Dock, Spotlight, or launcher *(if it's already running, quit completely first — `Cmd+Q` on macOS — and reopen it; on Windows, launch **Antigravity (AntiBuddy)** from the Start Menu)*.
-2. **Open the panel** — click the **page button** to open the page menu, then **Plugins → AntiBuddy** (or open **Plugins** in the left sidebar for the full-page view). You can also just ask Antigravity: *"Open the AntiBuddy settings panel"*.
+1. **Open Antigravity** from the Start Menu (launch **Antigravity (AntiBuddy)**; if already running, quit and reopen it).
+2. **Open the panel** — click the **page button** to open the page menu, then **Plugins → AntiBuddy**. You can also just ask Antigravity: *"Open the AntiBuddy settings panel"*.
 
    <p align="center">
      <img src="https://raw.githubusercontent.com/jhupri/antibuddy/main/docs/assets/open-panel.png" width="420" alt="Antigravity page menu → Plugins → AntiBuddy" />
@@ -217,7 +208,7 @@ AntiBuddy runs strictly locally — the plugin sidecar binds `127.0.0.1` only an
 
 ### How do I bring my own model or third-party AI subscription into Google Antigravity?
 
-AntiBuddy connects external **third-party AI subscriptions and API keys** directly inside Google Antigravity's native model picker, right next to your built-in Antigravity models. It is separate from Google's built-in Google AI Pro / Ultra plans and does not replace them — you choose per turn whether to run a built-in model or an external provider. Install it in about 10 seconds with `npx -y antibuddy@latest install` (or `uvx --refresh antibuddy install`), then reopen Antigravity.
+AntiBuddy connects external **third-party AI subscriptions and API keys** directly inside Google Antigravity's native model picker, right next to your built-in Antigravity models. It is separate from Google's built-in Google AI Pro / Ultra plans and does not replace them — you choose per turn whether to run a built-in model or an external provider. Install on Windows x64 with `npx -y antibuddy@latest install` or the Windows x64 ZIP, then restart/reopen Antigravity.
 
 ### Can I use my ChatGPT Plus or Pro (OpenAI Codex) subscription in Google Antigravity?
 

@@ -6,9 +6,18 @@ use std::str::FromStr;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+mod custom;
 mod ollama_local;
 mod paths;
 mod raw;
+
+pub use custom::{
+    CustomProviderConfig, CustomProviderDialect, MAX_CUSTOM_ENABLED_MODELS, MAX_CUSTOM_MODEL_LEN,
+    MAX_CUSTOM_PROVIDER_ID_LEN, MAX_CUSTOM_PROVIDER_NAME_LEN, MAX_CUSTOM_PROVIDERS,
+    normalize_custom_provider_config, normalize_custom_providers, validate_base_url,
+    validate_custom_model_id, validate_custom_provider_config, validate_custom_provider_id,
+    validate_custom_provider_name,
+};
 
 pub use ollama_local::{OllamaLocalConfig, OllamaLocalConfigPatch};
 pub use paths::{
@@ -26,7 +35,10 @@ use paths::{
 };
 use raw::RawConfig;
 
-use crate::auth::{CodexCredentials, GeminiCredentials, OllamaCredentials, OpenRouterCredentials};
+use crate::auth::{
+    CodexCredentials, CustomCredentials, GeminiCredentials, OllamaCredentials,
+    OpenRouterCredentials,
+};
 use crate::fs_safe::{self, FsError, SymlinkPolicy};
 pub use crate::models::DEFAULT_OLLAMA_LOCAL_BASE_URL;
 use crate::models::{
@@ -40,9 +52,9 @@ use crate::models::{
     validate_ollama_model, validate_openrouter_config_model_id,
 };
 use crate::redaction::{
-    RedactedCodexConfig, RedactedConfig, RedactedGeminiConfig, RedactedOllamaConfig,
-    RedactedOllamaLocalConfig, RedactedOpenCodeGoConfig, RedactedOpenRouterConfig,
-    RedactedProvidersConfig, api_key_hint,
+    RedactedCodexConfig, RedactedConfig, RedactedCustomProviderConfig, RedactedGeminiConfig,
+    RedactedOllamaConfig, RedactedOllamaLocalConfig, RedactedOpenCodeGoConfig,
+    RedactedOpenRouterConfig, RedactedProvidersConfig, api_key_hint,
 };
 use crate::validation::{validate_trimmed_ascii_field, validate_upstream_url};
 
@@ -438,6 +450,8 @@ pub struct ProvidersConfig {
     pub openrouter: OpenRouterConfig,
     #[serde(default, skip_serializing_if = "OpenCodeGoConfig::is_default")]
     pub opencode_go: OpenCodeGoConfig,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub custom: Vec<CustomProviderConfig>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -538,6 +552,7 @@ pub struct ProvidersConfigPatch {
     pub ollama_local: Option<OllamaLocalConfigPatch>,
     pub openrouter: Option<OpenRouterConfigPatch>,
     pub opencode_go: Option<OpenCodeGoConfigPatch>,
+    pub custom: Option<Vec<CustomProviderConfig>>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -624,6 +639,23 @@ impl Config {
         }
         validate_upstream_url(&self.providers.opencode_go.base_url)?;
 
+        if self.providers.custom.len() > MAX_CUSTOM_PROVIDERS {
+            return Err(CoreError::InvalidModel {
+                reason: format!(
+                    "custom providers exceeds maximum of {MAX_CUSTOM_PROVIDERS} entries"
+                ),
+            });
+        }
+        let mut custom_ids = std::collections::HashSet::with_capacity(self.providers.custom.len());
+        for custom_provider in &self.providers.custom {
+            validate_custom_provider_config(custom_provider)?;
+            if !custom_ids.insert(custom_provider.id.as_str()) {
+                return Err(CoreError::InvalidModel {
+                    reason: format!("duplicate custom provider id '{}'", custom_provider.id),
+                });
+            }
+        }
+
         if let CloudCodeUpstream::Fixed(ref url) = self.cloudcode.upstream {
             validate_upstream_url(url)?;
         }
@@ -662,6 +694,24 @@ impl Config {
         codex_creds: Option<&CodexCredentials>,
         ollama_creds: Option<&OllamaCredentials>,
         openrouter_creds: Option<&OpenRouterCredentials>,
+    ) -> RedactedConfig {
+        let empty = std::collections::HashMap::new();
+        self.redacted_with_all_auth_and_custom(
+            gemini_creds,
+            codex_creds,
+            ollama_creds,
+            openrouter_creds,
+            &empty,
+        )
+    }
+
+    pub fn redacted_with_all_auth_and_custom(
+        &self,
+        gemini_creds: Option<&GeminiCredentials>,
+        codex_creds: Option<&CodexCredentials>,
+        ollama_creds: Option<&OllamaCredentials>,
+        openrouter_creds: Option<&OpenRouterCredentials>,
+        custom_creds: &std::collections::HashMap<String, CustomCredentials>,
     ) -> RedactedConfig {
         let hint = gemini_creds.map(|creds| creds.api_key.hint());
         let ollama_hint = ollama_creds.and_then(OllamaCredentials::api_key_hint);
@@ -727,6 +777,26 @@ impl Config {
                     enabled_models: self.providers.opencode_go.enabled_models.clone(),
                     timeout_secs: self.providers.opencode_go.timeout_secs,
                 },
+                custom: self
+                    .providers
+                    .custom
+                    .iter()
+                    .map(|p| {
+                        let hint = custom_creds
+                            .get(&p.id)
+                            .and_then(CustomCredentials::api_key_hint);
+                        RedactedCustomProviderConfig {
+                            id: p.id.clone(),
+                            name: p.name.clone(),
+                            dialect: p.dialect,
+                            base_url: p.base_url.clone(),
+                            enabled_models: p.enabled_models.clone(),
+                            timeout_secs: p.timeout_secs,
+                            api_key_configured: hint.is_some(),
+                            api_key_hint: hint,
+                        }
+                    })
+                    .collect(),
             },
             launcher_auto_start: self.launcher_auto_start,
             check_for_updates: self.check_for_updates,
@@ -775,6 +845,7 @@ impl Config {
         let mut opencode_go = raw_cfg.providers.opencode_go;
         opencode_go.enabled_models =
             crate::opencode_go::normalize_enabled_opencode_go_models(opencode_go.enabled_models)?;
+        let custom = normalize_custom_providers(raw_cfg.providers.custom)?;
 
         let migrated = raw_ollama_default != ollama_default_model
             || raw_ollama_enabled != ollama_enabled_models
@@ -817,6 +888,7 @@ impl Config {
                     zdr_only: raw_cfg.providers.openrouter.zdr_only,
                 },
                 opencode_go,
+                custom,
             },
             usage_dir: raw_cfg.usage_dir,
             launcher_auto_start: raw_cfg.launcher_auto_start,
@@ -1042,6 +1114,9 @@ impl Config {
                 if let Some(zdr_only) = openrouter.zdr_only {
                     next.providers.openrouter.zdr_only = zdr_only;
                 }
+            }
+            if let Some(custom) = providers.custom {
+                next.providers.custom = normalize_custom_providers(custom)?;
             }
         }
 

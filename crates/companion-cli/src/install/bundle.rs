@@ -31,8 +31,8 @@ pub struct EmbeddedPluginFile {
     pub executable: bool,
 }
 
-/// All 9 bundled plugin files, ordered with `plugin.json` LAST so staging writes the
-/// manifest only after scripts, assets, docs, MCP config, and sidecar config are already on disk.
+/// All 8 bundled plugin files, ordered with `plugin.json` LAST so staging writes the
+/// manifest only after scripts, assets, docs, and sidecar config are already on disk.
 pub const EMBEDDED_PLUGIN_FILES: &[EmbeddedPluginFile] = &[
     EmbeddedPluginFile {
         rel_path: "README.md",
@@ -42,11 +42,6 @@ pub const EMBEDDED_PLUGIN_FILES: &[EmbeddedPluginFile] = &[
     EmbeddedPluginFile {
         rel_path: "assets/logo.svg",
         content: include_str!("../../../../plugin/assets/logo.svg"),
-        executable: false,
-    },
-    EmbeddedPluginFile {
-        rel_path: "mcp_config.json",
-        content: include_str!("../../../../plugin/mcp_config.json"),
         executable: false,
     },
     EmbeddedPluginFile {
@@ -295,49 +290,13 @@ pub(crate) fn stage_version_file(
     Ok((staged_path, guard))
 }
 
-pub(crate) fn patch_mcp_config_from_str(
-    embedded_json: &str,
-    binary_path: &Path,
-) -> Result<String, CliError> {
-    let mut payload: serde_json::Value =
-        serde_json::from_str(embedded_json).map_err(|e| CliError::Serialization(e.to_string()))?;
-    let server = payload
-        .get_mut("mcpServers")
-        .and_then(|v| v.get_mut(PLUGIN_DIR_NAME))
-        .and_then(|v| v.as_object_mut())
-        .ok_or_else(|| {
-            CliError::Install(format!(
-                "embedded mcp_config.json missing 'mcpServers.{PLUGIN_DIR_NAME}' object"
-            ))
-        })?;
-    server.insert(
-        "command".to_string(),
-        serde_json::Value::String(binary_path.to_string_lossy().into_owned()),
-    );
-    server.insert("args".to_string(), serde_json::json!(["mcp"]));
-    let mut rendered = serde_json::to_string_pretty(&payload)
-        .map_err(|e| CliError::Serialization(e.to_string()))?;
-    rendered.push('\n');
-    Ok(rendered)
-}
-
-pub(crate) fn render_mcp_config(binary_path: &Path) -> Result<String, CliError> {
-    let embedded = EMBEDDED_PLUGIN_FILES
-        .iter()
-        .find(|entry| entry.rel_path == "mcp_config.json")
-        .map(|entry| entry.content)
-        .ok_or_else(|| {
-            CliError::Install(
-                "embedded plugin bundle is missing required manifest 'mcp_config.json'".to_string(),
-            )
-        })?;
-    patch_mcp_config_from_str(embedded, binary_path)
-}
-
 pub(crate) fn write_staged_plugin_dir(
     plugins_root: &Path,
     stable_bin: &Path,
 ) -> Result<(PathBuf, TempPathGuard), CliError> {
+    #[cfg(not(windows))]
+    let _ = stable_bin;
+
     let stage_dir = plugins_root.join(format!(".{PLUGIN_DIR_NAME}.stage.{}", unique_temp_suffix()));
     fs::create_dir(&stage_dir)?;
     let guard = TempPathGuard::dir(stage_dir.clone());
@@ -349,7 +308,6 @@ pub(crate) fn write_staged_plugin_dir(
         }
 
         let rendered_override: Option<String> = match entry.rel_path {
-            "mcp_config.json" => Some(render_mcp_config(stable_bin)?),
             #[cfg(windows)]
             "sidecars/proxy/sidecar.json" => Some(render_windows_sidecar_config(stable_bin)?),
             _ => None,

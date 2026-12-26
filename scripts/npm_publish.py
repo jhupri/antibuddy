@@ -33,10 +33,6 @@ SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
 REPO_ROOT = SCRIPTS_DIR.parent
 
 SUPPORTED_TARGETS: tuple[str, ...] = (
-    "darwin-arm64",
-    "darwin-x64",
-    "linux-x64",
-    "linux-arm64",
     "win32-x64",
 )
 META_PACKAGE = "antibuddy"
@@ -805,11 +801,11 @@ def publish_meta(
     sleep: SleepFn = time.sleep,
     stream: TextIO = sys.stdout,
 ) -> int:
-    """Gate all 5 platforms, publish antibuddy directly to latest, and verify readiness.
+    """Gate the Windows x64 platform, publish antibuddy directly to latest, and verify readiness.
 
     npm OIDC Trusted Publishing authorizes `npm publish` only and rejects `npm dist-tag`
     mutations (`add` / `rm`) with E401 Unauthorized. Because `latest` moves atomically at
-    `npm publish` time and cannot be retracted via OIDC, all 5 platform packages must pass
+    `npm publish` time and cannot be retracted via OIDC, the Windows x64 package must pass
     both the monotonic SemVer guard and the belt-and-braces `platform_ready` gate BEFORE
     publishing `antibuddy` directly to default `latest`.
     """

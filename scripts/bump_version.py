@@ -6,7 +6,6 @@ Updates:
   - Cargo.lock (workspace companion-* packages)
   - plugin/plugin.json (version)
   - packages/npm/antibuddy/package.json (version + @antibuddy/* optionalDependencies)
-  - packages/python/pyproject.toml ([project].version)
 
 Usage:
   python3 -B scripts/bump_version.py                     # daily dev bump (X.Y.Z -> X.Y.(Z+1)-dev.0; X.Y.Z-dev.N -> X.Y.Z-dev.(N+1))
@@ -173,7 +172,6 @@ def bump_repo_version(
     cargo_lock = repo_root / "Cargo.lock"
     plugin_json = repo_root / "plugin" / "plugin.json"
     npm_pkg_json = repo_root / "packages" / "npm" / "antibuddy" / "package.json"
-    pyproject_toml = repo_root / "packages" / "python" / "pyproject.toml"
 
     cargo_text = cargo_toml.read_text(encoding="utf-8")
     current_ver = _read_toml_section_version(cargo_text, "workspace.package")
@@ -213,20 +211,12 @@ def bump_repo_version(
     npm_pkg_json.write_text(json.dumps(npm_data, indent=2) + "\n", encoding="utf-8")
     updated_files.append("packages/npm/antibuddy/package.json")
 
-    # 5. packages/python/pyproject.toml
-    py_text = pyproject_toml.read_text(encoding="utf-8")
-    pyproject_toml.write_text(
-        _replace_toml_section_version(py_text, "project", new_ver),
-        encoding="utf-8",
-    )
-    updated_files.append("packages/python/pyproject.toml")
-
     return current_ver, new_ver, updated_files
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Bump the workspace version across all 4 synced manifests and Cargo.lock."
+        description="Bump the workspace version across the Windows product manifests and Cargo.lock."
     )
     group = parser.add_mutually_exclusive_group()
     group.add_argument(

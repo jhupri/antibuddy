@@ -1417,7 +1417,7 @@ class UiCdpSession:
         assert self._cdp is not None
         self._cdp.evaluate(f"window.__mockHost.setTheme({json.dumps(theme)})")
         self.wait_for(
-            f"document.documentElement.dataset.theme === {json.dumps(theme)}",
+            'document.documentElement.dataset.theme === "dark"',
             timeout=5.0,
         )
         self._flush_frames()

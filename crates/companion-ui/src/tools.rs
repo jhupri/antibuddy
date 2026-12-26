@@ -1,3 +1,4 @@
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -11,14 +12,16 @@ use companion_core::ollama_quota::OllamaQuotaStore;
 #[cfg(feature = "sqlite")]
 use companion_core::openrouter_quota::OpenRouterQuotaStore;
 use companion_core::{
-    ApiKey, AuthStore, Config, CoreError, GeminiCredentials, OllamaCredentials,
+    ApiKey, AuthStore, Config, CoreError, CustomAuthStore, CustomCredentials,
+    CustomProviderDialect, DEFAULT_TIMEOUT_SECS, GeminiCredentials, OllamaCredentials,
     OpenRouterCredentials, SecretString, SessionUsage, UsageRange, UsageSummary, WakeDetector,
+    validate_base_url, validate_custom_api_key, validate_custom_provider_id,
     validate_openrouter_api_key, validate_trimmed_ascii_field, validate_upstream_url,
 };
 use companion_providers::{
     CodexAuth, CodexProvider, DEFAULT_LOCAL_OLLAMA_CATALOG_TTL,
     DEFAULT_LOCAL_OLLAMA_DISCOVERY_TIMEOUT, GeminiProvider, LocalOllamaCatalogCache,
-    OllamaProvider, OpenRouterProvider, ProviderAdapter,
+    OllamaProvider, OpenRouterProvider, ProviderAdapter, probe_custom_provider_connection,
 };
 #[cfg(feature = "sqlite")]
 use companion_providers::{CodexQuotaPublisher, OllamaQuotaError};
@@ -26,8 +29,8 @@ use companion_providers::{CodexQuotaPublisher, OllamaQuotaError};
 use crate::server::{CompanionUiServer, LoadedCodexAuth, LoadedConfigAndAuth};
 use crate::types::{
     ApiKeyPatch, GetOllamaLocalModelsArgs, GetOllamaLocalModelsResult, SaveSettingsArgs,
-    SettingsSnapshot, SplitSettingsPatch, StartCodexLoginPayload, TestConnectionPayload,
-    TestConnectionProvider,
+    SettingsSnapshot, SplitSettingsPatch, StartCodexLoginPayload, TestConnectionArgs,
+    TestConnectionPayload, TestConnectionProvider,
 };
 
 pub(crate) const MAX_TEST_CONNECTION_TIMEOUT_SECS: u64 = 15;
@@ -138,12 +141,13 @@ impl CompanionUiServer {
     ) -> Result<SettingsSnapshot, String> {
         let loaded = self.load_config_and_auth_blocking().await?;
         Ok(self
-            .build_snapshot_with_session(
+            .build_snapshot_with_all_auth_and_session(
                 &loaded.cfg,
                 loaded.gemini_creds.as_ref(),
                 Some(&loaded.codex_auth),
                 loaded.ollama_creds.as_ref(),
                 loaded.openrouter_creds.as_ref(),
+                &loaded.custom_creds,
                 None,
                 conversation_id,
             )
@@ -167,12 +171,17 @@ impl CompanionUiServer {
             Clear,
             Set(OpenRouterCredentials),
         }
+        enum ValidatedCustomKeyOp {
+            Clear,
+            Set(CustomCredentials),
+        }
 
         let SplitSettingsPatch {
             config_patch,
             gemini_api_key,
             ollama_api_key,
             openrouter_api_key,
+            custom_api_keys,
             has_config_changes,
         } = args.into_config_and_auth_patches()?;
 
@@ -200,6 +209,25 @@ impl CompanionUiServer {
             }
             None => None,
         };
+
+        let custom_key_ops: Option<Vec<(String, Option<ValidatedCustomKeyOp>)>> =
+            match custom_api_keys {
+                Some(items) => {
+                    let mut ops = Vec::with_capacity(items.len());
+                    for (id, patch) in items {
+                        let op = match patch {
+                            Some(ApiKeyPatch::Clear) => Some(ValidatedCustomKeyOp::Clear),
+                            Some(ApiKeyPatch::Set(raw)) => Some(ValidatedCustomKeyOp::Set(
+                                CustomCredentials::parse(&raw).map_err(|err| err.to_string())?,
+                            )),
+                            None => None,
+                        };
+                        ops.push((id, op));
+                    }
+                    Some(ops)
+                }
+                None => None,
+            };
 
         let write_guard = self.config_write_lock.lock().await;
         let config_path = self.config_path.clone();
@@ -341,6 +369,40 @@ impl CompanionUiServer {
                     return Err(err.to_string());
                 }
 
+                let custom_creds = if let Some(auth_dir) = auth_store.auth_dir() {
+                    let custom_store = CustomAuthStore::new(auth_dir.to_path_buf())
+                        .map_err(|err| err.to_string())?;
+                    if let Some(ref ops) = custom_key_ops {
+                        let active_ids: HashSet<String> =
+                            cfg.providers.custom.iter().map(|c| c.id.clone()).collect();
+                        for (id, op) in ops {
+                            match op {
+                                Some(ValidatedCustomKeyOp::Set(creds)) => {
+                                    custom_store
+                                        .save(id, creds)
+                                        .map_err(|err| err.to_string())?;
+                                }
+                                Some(ValidatedCustomKeyOp::Clear) => {
+                                    custom_store.clear(id).map_err(|err| err.to_string())?;
+                                }
+                                None => {}
+                            }
+                        }
+                        for existing_id in custom_store.list_ids().map_err(|err| err.to_string())? {
+                            if !active_ids.contains(&existing_id) {
+                                custom_store
+                                    .clear(&existing_id)
+                                    .map_err(|err| err.to_string())?;
+                            }
+                        }
+                    }
+                    let ids: Vec<&str> =
+                        cfg.providers.custom.iter().map(|c| c.id.as_str()).collect();
+                    custom_store.load_all(&ids).map_err(|err| err.to_string())?
+                } else {
+                    HashMap::new()
+                };
+
                 #[cfg(feature = "sqlite")]
                 if (ollama_key_changed || ollama_base_url_changed)
                     && let Ok(usage_dir) = cfg.effective_usage_dir()
@@ -376,6 +438,7 @@ impl CompanionUiServer {
                         codex_auth,
                         ollama_creds,
                         openrouter_creds,
+                        custom_creds,
                     },
                     openrouter_endpoint_changed,
                 ))
@@ -393,12 +456,13 @@ impl CompanionUiServer {
                 .unwrap_or_else(|e| e.into_inner()) = None;
         }
         Ok(self
-            .build_snapshot_with_session(
+            .build_snapshot_with_all_auth_and_session(
                 &loaded.cfg,
                 loaded.gemini_creds.as_ref(),
                 Some(&loaded.codex_auth),
                 loaded.ollama_creds.as_ref(),
                 loaded.openrouter_creds.as_ref(),
+                &loaded.custom_creds,
                 None,
                 conversation_id,
             )
@@ -409,13 +473,26 @@ impl CompanionUiServer {
         &self,
         provider: TestConnectionProvider,
     ) -> Result<TestConnectionPayload, String> {
+        self.test_connection_with_args(TestConnectionArgs {
+            provider,
+            ..Default::default()
+        })
+        .await
+    }
+
+    pub async fn test_connection_with_args(
+        &self,
+        args: TestConnectionArgs,
+    ) -> Result<TestConnectionPayload, String> {
         let LoadedConfigAndAuth {
             cfg,
             gemini_creds,
             codex_auth: _codex_creds,
             ollama_creds,
             openrouter_creds,
+            custom_creds,
         } = self.load_config_and_auth_blocking().await?;
+        let provider = args.provider;
 
         match provider {
             TestConnectionProvider::Gemini => {
@@ -602,6 +679,7 @@ impl CompanionUiServer {
                     let finish_ms = current_epoch_ms().max(now_ms);
                     let tested_key = creds.api_key.expose().to_string();
                     let tested_base_url = cfg.providers.ollama.base_url.clone();
+
                     let write_guard = self.config_write_lock.lock().await;
                     let config_path = self.config_path.clone();
                     let auth_store = Arc::clone(&self.auth_store);
@@ -719,6 +797,64 @@ impl CompanionUiServer {
 
                 Ok(payload)
             }
+            TestConnectionProvider::Custom => {
+                let stored_cfg = if let Some(ref raw_id) = args.custom_id {
+                    let trimmed = raw_id.trim();
+                    validate_custom_provider_id(trimmed).map_err(|err| err.to_string())?;
+                    cfg.providers.custom.iter().find(|c| c.id == trimmed)
+                } else {
+                    None
+                };
+                let dialect = args
+                    .dialect
+                    .or_else(|| stored_cfg.map(|c| c.dialect))
+                    .unwrap_or(CustomProviderDialect::OpenAi);
+                let base_url = match args.base_url {
+                    Some(raw) => raw,
+                    None => stored_cfg
+                        .map(|c| c.base_url.clone())
+                        .ok_or_else(|| "custom provider base_url is required".to_string())?,
+                };
+                let trimmed_base = base_url.trim().to_string();
+                validate_base_url(&trimmed_base).map_err(|err| err.to_string())?;
+
+                let api_key_override: Option<SecretString> = match args.api_key {
+                    Some(raw) if !raw.trim().is_empty() => {
+                        let clean = validate_custom_api_key(&raw).map_err(|err| err.to_string())?;
+                        Some(SecretString::new(clean))
+                    }
+                    _ => stored_cfg
+                        .and_then(|c| custom_creds.get(&c.id))
+                        .map(|c| c.api_key.clone()),
+                };
+
+                let timeout = self
+                    .options
+                    .test_connection_timeout_override
+                    .unwrap_or_else(|| {
+                        Duration::from_secs(
+                            stored_cfg
+                                .map(|c| c.timeout_secs)
+                                .unwrap_or(DEFAULT_TIMEOUT_SECS)
+                                .min(MAX_TEST_CONNECTION_TIMEOUT_SECS),
+                        )
+                    });
+
+                match probe_custom_provider_connection(
+                    dialect,
+                    &trimmed_base,
+                    api_key_override.as_ref(),
+                    timeout,
+                )
+                .await
+                {
+                    Ok(message) => Ok(TestConnectionPayload { ok: true, message }),
+                    Err(err) => Ok(TestConnectionPayload {
+                        ok: false,
+                        message: err.to_string(),
+                    }),
+                }
+            }
         }
     }
 
@@ -780,6 +916,7 @@ impl CompanionUiServer {
 
         let tested_key = creds.api_key.expose().to_string();
         let tested_base_url = cfg.providers.ollama.base_url.clone();
+
         let write_guard = self.config_write_lock.lock().await;
         let config_path = self.config_path.clone();
         let auth_store = Arc::clone(&self.auth_store);

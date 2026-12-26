@@ -3,7 +3,7 @@
 
 Profiles:
   --profile repo : OS-independent hygiene, secrets, commits, shell syntax,
-                   4-way version/packaging sync, rustfmt, UI S5/bundle gate,
+                   3-way Windows manifest sync, rustfmt, UI S5/bundle gate,
                    5 static hermeticity & S3/S4 guards, and plugin manifest/SVG checks.
   --profile os   : OS-dependent runtime checks (cargo clippy, cargo test,
                    UI behavioral tests, SVG validator unit tests, and optional
@@ -432,11 +432,11 @@ class CheckRunner:
             self.fail(f"{tag} Version sync & packaging: node not found on PATH")
             return
 
-        # 5a. 4-way TOML/JSON version sync + npm/PyPI manifest assertions + py_compile
+        # 5a. 3-way Windows TOML/JSON version sync + npm manifest assertions + tooling py_compile
         cargo_ver, manifest_errors = _validate_manifests_and_py_compile(self.repo_root)
         if manifest_errors:
             self.fail(
-                f"{tag} Version sync & packaging: 4-way manifest/Python validation failed",
+                f"{tag} Version sync & packaging: Windows manifest/tooling validation failed",
                 manifest_errors,
             )
             failed = True
@@ -560,8 +560,8 @@ class CheckRunner:
 
         if not failed:
             self.pass_(
-                f"{tag} Version sync & packaging: 4-way version {cargo_ver}, PR version bump, publishConfig, "
-                "5 platform manifests, README absolute URLs, node --check, execFileSync hygiene & py_compile passed"
+                f"{tag} Version sync & packaging: 3-way version {cargo_ver}, PR version bump, publishConfig, "
+                "1 Windows npm platform manifest, README absolute URLs, node --check, execFileSync hygiene & repo tooling py_compile passed"
             )
 
     def _check_pr_version_bump(self, current_ver: str) -> str | None:

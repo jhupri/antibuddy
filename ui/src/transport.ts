@@ -1,6 +1,5 @@
 import { formatCaughtError } from "./decoder_primitives.ts";
 import { DEV_DEBUG_TOOLS } from "./dev_debug/bridge.ts";
-import type { McpBridge } from "./mcp_bridge.ts";
 import type {
   ApiKeyPatch,
   SaveSettingsArgs,
@@ -11,7 +10,6 @@ import type {
 export type SidecarContext = {
   token: string;
   conversationId: string | null;
-  mcpBridge?: McpBridge | null;
 };
 
 export type AllowedSidecarTool =
@@ -40,7 +38,7 @@ export interface SidecarToolArgsMap {
   get_settings: { wake?: boolean; online?: boolean };
   get_usage: { range: UsageRange };
   save_settings: SaveSettingsArgs;
-  test_connection: { provider?: TestConnectionProvider };
+  test_connection: { provider?: TestConnectionProvider; custom_id?: string };
   get_openrouter_models: {
     query?: string;
     scope?: "all" | "coding";
@@ -228,15 +226,6 @@ async function postSidecarTool<T>(
   bodyObj: Record<string, unknown>,
   parser: (raw: unknown) => T | null,
 ): Promise<SidecarApiOutcome<T>> {
-  if (ctx.mcpBridge) {
-    try {
-      const rawJson = await ctx.mcpBridge.callTool(toolName, bodyObj);
-      return decodeSidecarResponse(toolName, rawJson, parser);
-    } catch (err) {
-      return { ok: false, error: formatCaughtError(err), networkError: true };
-    }
-  }
-
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
   };

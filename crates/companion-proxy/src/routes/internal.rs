@@ -7,7 +7,7 @@ use companion_core::{
     CanonicalModelRef, FALLBACK_OLLAMA_CONTEXT_WINDOW, FALLBACK_OLLAMA_MAX_OUTPUT_TOKENS,
     FALLBACK_OPENROUTER_CONTEXT_WINDOW, FALLBACK_OPENROUTER_MAX_OUTPUT_TOKENS, HealthResponse,
     OllamaThinkingSupport, ProviderId, encode_routing_slug, find_curated_ollama_model,
-    find_curated_openrouter_model, is_ollama_model, normalize_ollama_config_model_id,
+    find_curated_openrouter_model, normalize_ollama_config_model_id,
     normalize_openrouter_config_model_id, ollama_local_display_name, openrouter_display_name,
     openrouter_to_proxy_slug, validate_ollama_local_model_id, validate_openrouter_config_model_id,
 };
@@ -99,7 +99,7 @@ pub(super) async fn list_models_handler(
             }
         }
         for id in ordered_ollama {
-            if !is_ollama_model(&id) {
+            if companion_core::validate_ollama_model(&id).is_err() {
                 continue;
             }
             let name = format!("models/{id}");

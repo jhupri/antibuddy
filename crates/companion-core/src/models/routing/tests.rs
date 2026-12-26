@@ -918,3 +918,40 @@ fn challenger_edge_cases_openrouter_parity_prefixes_and_domain_agreement() {
         Err(RoutingSlugError::InvalidUpstreamModel(_))
     ));
 }
+
+#[test]
+fn custom_provider_routing_slug_roundtrip_and_validation() {
+    assert_eq!(ProviderId::Custom.wire_prefix(), "custom");
+    assert_eq!(ProviderId::Custom.db_provider(), "custom");
+    assert_eq!(
+        ProviderId::from_wire_prefix("custom"),
+        Some(ProviderId::Custom)
+    );
+    assert_eq!(
+        ProviderId::from_db_provider("custom"),
+        Some(ProviderId::Custom)
+    );
+
+    let target = CanonicalModelRef {
+        provider: ProviderId::Custom,
+        upstream_model: "my-vllm/meta-llama/Llama-3.3-70B:free".to_string(),
+    };
+    let slug = encode_routing_slug(&target, None);
+    assert_eq!(slug, "custom--my-vllm~smeta-llama~sLlama-3.3-70B~cfree");
+    assert_eq!(
+        parse_routing_slug(&slug),
+        Ok(RoutedModel {
+            target,
+            effort: None,
+        })
+    );
+
+    assert!(matches!(
+        parse_routing_slug("custom--no-slash"),
+        Err(RoutingSlugError::InvalidUpstreamModel(_))
+    ));
+    assert!(matches!(
+        parse_routing_slug("custom--Bad_Id~smodel"),
+        Err(RoutingSlugError::InvalidUpstreamModel(_))
+    ));
+}

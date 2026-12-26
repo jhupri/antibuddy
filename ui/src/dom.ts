@@ -623,13 +623,12 @@ export function createThemeController(
   matchMediaFn?: ((query: string) => ThemeMediaQueryListLike) | null,
 ): ThemeController {
   let hostThemeExplicit = false;
-  let activeTheme: ThemeMode = "dark";
+  const activeTheme: ThemeMode = "dark";
 
-  const applyTheme = (theme: ThemeMode): void => {
-    activeTheme = theme;
-    docEl.dataset.theme = theme;
-    docEl.style.colorScheme = theme;
-    rootEl?.setAttribute("data-theme", theme);
+  const applyDarkTheme = (): void => {
+    docEl.dataset.theme = "dark";
+    docEl.style.colorScheme = "dark";
+    rootEl?.setAttribute("data-theme", "dark");
   };
 
   const mql =
@@ -637,26 +636,20 @@ export function createThemeController(
       ? matchMediaFn("(prefers-color-scheme: light)")
       : null;
 
-  const syncOsTheme = (matchesLight: boolean): void => {
+  const onOsThemeChange = (): void => {
     if (hostThemeExplicit) return;
-    applyTheme(matchesLight ? "light" : "dark");
+    applyDarkTheme();
   };
 
-  const onOsThemeChange = (event: { matches: boolean }): void => {
-    syncOsTheme(Boolean(event.matches));
-  };
-
-  if (mql) {
-    syncOsTheme(Boolean(mql.matches));
-    if (typeof mql.addEventListener === "function") {
-      mql.addEventListener("change", onOsThemeChange);
-    }
+  applyDarkTheme();
+  if (mql && typeof mql.addEventListener === "function") {
+    mql.addEventListener("change", onOsThemeChange);
   }
 
   return {
-    applyHostTheme: (theme: ThemeMode) => {
+    applyHostTheme: (_theme: ThemeMode) => {
       hostThemeExplicit = true;
-      applyTheme(theme);
+      applyDarkTheme();
     },
     isHostExplicit: () => hostThemeExplicit,
     currentTheme: () => activeTheme,
