@@ -3,7 +3,7 @@
 ## Current State
 - **Repo:** `https://github.com/jhupri/antibuddy` (standalone non-fork `main`, `v0.1.3` public GitHub Release)
 - **Active Local Branch:** `feat/custom-providers-monitor-dark` (local only — **not** pushed or released yet)
-- **Version:** `0.1.3`
+- **Version:** `0.1.4-dev.0` (local development; no release published)
 - **Isolation:** Strictly in-repo development — **not** installed or connected to the user's live Antigravity installation.
 
 ## Latest Changes (Custom Providers + Custom Models + Monitor Donut + Dark-Only + Sidecar-Only)
@@ -17,9 +17,9 @@
    - Added `[data-active-model-donut]` SVG Donut Chart (`ui/src/monitor.ts`, zero `innerHTML`) showing live `Cached In`, `New Input`, `Output`, `Thinking` tokens and `Cache Hit %` for the currently active model.
 
 ## Verified
-- `cargo test -p companion-core -p companion-providers -p companion-proxy -p companion-ui`: **passed** (`297`, `282` + 1 ignored, `191`, `48`; 0 failures).
+- Targeted library tests (`cargo test -p companion-core -p companion-providers -p companion-proxy -p companion-ui`): **passed** (`297`, `282` + 1 ignored, `191`, `48`; 0 failures). Full `cargo test --workspace --no-fail-fast`: **not clean** — 1 failure in `install_lifecycle::install_and_uninstall_respect_explicit_config_flag_and_fail_closed_on_invalid_or_symlink` (line 587 expects uninstall exit 0, observed exit 1); the remaining targets passed.
 - `cargo clippy --workspace --all-targets -- -D warnings`: **passed** (0 warnings).
 - `cargo fmt --all -- --check`: **passed**.
-- `npm --prefix ui run typecheck && npm --prefix ui test && npm --prefix ui run build`: **306/306 passed** (54 suites), `ui/dist/index.html` (`354,454` B < `512,000` B, LF-only).
+- `npm --prefix ui run typecheck && npm --prefix ui test && npm --prefix ui run build`: **306/306 passed** (54 suites), `ui/dist/index.html` (`354,484` B < `512,000` B, LF-only).
 - Chrome CDP `e2e/run_e2e.py --suite ui-smoke --binary target/debug/antibuddy.exe --repo-root . -v`: **9/9 passed** (6.44s).
 - **Remaining:** Local branch `feat/custom-providers-monitor-dark` not yet pushed/released; `cli_integration::install_and_uninstall_respect_explicit_config_flag_and_fail_closed_on_invalid_or_symlink` hits Windows file lock on `LocalAppData\antibuddy` while live `antibuddy.exe` runs; optional future fix for reviewer minor items (4: `test_connection_with_args` clear-key fallback, 5: preserve custom model input on validation failure).
