@@ -17,7 +17,7 @@ jobs:
   changes:
     name: Detect changed paths
     if: github.event_name == 'pull_request'
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       pull-requests: read
@@ -48,7 +48,7 @@ jobs:
 
   repo-checks:
     name: Repo checks (hygiene, manifests, UI bundle, guards)
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
