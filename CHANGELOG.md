@@ -4,6 +4,11 @@ All notable changes to AntiBuddy (and its upstream origin, Antigravity Companion
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-26
+
+### Added
+- **Windows Double-Click Auto-Install** — Launching `antibuddy.exe` with zero arguments on Windows (such as double-clicking it from an extracted GitHub Release `.zip`) now automatically runs `install` and waits for Enter before closing.
+
 ## [0.1.1] - 2026-12-26
 
 ### Added

@@ -126,7 +126,9 @@ Local Ollama models are discovered live from your local Ollama daemon at `http:/
 
 ### Direct Install from GitHub Releases (No Node or Python Required)
 
-**Windows (PowerShell):**
+**Windows (Double-Click or PowerShell):**
+- **Manual ZIP:** Download `antibuddy-v*-win32-x64.zip` from [GitHub Releases](https://github.com/jhupri/antibuddy/releases/latest), extract it, and **double-click `antibuddy.exe`** to install automatically.
+- **Or via PowerShell:**
 ```powershell
 $d = Join-Path $env:TEMP "antibuddy-install"; New-Item -ItemType Directory -Force $d | Out-Null
 $v = (Invoke-RestMethod "https://api.github.com/repos/jhupri/antibuddy/releases/latest").tag_name

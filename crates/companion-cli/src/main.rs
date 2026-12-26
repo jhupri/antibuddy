@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+use std::io::{BufRead, IsTerminal, Write};
 use std::process::ExitCode;
 
 use clap::Parser;
@@ -43,10 +44,51 @@ where
     let _ = tracing_subscriber::registry().with(fmt_layer).try_init();
 }
 
+fn should_default_windows_install(arg_count: usize, is_windows: bool) -> bool {
+    is_windows && arg_count <= 1
+}
+
+fn should_pause_after_double_click_install(
+    defaulted_to_install: bool,
+    stdin_is_terminal: bool,
+    noninteractive_env: bool,
+    ci_env: bool,
+) -> bool {
+    defaulted_to_install && stdin_is_terminal && !noninteractive_env && !ci_env
+}
+
+fn pause_for_enter() {
+    let mut stdout = std::io::stdout().lock();
+    let _ = write!(stdout, "\nPress Enter to close...");
+    let _ = stdout.flush();
+    drop(stdout);
+    let mut line = String::new();
+    let _ = std::io::stdin().lock().read_line(&mut line);
+}
+
 #[tokio::main]
 async fn main() -> ExitCode {
-    let cli = Cli::parse();
+    let defaulted_to_install =
+        should_default_windows_install(std::env::args_os().len(), cfg!(windows));
+    let cli = if defaulted_to_install {
+        Cli::parse_from(["antibuddy", "install"])
+    } else {
+        Cli::parse()
+    };
 
+    let code = run_cli(cli).await;
+    if should_pause_after_double_click_install(
+        defaulted_to_install,
+        std::io::stdin().is_terminal(),
+        std::env::var_os("ANTIBUDDY_NONINTERACTIVE").is_some(),
+        std::env::var_os("CI").is_some(),
+    ) {
+        pause_for_enter();
+    }
+    code
+}
+
+async fn run_cli(cli: Cli) -> ExitCode {
     match cli.command {
         Commands::Serve {
             port,
@@ -225,7 +267,10 @@ mod tests {
     use tracing_subscriber::layer::SubscriberExt;
     use tracing_subscriber::{EnvFilter, Layer};
 
-    use super::sensitive_transport_ceiling_allows;
+    use super::{
+        sensitive_transport_ceiling_allows, should_default_windows_install,
+        should_pause_after_double_click_install,
+    };
 
     #[derive(Clone, Default)]
     struct SharedBuf(Arc<Mutex<Vec<u8>>>);
@@ -327,5 +372,28 @@ mod tests {
         assert!(captured.contains("ALLOW_HYPER_INFO"), "{captured}");
         assert!(captured.contains("ALLOW_COMPANION_DEBUG"), "{captured}");
         assert!(captured.contains("ALLOW_COMPANION_TRACE"), "{captured}");
+    }
+
+    #[test]
+    fn windows_zero_arg_defaults_to_install_and_pauses_only_on_interactive_terminal() {
+        assert!(should_default_windows_install(1, true));
+        assert!(!should_default_windows_install(2, true));
+        assert!(!should_default_windows_install(1, false));
+
+        assert!(should_pause_after_double_click_install(
+            true, true, false, false
+        ));
+        assert!(!should_pause_after_double_click_install(
+            false, true, false, false
+        ));
+        assert!(!should_pause_after_double_click_install(
+            true, false, false, false
+        ));
+        assert!(!should_pause_after_double_click_install(
+            true, true, true, false
+        ));
+        assert!(!should_pause_after_double_click_install(
+            true, true, false, true
+        ));
     }
 }
