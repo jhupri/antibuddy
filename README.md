@@ -124,6 +124,27 @@ Local Ollama models are discovered live from your local Ollama daemon at `http:/
 
 ## Install
 
+### Direct Install from GitHub Releases (No Node or Python Required)
+
+**Windows (PowerShell):**
+```powershell
+$d = Join-Path $env:TEMP "antibuddy-install"; New-Item -ItemType Directory -Force $d | Out-Null
+$v = (Invoke-RestMethod "https://api.github.com/repos/jhupri/antibuddy/releases/latest").tag_name
+Invoke-WebRequest "https://github.com/jhupri/antibuddy/releases/download/$v/antibuddy-$v-win32-x64.zip" -OutFile "$d\antibuddy.zip"
+Expand-Archive "$d\antibuddy.zip" -DestinationPath $d -Force
+& "$d\antibuddy.exe" install
+```
+
+**macOS / Linux:**
+```bash
+# Replace <target> with darwin-arm64, darwin-x64, linux-x64, or linux-arm64
+TAG=$(curl -fsSL https://api.github.com/repos/jhupri/antibuddy/releases/latest | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1)
+curl -fsSL "https://github.com/jhupri/antibuddy/releases/download/${TAG}/antibuddy-${TAG}-<target>.tar.gz" | tar -xz -C /tmp
+/tmp/antibuddy install
+```
+
+### Package Managers (Once Published to npm / PyPI)
+
 ```bash
 # One-command install (Node >= 18)
 npx -y antibuddy@latest install

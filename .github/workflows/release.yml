@@ -430,7 +430,7 @@ jobs:
   publish-npm-platform:
     name: Publish @antibuddy/${{ matrix.npm_target }} to npm
     needs: [verify, package-verify, github-release]
-    if: success() && needs.verify.outputs.publish == 'true' && !contains(needs.verify.outputs.version, '-')
+    if: success() && vars.ENABLE_NPM_PUBLISH == 'true' && needs.verify.outputs.publish == 'true' && !contains(needs.verify.outputs.version, '-')
     strategy:
       fail-fast: false
       matrix:
@@ -493,7 +493,7 @@ jobs:
   publish-npm-meta:
     name: Publish antibuddy meta-package to npm
     needs: [verify, package-verify, github-release, publish-npm-platform]
-    if: success() && needs.verify.outputs.publish == 'true' && !contains(needs.verify.outputs.version, '-')
+    if: success() && vars.ENABLE_NPM_PUBLISH == 'true' && needs.verify.outputs.publish == 'true' && !contains(needs.verify.outputs.version, '-')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: npm
@@ -536,7 +536,7 @@ jobs:
   publish-pypi:
     name: Publish to PyPI
     needs: [verify, package-verify, github-release]
-    if: success() && needs.verify.outputs.publish == 'true' && !contains(needs.verify.outputs.version, '-')
+    if: success() && vars.ENABLE_PYPI_PUBLISH == 'true' && needs.verify.outputs.publish == 'true' && !contains(needs.verify.outputs.version, '-')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: pypi

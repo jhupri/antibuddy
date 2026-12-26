@@ -4,10 +4,10 @@ All notable changes to AntiBuddy (and its upstream origin, Antigravity Companion
 
 ## [Unreleased]
 
-## [0.1.0-dev.0] - 2026-12-26
+## [0.1.0] - 2026-12-26
 
 ### Changed
-- **Rebranded to AntiBuddy (`antibuddy`)** — Forked from [`Jacksunwei/agy-companion`](https://github.com/Jacksunwei/agy-companion) under Apache-2.0 and rebranded to `AntiBuddy` (`jhupri/antibuddy`), including the `antibuddy` binary, npm (`antibuddy`, `@antibuddy/*`), PyPI (`antibuddy`), plugin bundle (`run-antibuddy.sh`), and `ANTIBUDDY_*` environment variables. Added `NOTICE` for upstream attribution.
+- **Initial AntiBuddy (`antibuddy`) release** — Rebranded to `AntiBuddy` (`jhupri/antibuddy`), including the `antibuddy` binary, fresh SVG logo, plugin bundle (`run-antibuddy.sh`), `ANTIBUDDY_*` environment variables, and `NOTICE` Apache-2.0 attribution.
 
 ## [0.5.7] - 2026-12-22
 

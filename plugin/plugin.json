@@ -3,7 +3,7 @@
   "name": "antibuddy",
   "displayName": "AntiBuddy",
   "logo": "assets/logo.svg",
-  "version": "0.1.0-dev.0",
+  "version": "0.1.0",
   "description": "A tiny, blazing-fast Rust plugin for Google Antigravity (agy) that connects ChatGPT Codex, Ollama Cloud, Local Ollama, OpenRouter, OpenCode Go, and Gemini API \u2014 with live context, prompt-cache, and cost tracking.",
   "suggestedPrompts": [
     "Open the AntiBuddy settings panel",
