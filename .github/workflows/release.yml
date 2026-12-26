@@ -232,13 +232,13 @@ jobs:
             --out-file dist/release/checksums.txt
           cat dist/release/checksums.txt
 
-      - name: Verify Unix tarballs with plugin/scripts/run-companion.sh
+      - name: Verify Unix tarballs with plugin/scripts/run-antibuddy.sh
         shell: bash
         env:
           VERSION: ${{ needs.verify.outputs.version }}
         run: |
           set -euo pipefail
-          source plugin/scripts/run-companion.sh
+          source plugin/scripts/run-antibuddy.sh
           for target in darwin-arm64 darwin-x64 linux-x64 linux-arm64; do
             archive="antibuddy-v${VERSION}-${target}.tar.gz"
             verify_sha256 "dist/release/${archive}" "dist/release/checksums.txt" "${archive}"
