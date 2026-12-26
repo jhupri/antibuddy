@@ -4,6 +4,12 @@ All notable changes to AntiBuddy (and its upstream origin, Antigravity Companion
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-26
+
+### Fixed
+- **Live Full-Screen Dashboard (`AntiBuddy Dashboard`)** — Added an in-process MCP App RPC bridge (`antibuddy_rpc` in `antibuddy mcp` + zero-dep JSON-RPC 2.0 `postMessage` bridge in `ui/src/mcp_bridge.ts`) so the full-screen view connects live to local settings, providers, proxy health, Monitor, Usage, and Quotas instead of staying in Preview mode.
+- **Distinct Plugins Menu Entries** — Renamed the full-screen MCP entrypoint to `AntiBuddy Dashboard` (`global`-only) while keeping `AntiBuddy` as the Sidecar Aux Pane entrypoint, eliminating duplicate `AntiBuddy` entries in the Plugins menu.
+
 ## [0.1.2] - 2026-12-26
 
 ### Added

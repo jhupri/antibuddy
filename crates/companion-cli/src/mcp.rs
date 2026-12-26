@@ -1,14 +1,45 @@
 use std::io::{BufRead, Write};
+use std::sync::Arc;
 
-use companion_ui::EMBEDDED_UI_HTML;
+use axum::Router;
+use axum::body::Body;
+use companion_ui::{CompanionUiServer, EMBEDDED_UI_HTML};
+use http::{Method, Request, header};
+use http_body_util::BodyExt;
 use serde_json::{Value, json};
+use tower::ServiceExt;
 
 use crate::CliError;
+use crate::sidecar_ui::build_sidecar_ui_router;
 
 pub const MCP_PROTOCOL_VERSION: &str = "2024-11-05";
 pub const MCP_DASHBOARD_URI: &str = "ui://antibuddy/dashboard.html";
 pub const MCP_DASHBOARD_MIME_TYPE: &str = "text/html;profile=mcp-app";
 pub const MCP_OPEN_DASHBOARD_TOOL: &str = "open_dashboard";
+pub const MCP_ANTIBUDDY_RPC_TOOL: &str = "antibuddy_rpc";
+
+const ALLOWED_RPC_TOOLS: &[&str] = &[
+    "get_settings",
+    "get_usage",
+    "save_settings",
+    "test_connection",
+    "get_ollama_local_models",
+    "get_openrouter_models",
+    "get_openrouter_key",
+    "set_launcher_integration",
+    "get_opencode_go",
+    "save_opencode_go",
+    "test_opencode_go",
+    "start_codex_login",
+    "cancel_codex_login",
+    "complete_codex_login",
+    "disconnect_codex",
+    "get_update_status",
+    "check_update",
+    "start_upgrade",
+    "reopen_with_companion",
+    "cancel_reopen_with_companion",
+];
 
 fn jsonrpc_result(id: Value, result: Value) -> Value {
     json!({
@@ -30,6 +61,99 @@ fn jsonrpc_error(id: Value, code: i64, message: &str) -> Value {
 }
 
 pub fn handle_mcp_message(raw_line: &str) -> Option<Value> {
+    handle_mcp_message_with_router(raw_line, None)
+}
+
+fn dispatch_rpc_call(
+    id: Value,
+    arguments: Option<&Value>,
+    router_ctx: Option<(&tokio::runtime::Handle, &Router)>,
+) -> Value {
+    let Some(tool) = arguments
+        .and_then(|a| a.get("tool"))
+        .and_then(Value::as_str)
+    else {
+        return jsonrpc_error(id, -32602, "Missing required string parameter: tool");
+    };
+
+    if !ALLOWED_RPC_TOOLS.contains(&tool) {
+        return jsonrpc_error(id, -32602, &format!("Unknown RPC tool: {tool}"));
+    }
+
+    let Some((handle, router)) = router_ctx else {
+        return jsonrpc_error(id, -32603, "MCP RPC router is not initialized");
+    };
+
+    let rpc_args = arguments
+        .and_then(|a| a.get("args"))
+        .filter(|v| !v.is_null())
+        .cloned()
+        .unwrap_or_else(|| json!({}));
+
+    let body_bytes = match serde_json::to_vec(&rpc_args) {
+        Ok(bytes) => bytes,
+        Err(err) => {
+            return jsonrpc_error(id, -32602, &format!("Invalid RPC args: {err}"));
+        }
+    };
+
+    let req = match Request::builder()
+        .method(Method::POST)
+        .uri(format!("/_api/{tool}"))
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(body_bytes))
+    {
+        Ok(req) => req,
+        Err(err) => {
+            return jsonrpc_error(id, -32603, &format!("Failed to build RPC request: {err}"));
+        }
+    };
+
+    let router = router.clone();
+    let result = handle.block_on(async move {
+        let resp = match router.oneshot(req).await {
+            Ok(resp) => resp,
+            Err(err) => match err {},
+        };
+        let status = resp.status();
+        let bytes = resp
+            .into_body()
+            .collect()
+            .await
+            .map_err(|err| format!("Failed to read RPC response body: {err}"))?
+            .to_bytes();
+        let resp_json: Value = if bytes.is_empty() {
+            json!({})
+        } else {
+            serde_json::from_slice(&bytes).unwrap_or_else(
+                |_| json!({ "error": String::from_utf8_lossy(&bytes).into_owned() }),
+            )
+        };
+        Ok::<_, String>((status, resp_json))
+    });
+
+    match result {
+        Ok((status, resp_json)) => jsonrpc_result(
+            id,
+            json!({
+                "content": [
+                    {
+                        "type": "text",
+                        "text": "ok"
+                    }
+                ],
+                "structuredContent": resp_json,
+                "isError": !status.is_success()
+            }),
+        ),
+        Err(err) => jsonrpc_error(id, -32603, &err),
+    }
+}
+
+pub(crate) fn handle_mcp_message_with_router(
+    raw_line: &str,
+    router_ctx: Option<(&tokio::runtime::Handle, &Router)>,
+) -> Option<Value> {
     let trimmed = raw_line.trim();
     if trimmed.is_empty() {
         return None;
@@ -84,15 +208,28 @@ pub fn handle_mcp_message(raw_line: &str) -> Option<Value> {
                             "com.google.antigravity/ui": {
                                 "entrypoints": [
                                     {
-                                        "type": "aux_pane",
-                                        "title": "AntiBuddy",
-                                        "hideFloatingComposer": true
-                                    },
-                                    {
                                         "type": "global",
-                                        "title": "AntiBuddy"
+                                        "title": "AntiBuddy Dashboard"
                                     }
                                 ]
+                            }
+                        }
+                    },
+                    {
+                        "name": MCP_ANTIBUDDY_RPC_TOOL,
+                        "title": "AntiBuddy RPC",
+                        "description": "Internal UI bridge for AntiBuddy dashboard actions",
+                        "inputSchema": {
+                            "type": "object",
+                            "properties": {
+                                "tool": { "type": "string" },
+                                "args": { "type": "object" }
+                            },
+                            "required": ["tool"]
+                        },
+                        "_meta": {
+                            "ui": {
+                                "visibility": ["app"]
                             }
                         }
                     }
@@ -117,6 +254,9 @@ pub fn handle_mcp_message(raw_line: &str) -> Option<Value> {
                         "isError": false
                     }),
                 )
+            } else if name == MCP_ANTIBUDDY_RPC_TOOL {
+                let arguments = params.and_then(|p| p.get("arguments"));
+                dispatch_rpc_call(id, arguments, router_ctx)
             } else {
                 jsonrpc_error(id, -32602, &format!("Unknown tool: {name}"))
             }
@@ -167,9 +307,17 @@ pub fn handle_mcp_message(raw_line: &str) -> Option<Value> {
 }
 
 pub fn run_mcp_stdio<R: BufRead, W: Write>(reader: R, writer: &mut W) -> Result<(), CliError> {
+    run_mcp_stdio_with_router(reader, writer, None)
+}
+
+pub(crate) fn run_mcp_stdio_with_router<R: BufRead, W: Write>(
+    reader: R,
+    writer: &mut W,
+    router_ctx: Option<(&tokio::runtime::Handle, &Router)>,
+) -> Result<(), CliError> {
     for line in reader.lines() {
         let line = line?;
-        if let Some(response) = handle_mcp_message(&line) {
+        if let Some(response) = handle_mcp_message_with_router(&line, router_ctx) {
             let serialized = serde_json::to_string(&response)
                 .map_err(|err| CliError::Serialization(err.to_string()))?;
             writeln!(writer, "{serialized}")?;
@@ -180,21 +328,30 @@ pub fn run_mcp_stdio<R: BufRead, W: Write>(reader: R, writer: &mut W) -> Result<
 }
 
 pub fn run_mcp() -> Result<(), CliError> {
+    let rt = tokio::runtime::Runtime::new()?;
+    let config_path = crate::resolve_cli_config_path(None)?;
+    let ui = Arc::new(CompanionUiServer::new(config_path)?);
+    let router = build_sidecar_ui_router(ui, None);
+
     let stdin = std::io::stdin().lock();
     let mut stdout = std::io::stdout().lock();
-    run_mcp_stdio(stdin, &mut stdout)
+    run_mcp_stdio_with_router(stdin, &mut stdout, Some((rt.handle(), &router)))
 }
 
 #[cfg(test)]
 mod tests {
     use std::io::Cursor;
+    use std::sync::Arc;
 
+    use companion_ui::CompanionUiServer;
     use serde_json::Value;
 
     use super::{
-        MCP_DASHBOARD_MIME_TYPE, MCP_DASHBOARD_URI, MCP_OPEN_DASHBOARD_TOOL, MCP_PROTOCOL_VERSION,
-        handle_mcp_message, run_mcp_stdio,
+        MCP_ANTIBUDDY_RPC_TOOL, MCP_DASHBOARD_MIME_TYPE, MCP_DASHBOARD_URI,
+        MCP_OPEN_DASHBOARD_TOOL, MCP_PROTOCOL_VERSION, handle_mcp_message,
+        handle_mcp_message_with_router, run_mcp_stdio,
     };
+    use crate::sidecar_ui::build_sidecar_ui_router;
 
     #[test]
     fn initialize_returns_protocol_capabilities_and_server_info() {
@@ -223,25 +380,76 @@ mod tests {
     }
 
     #[test]
-    fn tools_list_includes_aux_pane_and_global_entrypoints() {
+    fn tools_list_includes_global_dashboard_and_app_only_rpc_tool() {
         let resp = handle_mcp_message(r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#)
             .expect("tools/list response");
         let tools = resp["result"]["tools"].as_array().expect("tools array");
-        assert_eq!(tools.len(), 1);
-        let tool = &tools[0];
-        assert_eq!(tool["name"], MCP_OPEN_DASHBOARD_TOOL);
-        assert_eq!(tool["title"], "AntiBuddy");
-        assert_eq!(tool["_meta"]["ui"]["resourceUri"], MCP_DASHBOARD_URI);
+        assert_eq!(tools.len(), 2);
 
-        let entrypoints = tool["_meta"]["com.google.antigravity/ui"]["entrypoints"]
+        let dashboard = &tools[0];
+        assert_eq!(dashboard["name"], MCP_OPEN_DASHBOARD_TOOL);
+        assert_eq!(dashboard["title"], "AntiBuddy");
+        assert_eq!(dashboard["_meta"]["ui"]["resourceUri"], MCP_DASHBOARD_URI);
+
+        let entrypoints = dashboard["_meta"]["com.google.antigravity/ui"]["entrypoints"]
             .as_array()
             .expect("entrypoints array");
-        assert_eq!(entrypoints.len(), 2);
-        assert_eq!(entrypoints[0]["type"], "aux_pane");
-        assert_eq!(entrypoints[0]["title"], "AntiBuddy");
-        assert_eq!(entrypoints[0]["hideFloatingComposer"], true);
-        assert_eq!(entrypoints[1]["type"], "global");
-        assert_eq!(entrypoints[1]["title"], "AntiBuddy");
+        assert_eq!(entrypoints.len(), 1);
+        assert_eq!(entrypoints[0]["type"], "global");
+        assert_eq!(entrypoints[0]["title"], "AntiBuddy Dashboard");
+
+        let rpc = &tools[1];
+        assert_eq!(rpc["name"], MCP_ANTIBUDDY_RPC_TOOL);
+        assert_eq!(rpc["title"], "AntiBuddy RPC");
+        assert_eq!(
+            rpc["description"],
+            "Internal UI bridge for AntiBuddy dashboard actions"
+        );
+        assert_eq!(rpc["inputSchema"]["type"], "object");
+        assert_eq!(rpc["inputSchema"]["required"], serde_json::json!(["tool"]));
+        assert_eq!(rpc["_meta"]["ui"]["visibility"], serde_json::json!(["app"]));
+    }
+
+    #[test]
+    fn tools_call_antibuddy_rpc_rejects_unknown_tool() {
+        let resp = handle_mcp_message(
+            r#"{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"antibuddy_rpc","arguments":{"tool":"delete_everything"}}}"#,
+        )
+        .expect("tools/call response");
+        assert_eq!(resp["id"], 10);
+        assert_eq!(resp["error"]["code"], -32602);
+        assert!(
+            resp["error"]["message"]
+                .as_str()
+                .expect("error message")
+                .contains("delete_everything")
+        );
+    }
+
+    #[test]
+    fn tools_call_antibuddy_rpc_dispatches_get_settings_in_process() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let rt = tokio::runtime::Runtime::new().expect("tokio runtime");
+        let ui =
+            Arc::new(CompanionUiServer::new(dir.path().join("config.json")).expect("ui server"));
+        let router = build_sidecar_ui_router(ui, None);
+
+        let resp = handle_mcp_message_with_router(
+            r#"{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"antibuddy_rpc","arguments":{"tool":"get_settings"}}}"#,
+            Some((rt.handle(), &router)),
+        )
+        .expect("tools/call response");
+
+        assert_eq!(resp["id"], 11);
+        assert_eq!(resp["result"]["isError"], false);
+        assert_eq!(resp["result"]["content"][0]["type"], "text");
+        assert_eq!(resp["result"]["content"][0]["text"], "ok");
+        assert!(resp["result"]["structuredContent"].is_object());
+        assert!(resp["result"]["structuredContent"].get("config").is_some());
+        assert_eq!(
+            resp["result"]["structuredContent"]["binary_version"],
+            env!("CARGO_PKG_VERSION")
+        );
     }
 
     #[test]

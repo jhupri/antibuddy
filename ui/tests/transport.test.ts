@@ -195,4 +195,62 @@ describe("sidecar transport helpers", () => {
       globalThis.fetch = origFetch;
     }
   });
+
+  it("routes callSidecarApi through ctx.mcpBridge.callTool when mcpBridge is set", async () => {
+    const calls: Array<{ toolName: string; args: Record<string, unknown> }> = [];
+    const origFetch = globalThis.fetch;
+    let fetchCalled = false;
+    globalThis.fetch = (async () => {
+      fetchCalled = true;
+      throw new Error("fetch should not be called when mcpBridge is set");
+    }) as typeof fetch;
+
+    try {
+      let nextResponse: unknown = { ok: true, value: 42 };
+      let shouldThrow = false;
+      const ctx = {
+        token: "",
+        conversationId: "conv-mcp-123456",
+        mcpBridge: {
+          callTool: async (toolName: string, args: Record<string, unknown>) => {
+            calls.push({ toolName, args });
+            if (shouldThrow) throw new Error("bridge disconnected");
+            return nextResponse;
+          },
+          destroy: () => {},
+        },
+      };
+      const pass = (raw: unknown) => raw;
+
+      const okRes = await callSidecarApi(ctx, "get_settings", { wake: true }, pass);
+      assert.equal(fetchCalled, false);
+      assert.equal(okRes.ok, true);
+      if (!okRes.ok) assert.fail("expected okRes.ok to be true");
+      assert.deepEqual(okRes.data, { ok: true, value: 42 });
+      assert.deepEqual(calls[0], {
+        toolName: "get_settings",
+        args: { wake: true, conversation_id: "conv-mcp-123456" },
+      });
+
+      nextResponse = { ok: false, error: "mcp rpc error" };
+      const errEnv = await callSidecarApi(ctx, "get_usage", { range: "7d" }, pass);
+      assert.equal(errEnv.ok, false);
+      if (errEnv.ok) assert.fail("expected errEnv.ok to be false");
+      assert.equal(errEnv.error, "mcp rpc error");
+      assert.equal(errEnv.status, undefined);
+      assert.deepEqual(calls[1], {
+        toolName: "get_usage",
+        args: { range: "7d" },
+      });
+
+      shouldThrow = true;
+      const thrownRes = await callSidecarApi(ctx, "get_settings", {}, pass);
+      assert.equal(thrownRes.ok, false);
+      if (thrownRes.ok) assert.fail("expected thrownRes.ok to be false");
+      assert.equal(thrownRes.networkError, true);
+      assert.match(thrownRes.error, /bridge disconnected/);
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  });
 });

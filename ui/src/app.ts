@@ -16,6 +16,7 @@ import {
 } from "./dom.ts";
 import { createFooterController } from "./footer.ts";
 import { createLifecycleController } from "./lifecycle.ts";
+import { connectMcpBridge, type McpBridge } from "./mcp_bridge.ts";
 import { createMonitorController } from "./monitor.ts";
 import { setLiveOllamaLocalNumCtxOverride } from "./pricing.ts";
 import { createProviderActions } from "./provider_actions.ts";
@@ -78,7 +79,8 @@ export function mountApp(options?: MountAppOptions): MountedApp | null {
   const root = options?.root === undefined ? document.getElementById("app") : options.root;
   if (!root) return null;
 
-  const sidecarCtx = detectSidecarContext(window.location.search, window.location.protocol);
+  let sidecarCtx = detectSidecarContext(window.location.search, window.location.protocol);
+  let mcpBridge: McpBridge | null = null;
   const isPluginHost = isPluginHostProtocol(window.location.protocol);
   const devDebug =
     options?.devDebug ?? (typeof __AGY_DEV_DEBUG__ !== "undefined" && __AGY_DEV_DEBUG__);
@@ -990,6 +992,8 @@ export function mountApp(options?: MountAppOptions): MountedApp | null {
     },
     onDestroy: () => {
       pendingHostRefresh = false;
+      mcpBridge?.destroy();
+      mcpBridge = null;
       usageLoader.destroy();
       upgradePoller.destroy();
       providerActions.clearTimers();
@@ -1040,6 +1044,28 @@ export function mountApp(options?: MountAppOptions): MountedApp | null {
     state.connected = false;
     state.standalone = true;
     renderAll();
+
+    if (typeof window !== "undefined" && window.parent !== window) {
+      void connectMcpBridge({
+        onThemeChange: (theme) => {
+          if (!lifecycle.isDestroyed()) {
+            themeCtrl.applyHostTheme(theme);
+          }
+        },
+      }).then((bridge) => {
+        if (!bridge) return;
+        if (lifecycle.isDestroyed()) {
+          bridge.destroy();
+          return;
+        }
+        mcpBridge = bridge;
+        sidecarCtx = { token: "", conversationId: null, mcpBridge: bridge };
+        state.connected = true;
+        state.standalone = false;
+        renderAll();
+        void refreshSettings(false);
+      });
+    }
   } else {
     state.connected = true;
     state.standalone = false;

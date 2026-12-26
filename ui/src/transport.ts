@@ -1,5 +1,6 @@
 import { formatCaughtError } from "./decoder_primitives.ts";
 import { DEV_DEBUG_TOOLS } from "./dev_debug/bridge.ts";
+import type { McpBridge } from "./mcp_bridge.ts";
 import type {
   ApiKeyPatch,
   SaveSettingsArgs,
@@ -10,6 +11,7 @@ import type {
 export type SidecarContext = {
   token: string;
   conversationId: string | null;
+  mcpBridge?: McpBridge | null;
 };
 
 export type AllowedSidecarTool =
@@ -186,12 +188,55 @@ export type SidecarApiOutcome<T> =
   | { ok: true; data: T }
   | { ok: false; error: string; status?: number; networkError?: boolean };
 
+function decodeSidecarResponse<T>(
+  toolName: string,
+  rawJson: unknown,
+  parser: (raw: unknown) => T | null,
+  status?: number,
+): SidecarApiOutcome<T> {
+  if (
+    rawJson &&
+    typeof rawJson === "object" &&
+    "ok" in rawJson &&
+    (rawJson as { ok?: unknown }).ok === false &&
+    "error" in rawJson &&
+    typeof (rawJson as { error?: unknown }).error === "string"
+  ) {
+    const errOutcome: SidecarApiOutcome<T> = {
+      ok: false,
+      error: (rawJson as { error: string }).error,
+    };
+    if (status !== undefined) errOutcome.status = status;
+    return errOutcome;
+  }
+
+  const parsed = parser(rawJson);
+  if (parsed === null) {
+    const errOutcome: SidecarApiOutcome<T> = {
+      ok: false,
+      error: `Unexpected response from ${toolName}.`,
+    };
+    if (status !== undefined) errOutcome.status = status;
+    return errOutcome;
+  }
+  return { ok: true, data: parsed };
+}
+
 async function postSidecarTool<T>(
   ctx: SidecarContext,
   toolName: string,
   bodyObj: Record<string, unknown>,
   parser: (raw: unknown) => T | null,
 ): Promise<SidecarApiOutcome<T>> {
+  if (ctx.mcpBridge) {
+    try {
+      const rawJson = await ctx.mcpBridge.callTool(toolName, bodyObj);
+      return decodeSidecarResponse(toolName, rawJson, parser);
+    } catch (err) {
+      return { ok: false, error: formatCaughtError(err), networkError: true };
+    }
+  }
+
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
   };
@@ -225,26 +270,7 @@ async function postSidecarTool<T>(
       return { ok: false, error: msg, status: resp.status };
     }
 
-    if (
-      rawJson &&
-      typeof rawJson === "object" &&
-      "ok" in rawJson &&
-      (rawJson as { ok?: unknown }).ok === false &&
-      "error" in rawJson &&
-      typeof (rawJson as { error?: unknown }).error === "string"
-    ) {
-      return {
-        ok: false,
-        error: (rawJson as { error: string }).error,
-        status: resp.status,
-      };
-    }
-
-    const parsed = parser(rawJson);
-    if (parsed === null) {
-      return { ok: false, error: `Unexpected response from ${toolName}.`, status: resp.status };
-    }
-    return { ok: true, data: parsed };
+    return decodeSidecarResponse(toolName, rawJson, parser, resp.status);
   } catch (err) {
     return { ok: false, error: formatCaughtError(err), networkError: true };
   }
