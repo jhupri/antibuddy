@@ -240,7 +240,7 @@ jobs:
           set -euo pipefail
           source plugin/scripts/run-companion.sh
           for target in darwin-arm64 darwin-x64 linux-x64 linux-arm64; do
-            archive="agy-companion-v${VERSION}-${target}.tar.gz"
+            archive="antibuddy-v${VERSION}-${target}.tar.gz"
             verify_sha256 "dist/release/${archive}" "dist/release/checksums.txt" "${archive}"
             extract_dir="$(mktemp -d)"
             extracted="$(extract_verified_binary "dist/release/${archive}" "${extract_dir}")"
@@ -258,16 +258,16 @@ jobs:
           import os, pathlib, zipfile
 
           version = os.environ["VERSION"]
-          zip_path = pathlib.Path("dist/release") / f"agy-companion-v{version}-win32-x64.zip"
+          zip_path = pathlib.Path("dist/release") / f"antibuddy-v{version}-win32-x64.zip"
           if not zip_path.is_file():
               raise SystemExit(f"Missing Windows archive: {zip_path}")
-          with zipfile.ZipFile(zip_path, "r") as zf:
+          with zipfile.ZipFile(zip_path) as zf:
               names = zf.namelist()
-              if names != ["agy-companion.exe"]:
-                  raise SystemExit(f"Unexpected win32-x64 zip entries: {names!r}")
-              payload = zf.read("agy-companion.exe")
+              if names != ["antibuddy.exe"]:
+                  raise SystemExit(f"Unexpected win32-x64 zip members: {names!r}")
+              payload = zf.read("antibuddy.exe")
               if not payload:
-                  raise SystemExit("win32-x64 zip payload agy-companion.exe is empty")
+                  raise SystemExit("win32-x64 zip payload antibuddy.exe is empty")
               print(f"Verified Windows archive {zip_path.name} ({len(payload)} bytes)")
           PY
 
@@ -299,9 +299,9 @@ jobs:
           }
 
           for target in darwin-arm64 darwin-x64 linux-x64 linux-arm64 win32-x64; do
-            exe="agy-companion"
+            exe="antibuddy"
             if [[ "${target}" == "win32-x64" ]]; then
-              exe="agy-companion.exe"
+              exe="antibuddy.exe"
             fi
             mkdir -p "dist/npm/platforms/${target}/bin"
             cp "dist/bin/binary-${target}/${exe}" "dist/npm/platforms/${target}/bin/${exe}"
@@ -311,10 +311,10 @@ jobs:
           done
 
           mkdir -p dist/npm/meta
-          cp -R packages/npm/agy-companion/. dist/npm/meta/
-          chmod 0755 dist/npm/meta/bin/agy-companion.js
+          cp -R packages/npm/antibuddy/. dist/npm/meta/
+          chmod 0755 dist/npm/meta/bin/antibuddy.js
           cp README.md LICENSE dist/npm/meta/
-          assert_pack_includes dist/npm/meta "LICENSE" "README.md" "bin/agy-companion.js"
+          assert_pack_includes dist/npm/meta "LICENSE" "README.md" "bin/antibuddy.js"
 
           # End-to-end smoke test installing packed linux-x64 + meta tarballs offline.
           smoke_dir="$(mktemp -d)"
@@ -323,11 +323,9 @@ jobs:
           meta_tgz="$(npm pack dist/npm/meta --pack-destination "${smoke_dir}" | tail -n 1)"
           npm --prefix "${smoke_dir}/app" install --no-audit --no-fund --omit=optional \
             "${smoke_dir}/${plat_tgz}" "${smoke_dir}/${meta_tgz}"
-          actual_ver="$("${smoke_dir}/app/node_modules/.bin/agy-companion" --version)"
-          actual_alias="$("${smoke_dir}/app/node_modules/.bin/agyc" --version)"
-          test "${actual_ver}" = "agy-companion ${VERSION}"
-          test "${actual_alias}" = "agy-companion ${VERSION}"
-          echo "Verified npm install smoke test: ${actual_ver} (agyc: ${actual_alias})"
+          actual_ver="$("${smoke_dir}/app/node_modules/.bin/antibuddy" --version)"
+          test "${actual_ver}" = "antibuddy ${VERSION}"
+          echo "Verified npm install smoke test: ${actual_ver}"
           rm -rf "${smoke_dir}"
 
       - name: Verify Python wheels (twine check + local linux-x64 venv install smoke test)
@@ -344,9 +342,9 @@ jobs:
           venv_dir="$(mktemp -d)"
           python -m venv "${venv_dir}"
           "${venv_dir}/bin/pip" install --quiet --no-deps dist/wheels/*linux*x86_64*.whl
-          actual_ver="$("${venv_dir}/bin/agy-companion" --version)"
-          test "${actual_ver}" = "agy-companion ${VERSION}"
-          "${venv_dir}/bin/python" -c "import agy_companion; p = agy_companion.find_binary(); assert p and p.is_file(), p; print('find_binary:', p)"
+          actual_ver="$("${venv_dir}/bin/antibuddy" --version)"
+          test "${actual_ver}" = "antibuddy ${VERSION}"
+          "${venv_dir}/bin/python" -c "import antibuddy; p = antibuddy.find_binary(); assert p and p.is_file(), p; print('find_binary:', p)"
           echo "Verified PyPI wheel smoke test: ${actual_ver}"
           rm -rf "${venv_dir}"
 
@@ -430,7 +428,7 @@ jobs:
           fi
 
   publish-npm-platform:
-    name: Publish @agy-companion/${{ matrix.npm_target }} to npm
+    name: Publish @antibuddy/${{ matrix.npm_target }} to npm
     needs: [verify, package-verify, github-release]
     if: success() && needs.verify.outputs.publish == 'true' && !contains(needs.verify.outputs.version, '-')
     strategy:
@@ -474,7 +472,7 @@ jobs:
           name: binary-${{ matrix.npm_target }}
           path: dist/bin/${{ matrix.npm_target }}
 
-      - name: Stage @agy-companion/${{ matrix.npm_target }}
+      - name: Stage @antibuddy/${{ matrix.npm_target }}
         shell: bash
         run: |
           python3 -B scripts/npm_publish.py stage-platform \
@@ -482,7 +480,7 @@ jobs:
             --bin-dir "dist/bin/${{ matrix.npm_target }}" \
             --out-dir dist/npm/platforms
 
-      - name: Publish @agy-companion/${{ matrix.npm_target }} to npm
+      - name: Publish @antibuddy/${{ matrix.npm_target }} to npm
         shell: bash
         env:
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
@@ -493,7 +491,7 @@ jobs:
             --version "${{ needs.verify.outputs.version }}"
 
   publish-npm-meta:
-    name: Publish agy-companion meta-package to npm
+    name: Publish antibuddy meta-package to npm
     needs: [verify, package-verify, github-release, publish-npm-platform]
     if: success() && needs.verify.outputs.publish == 'true' && !contains(needs.verify.outputs.version, '-')
     runs-on: ubuntu-latest
@@ -522,11 +520,11 @@ jobs:
         shell: bash
         run: python3 -B scripts/npm_publish.py check-npm-version --min 11.5.1
 
-      - name: Stage agy-companion meta-package
+      - name: Stage antibuddy meta-package
         shell: bash
         run: python3 -B scripts/npm_publish.py stage-meta --out-dir dist/npm/meta
 
-      - name: Publish agy-companion meta-package to npm
+      - name: Publish antibuddy meta-package to npm
         shell: bash
         env:
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
