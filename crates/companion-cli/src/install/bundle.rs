@@ -294,6 +294,9 @@ pub(crate) fn write_staged_plugin_dir(
     plugins_root: &Path,
     stable_bin: &Path,
 ) -> Result<(PathBuf, TempPathGuard), CliError> {
+    #[cfg(not(windows))]
+    let _ = stable_bin;
+
     let stage_dir = plugins_root.join(format!(".{PLUGIN_DIR_NAME}.stage.{}", unique_temp_suffix()));
     fs::create_dir(&stage_dir)?;
     let guard = TempPathGuard::dir(stage_dir.clone());
