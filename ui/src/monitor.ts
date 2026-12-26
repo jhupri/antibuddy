@@ -444,10 +444,155 @@ export function buildLiveCard(
   addLeg("seg-out", `${formatCompactTokens(latestOutput)} output`);
   frag.append(legend);
 
+  const activeModelRow =
+    byModel.find(
+      (m) =>
+        m.provider === activeProvider && m.source === activeSource && m.model === activeModelId,
+    ) ?? topModel;
+  frag.append(buildActiveModelDonut(activeModelLabel, latest, activeModelRow, usage));
+
   if (recentCalls.length > 0) {
     frag.append(buildCallStrip(recentCalls, byModel, presets, tooltip));
   }
   return frag;
+}
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+const DONUT_RADIUS = 46;
+const DONUT_CIRCUMFERENCE = 2 * Math.PI * DONUT_RADIUS;
+
+function svgEl(tag: string, attrs: Record<string, string>): SVGElement {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    node.setAttribute(k, v);
+  }
+  return node;
+}
+
+function formatExactTokenCount(raw: number): string {
+  const n = Math.max(0, Math.round(Number.isFinite(raw) ? raw : 0));
+  return n.toLocaleString("en-US");
+}
+
+function buildActiveModelDonut(
+  modelLabel: string,
+  latest: RecentCallSnapshot | null,
+  activeModelRow: ModelSessionStats | null,
+  usage: NonNullable<StatsSnapshot["usage"]>,
+): HTMLElement {
+  const input = latest
+    ? safeNonNeg(latest.input_tokens)
+    : safeNonNeg(activeModelRow ? activeModelRow.input_tokens : usage.prompt_tokens);
+  const cached = Math.min(
+    input,
+    latest
+      ? safeNonNeg(latest.cached_tokens)
+      : safeNonNeg(activeModelRow ? activeModelRow.cached_tokens : usage.cached_tokens),
+  );
+  const newInput = Math.max(0, input - cached);
+  const output = latest
+    ? safeNonNeg(latest.output_tokens)
+    : safeNonNeg(activeModelRow ? activeModelRow.output_tokens : usage.output_tokens);
+  const thinking = latest
+    ? safeNonNeg(latest.reasoning_tokens)
+    : safeNonNeg(activeModelRow ? activeModelRow.reasoning_tokens : usage.reasoning_tokens);
+
+  const cacheHitPct = input > 0 ? Math.round((cached / input) * 100) : 0;
+  const total = cached + newInput + output + thinking;
+
+  const card = el("div", "mon-donut-card");
+  card.setAttribute("data-active-model-donut", "true");
+
+  const hdr = el("div", "mon-donut-hdr");
+  const titleWrap = el("div", "mon-donut-title-wrap");
+  titleWrap.append(
+    el("span", "mon-donut-kicker", "Active model cache"),
+    el("span", "mon-donut-model", modelLabel),
+  );
+  const badgeTone = cacheHitPct >= 50 ? "ok" : cacheHitPct >= 20 ? "warn" : "";
+  const hitBadge = el(
+    "span",
+    badgeTone ? `mon-cache-badge ${badgeTone} num` : "mon-cache-badge num",
+    `Cache Hit ${cacheHitPct}%`,
+  );
+  hdr.append(titleWrap, hitBadge);
+  card.append(hdr);
+
+  const body = el("div", "mon-donut-body");
+  const svgWrap = el("div", "mon-donut-wrap");
+  const svg = svgEl("svg", {
+    viewBox: "0 0 120 120",
+    class: "mon-donut-svg",
+    role: "img",
+    "aria-label": `${modelLabel} token distribution, ${cacheHitPct}% cache hit`,
+  });
+
+  svg.append(
+    svgEl("circle", {
+      cx: "60",
+      cy: "60",
+      r: String(DONUT_RADIUS),
+      fill: "none",
+      class: "mon-donut-track",
+      "stroke-width": "14",
+    }),
+  );
+
+  const segments: Array<{ key: string; value: number; cls: string }> = [
+    { key: "cached", value: cached, cls: "mon-donut-seg seg-cache" },
+    { key: "new", value: newInput, cls: "mon-donut-seg seg-new" },
+    { key: "out", value: output, cls: "mon-donut-seg seg-out" },
+    { key: "think", value: thinking, cls: "mon-donut-seg seg-think" },
+  ];
+
+  if (total > 0) {
+    let offset = 0;
+    for (const seg of segments) {
+      if (seg.value <= 0) continue;
+      const segLen = (seg.value / total) * DONUT_CIRCUMFERENCE;
+      svg.append(
+        svgEl("circle", {
+          cx: "60",
+          cy: "60",
+          r: String(DONUT_RADIUS),
+          fill: "none",
+          class: seg.cls,
+          "data-donut-seg": seg.key,
+          "stroke-width": "14",
+          "stroke-linecap": "butt",
+          "stroke-dasharray": `${segLen.toFixed(2)} ${DONUT_CIRCUMFERENCE.toFixed(2)}`,
+          "stroke-dashoffset": `${(-offset).toFixed(2)}`,
+          transform: "rotate(-90 60 60)",
+        }),
+      );
+      offset += segLen;
+    }
+  }
+
+  const center = el("div", "mon-donut-center");
+  center.append(
+    el("span", "mon-donut-pct num", `${cacheHitPct}%`),
+    el("span", "mon-donut-sub", "hit"),
+  );
+  svgWrap.append(svg, center);
+
+  const statsList = el("div", "mon-donut-stats");
+  const addStat = (cls: string, label: string, value: number, metricKey: string): void => {
+    const row = el("div", "mon-donut-stat");
+    row.setAttribute("data-donut-metric", metricKey);
+    const left = el("span", "mon-donut-stat-lbl");
+    left.append(el("span", `ldot ${cls}`), el("span", null, label));
+    row.append(left, el("span", "mon-donut-stat-val num", formatExactTokenCount(value)));
+    statsList.append(row);
+  };
+  addStat("seg-cache", "Cached In", cached, "cached-in");
+  addStat("seg-new", "New Input", newInput, "new-input");
+  addStat("seg-out", "Output", output, "output");
+  addStat("seg-think", "Thinking", thinking, "thinking");
+
+  body.append(svgWrap, statsList);
+  card.append(body);
+  return card;
 }
 
 /** Call health dot strip (chronological oldest -> newest; cold_start vs cache_break). */

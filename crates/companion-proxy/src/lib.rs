@@ -26,8 +26,9 @@ use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant};
 
 use companion_core::{
-    ApiKey, AuthStore, CloudCodeUpstream, Config, CoreError, DEFAULT_CLOUDCODE_UPSTREAM_URL,
-    DEFAULT_CODEX_BASE_URL, DEFAULT_CODEX_MODEL, DEFAULT_GEMINI_MODEL, DEFAULT_OLLAMA_BASE_URL,
+    ApiKey, AuthStore, CloudCodeUpstream, Config, CoreError, CustomAuthStore, CustomProviderConfig,
+    CustomProviderDialect, DEFAULT_CLOUDCODE_UPSTREAM_URL, DEFAULT_CODEX_BASE_URL,
+    DEFAULT_CODEX_MODEL, DEFAULT_GEMINI_MODEL, DEFAULT_OLLAMA_BASE_URL,
     DEFAULT_OLLAMA_LOCAL_BASE_URL, DEFAULT_OLLAMA_MODEL, DEFAULT_OPENROUTER_BASE_URL,
     DEFAULT_TIMEOUT_SECS, FileAuthStore, FsError, LocalOllamaModelInfo, MemoryAuthStore,
     OllamaCredentials, OpenRouterCredentials, OpenRouterModelPriceRecord, UpstreamModelCatalog,
@@ -36,9 +37,9 @@ use companion_core::{
 };
 use companion_providers::{
     CodexAuth, CodexAuthManager, CodexAuthOptions, CodexProvider, CodexQuotaPublisher,
-    GeminiProvider, LocalOllamaCatalogCache, OllamaProvider, OpenCodeGoProvider,
-    OpenRouterCatalogPriceObserver, OpenRouterProvider, ProviderAdapter, ProviderError,
-    UsageCostObserver,
+    CustomAnthropicProvider, CustomOpenAiProvider, GeminiProvider, LocalOllamaCatalogCache,
+    OllamaProvider, OpenCodeGoProvider, OpenRouterCatalogPriceObserver, OpenRouterProvider,
+    ProviderAdapter, ProviderError, UsageCostObserver,
 };
 use thiserror::Error;
 use tokio::net::TcpListener;
@@ -96,6 +97,11 @@ impl From<FsError> for ProxyError {
 }
 
 #[derive(Clone)]
+pub(crate) struct ActiveCustomProvider {
+    pub(crate) adapter: Arc<dyn ProviderAdapter>,
+}
+
+#[derive(Clone)]
 pub(crate) struct ActiveProvider {
     pub(crate) provider: Arc<dyn ProviderAdapter>,
     pub(crate) codex_provider: Option<Arc<dyn ProviderAdapter>>,
@@ -134,6 +140,8 @@ pub(crate) struct ActiveProvider {
     pub(crate) opencode_go_base_url: String,
     pub(crate) opencode_go_timeout_secs: u64,
     pub(crate) opencode_go_enabled_models: Vec<String>,
+    pub(crate) custom_providers: HashMap<String, ActiveCustomProvider>,
+    pub(crate) custom_provider_configs: Vec<CustomProviderConfig>,
 }
 
 enum ProviderSource {
@@ -325,6 +333,8 @@ impl ProxyState {
                     opencode_go_base_url: String::new(),
                     opencode_go_timeout_secs: DEFAULT_TIMEOUT_SECS,
                     opencode_go_enabled_models: Vec::new(),
+                    custom_providers: HashMap::new(),
+                    custom_provider_configs: Vec::new(),
                 })),
                 stats: Arc::new(ProxyStats::new()),
                 usage_sink,
@@ -843,6 +853,29 @@ pub(crate) fn build_active_provider(
             Arc::clone(wake_detector),
         )?),
     };
+    let custom_auth_store = auth_store
+        .and_then(|store| store.auth_dir())
+        .and_then(|dir| CustomAuthStore::new(dir.to_path_buf()).ok());
+    let mut custom_providers = HashMap::with_capacity(config.providers.custom.len());
+    for custom_cfg in &config.providers.custom {
+        let creds = custom_auth_store
+            .as_ref()
+            .and_then(|store| store.load(&custom_cfg.id).ok().flatten());
+        let api_key = creds.map(|c| c.api_key);
+        let adapter: Arc<dyn ProviderAdapter> = match custom_cfg.dialect {
+            CustomProviderDialect::OpenAi => Arc::new(CustomOpenAiProvider::from_config(
+                custom_cfg,
+                api_key,
+                Arc::clone(wake_detector),
+            )?),
+            CustomProviderDialect::Anthropic => Arc::new(CustomAnthropicProvider::from_config(
+                custom_cfg,
+                api_key,
+                Arc::clone(wake_detector),
+            )?),
+        };
+        custom_providers.insert(custom_cfg.id.clone(), ActiveCustomProvider { adapter });
+    }
     let has_configured_api_key = provider.api_key_hint().is_some();
     Ok(ActiveProvider {
         provider: Arc::new(provider),
@@ -882,6 +915,8 @@ pub(crate) fn build_active_provider(
         opencode_go_base_url: opencode_go_cfg.base_url.clone(),
         opencode_go_timeout_secs: opencode_go_cfg.timeout_secs,
         opencode_go_enabled_models: opencode_go_cfg.enabled_models.clone(),
+        custom_providers,
+        custom_provider_configs: config.providers.custom.clone(),
     })
 }
 

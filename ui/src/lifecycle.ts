@@ -78,12 +78,17 @@ export function dispatchHostMessage(data: unknown, handlers: HostMessageHandlers
     for (const [key, value] of Object.entries(vars)) {
       if (key.startsWith("--") && typeof value === "string") {
         sanitizedVars[key] = value;
-        handlers.applyCssVar(key, value);
       }
     }
     const theme = inferThemeFromCssVars(sanitizedVars);
+    // Dark-only UI: ignore light-mode CSS variable overrides and map any host theme to "dark".
+    if (theme !== "light") {
+      for (const [key, value] of Object.entries(sanitizedVars)) {
+        handlers.applyCssVar(key, value);
+      }
+    }
     if (theme) {
-      handlers.onHostTheme(theme);
+      handlers.onHostTheme("dark");
     }
   } else if (msg.type === "antibuddy-refresh") {
     handlers.onHostRefresh();

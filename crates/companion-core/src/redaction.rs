@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::config::{
-    CloudCodeConfig, DEFAULT_CODEX_BASE_URL, DEFAULT_OLLAMA_BASE_URL, DEFAULT_OPENROUTER_BASE_URL,
-    DEFAULT_TIMEOUT_SECS, ProxyConfig,
+    CloudCodeConfig, CustomProviderDialect, DEFAULT_CODEX_BASE_URL, DEFAULT_OLLAMA_BASE_URL,
+    DEFAULT_OPENROUTER_BASE_URL, DEFAULT_TIMEOUT_SECS, ProxyConfig,
 };
 use crate::models::{
     DEFAULT_CODEX_MODEL, DEFAULT_OLLAMA_LOCAL_BASE_URL, DEFAULT_OLLAMA_MODEL,
@@ -159,6 +159,20 @@ impl RedactedOllamaLocalConfig {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RedactedCustomProviderConfig {
+    pub id: String,
+    pub name: String,
+    pub dialect: CustomProviderDialect,
+    pub base_url: String,
+    #[serde(default)]
+    pub enabled_models: Vec<String>,
+    pub timeout_secs: u64,
+    pub api_key_configured: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub api_key_hint: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RedactedProvidersConfig {
     pub gemini: RedactedGeminiConfig,
     #[serde(default)]
@@ -171,6 +185,8 @@ pub struct RedactedProvidersConfig {
     pub openrouter: RedactedOpenRouterConfig,
     #[serde(default)]
     pub opencode_go: RedactedOpenCodeGoConfig,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub custom: Vec<RedactedCustomProviderConfig>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

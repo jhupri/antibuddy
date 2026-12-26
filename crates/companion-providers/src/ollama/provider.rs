@@ -11,7 +11,7 @@ use companion_core::{
     RoutingEffort, WakeDetector, find_curated_ollama_model, is_ollama_model,
     is_placeholder_api_key, is_printable_ascii_with_space, parse_routing_slug,
     resolve_ollama_upstream_model, validate_ollama_local_model_id, validate_ollama_local_num_ctx,
-    validate_ollama_model_syntax, validate_upstream_url, validate_url_path,
+    validate_ollama_model, validate_ollama_model_syntax, validate_upstream_url, validate_url_path,
 };
 use futures_util::StreamExt;
 use http::header::{self, HeaderValue};
@@ -264,7 +264,7 @@ impl OllamaProvider {
         wake_detector: Arc<WakeDetector>,
     ) -> Result<Self, ProviderError> {
         let auth = OllamaAuthSource::from_static_creds(creds)?;
-        let default_model = if is_ollama_model(&config.default_model) {
+        let default_model = if validate_ollama_model(&config.default_model).is_ok() {
             config.default_model.clone()
         } else {
             DEFAULT_OLLAMA_MODEL.to_string()
@@ -284,7 +284,7 @@ impl OllamaProvider {
         timeout: Duration,
     ) -> Result<Self, ProviderError> {
         let auth = OllamaAuthSource::from_static_creds(creds)?;
-        let default_model = if is_ollama_model(&config.default_model) {
+        let default_model = if validate_ollama_model(&config.default_model).is_ok() {
             config.default_model.clone()
         } else {
             DEFAULT_OLLAMA_MODEL.to_string()
@@ -314,7 +314,7 @@ impl OllamaProvider {
         auth_store: Arc<dyn AuthStore>,
         timeout: Duration,
     ) -> Result<Self, ProviderError> {
-        let default_model = if is_ollama_model(&config.default_model) {
+        let default_model = if validate_ollama_model(&config.default_model).is_ok() {
             config.default_model.clone()
         } else {
             DEFAULT_OLLAMA_MODEL.to_string()

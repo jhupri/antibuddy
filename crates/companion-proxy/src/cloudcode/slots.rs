@@ -64,6 +64,11 @@ const GEMINI_HELIUM_SLOT_TABLE: &[(&str, u32)] = &[
 const OLLAMA_OFF_ENUM_START: u32 = 1100;
 const OLLAMA_OFF_ENUM_END: u32 = 1199;
 const OLLAMA_OFF_ENUM_SPAN: u32 = OLLAMA_OFF_ENUM_END - OLLAMA_OFF_ENUM_START + 1;
+
+// Disjoint Custom Provider placeholder enum band (MODEL_PLACEHOLDER_M1200..=M1299, 100 slots).
+pub(super) const CUSTOM_ENUM_START: u32 = 1200;
+const CUSTOM_ENUM_END: u32 = 1299;
+const CUSTOM_ENUM_SPAN: u32 = CUSTOM_ENUM_END - CUSTOM_ENUM_START + 1;
 const OLLAMA_OFF_SLOT_TABLE: &[(&str, u32)] = &[
     ("kimi-k3.1-pro-off", 0),
     ("deepseek-v4.1-flash-off", 1),
@@ -512,6 +517,42 @@ pub(super) fn assign_ollama_local_placeholder_enums(
     assigned
 }
 
+pub(super) fn assign_custom_placeholder_enums(
+    custom_slugs: &[String],
+    used_enums: &HashSet<String>,
+) -> HashMap<String, String> {
+    let mut remaining_slots = (CUSTOM_ENUM_START..=CUSTOM_ENUM_END)
+        .filter(|n| !used_enums.contains(&format!("MODEL_PLACEHOLDER_M{n}")))
+        .count();
+    let mut unique_slugs: Vec<String> = custom_slugs.to_vec();
+    unique_slugs.sort();
+    unique_slugs.dedup();
+    let mut admitted_slugs: Vec<String> = Vec::with_capacity(unique_slugs.len());
+    for slug in unique_slugs {
+        if remaining_slots == 0 {
+            tracing::warn!(
+                slug = %slug,
+                "Custom provider picker slot band is full; model not shown"
+            );
+            break;
+        }
+        remaining_slots -= 1;
+        admitted_slugs.push(slug);
+    }
+
+    let mut used = used_enums.clone();
+    let mut assigned = HashMap::with_capacity(admitted_slugs.len());
+    for slug in admitted_slugs {
+        let preferred = (fnv1a_64(slug.as_bytes()) % u64::from(CUSTOM_ENUM_SPAN)) as u32;
+        if let Some(slot) =
+            claim_range_slot(CUSTOM_ENUM_START, CUSTOM_ENUM_SPAN, preferred, &mut used)
+        {
+            assigned.insert(slug, slot);
+        }
+    }
+    assigned
+}
+
 pub(super) fn codex_model_sort_key(model_id: &str) -> (usize, &str) {
     let tier = CURATED_CODEX_MODELS
         .iter()
@@ -758,7 +799,7 @@ pub(super) fn select_all_provider_models_for_available_slots(
         if !norm.is_empty()
             && !is_supported_gemini_model(&norm)
             && !is_codex_model(&norm)
-            && is_ollama_model(&norm)
+            && companion_core::validate_ollama_model(&norm).is_ok()
             && seen_ollama.insert(norm.as_ref().to_string())
         {
             ollama_candidates.push(norm.into_owned());
@@ -925,7 +966,9 @@ pub(super) fn assign_deterministic_placeholder_enums(
         if is_gemini_helium_model(raw_id) {
             continue;
         }
-        if is_ollama_model(raw_id) {
+        if is_ollama_model(raw_id)
+            || (!is_supported_gemini_model(raw_id) && !is_codex_model(raw_id))
+        {
             let variants = ollama_variants_for_model(raw_id);
             if variants.is_empty() {
                 needed.insert(raw_id.clone());
@@ -962,7 +1005,9 @@ pub(super) fn assign_deterministic_placeholder_enums(
         .collect();
     remaining_models.sort();
     for raw_id in remaining_models {
-        let keys: Vec<String> = if is_ollama_model(raw_id) {
+        let keys: Vec<String> = if is_ollama_model(raw_id)
+            || (!is_supported_gemini_model(raw_id) && !is_codex_model(raw_id))
+        {
             let variants = ollama_variants_for_model(raw_id);
             if variants.is_empty() {
                 vec![raw_id.clone()]

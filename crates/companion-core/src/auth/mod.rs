@@ -16,8 +16,13 @@ use crate::fs_safe::{
 use crate::redaction::mask_account_id;
 use crate::validation::{ApiKey, is_placeholder_api_key, is_printable_ascii_with_space};
 
+mod custom;
 mod openrouter;
 
+pub use custom::{
+    CUSTOM_AUTH_DIR_NAME, CUSTOM_CREDENTIALS_SCHEMA_VERSION, CustomAuthStore, CustomCredentials,
+    MAX_CUSTOM_API_KEY_BYTES, custom_auth_path, validate_custom_api_key,
+};
 pub use openrouter::{
     MAX_OPENROUTER_API_KEY_BYTES, OPENROUTER_AUTH_FILENAME, OPENROUTER_CREDENTIALS_SCHEMA_VERSION,
     OpenRouterCredentials, openrouter_auth_path, validate_openrouter_api_key,

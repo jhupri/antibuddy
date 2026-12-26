@@ -524,6 +524,8 @@ export function createOllamaLocalSettingsCard(
   const emptyCatalogNote = el("div", "status-line");
   emptyCatalogNote.hidden = true;
 
+  let currentEnabledSet: ReadonlySet<string> = new Set();
+
   const chipStripCtrl = createModelChipStrip({
     ariaLabel: "Enabled Ollama Local models",
     tooltip,
@@ -533,6 +535,12 @@ export function createOllamaLocalSettingsCard(
     headerRightExtras: [catalogSyncBtn],
     belowChipsSlot: [toggleModelsRow, emptyCatalogNote],
     onToggleModel: (id) => actions.onToggleModel(id),
+    onAddCustomModel: (id) => {
+      if (!currentEnabledSet.has(id)) {
+        actions.onToggleModel(id);
+      }
+    },
+    customModelPlaceholder: "Add custom model ID (e.g. qwen3:8b)",
     onRestoreDefaultModels: () => actions.onRestoreDefaultModels(),
   });
   chipStripCtrl.root.hidden = true;
@@ -826,6 +834,7 @@ export function createOllamaLocalSettingsCard(
 
     const enabledList = cfg.enabled_models;
     const enabledSet = new Set(enabledList);
+    currentEnabledSet = enabledSet;
     const discoveredIds = new Set(discovered.map((m) => m.id));
     const missingEnabledIds = enabledList.filter((id) => !discoveredIds.has(id));
 

@@ -1616,3 +1616,44 @@ fn file_and_memory_auth_store_openrouter_roundtrip_0600_and_symlink_guards() {
         "sk-or-v1-seeded-1234"
     );
 }
+
+#[test]
+fn custom_auth_store_persists_redacts_lists_and_clears() {
+    use super::{CustomAuthStore, CustomCredentials, custom_auth_path};
+
+    let tmp = tempfile::tempdir().unwrap();
+    let auth_dir = tmp.path().join("auth");
+    let path = custom_auth_path(&auth_dir, "my-vllm").unwrap();
+    assert_eq!(path, auth_dir.join("custom").join("my-vllm.json"));
+    assert!(custom_auth_path(&auth_dir, "Bad_ID").is_err());
+
+    let store = CustomAuthStore::new(auth_dir.clone()).unwrap();
+    assert_eq!(store.load("my-vllm").unwrap(), None);
+    assert!(store.list_ids().unwrap().is_empty());
+
+    let creds = CustomCredentials::parse("sk-custom-secret-key-9876").unwrap();
+    let dbg = format!("{creds:?}");
+    assert!(!dbg.contains("sk-custom-secret-key-9876"));
+    assert!(dbg.contains("[REDACTED]"));
+
+    store.save("my-vllm", &creds).unwrap();
+    assert_eq!(store.load("my-vllm").unwrap(), Some(creds));
+    assert_eq!(store.list_ids().unwrap(), vec!["my-vllm".to_string()]);
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let dir_mode = fs::metadata(store.custom_dir())
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777;
+        let file_mode = fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(dir_mode, 0o700);
+        assert_eq!(file_mode, 0o600);
+    }
+
+    store.clear("my-vllm").unwrap();
+    assert_eq!(store.load("my-vllm").unwrap(), None);
+    assert!(store.list_ids().unwrap().is_empty());
+}

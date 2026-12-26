@@ -1489,4 +1489,123 @@ describe("Monitor cache-write cost split (main thread vs sub-agent)", () => {
     const widthSum = segs.reduce((acc, s) => acc + Number.parseFloat(s.style.width || "0"), 0);
     assert.ok(Math.abs(widthSum - 100) <= 0.2, `expected segments to fill 100%, got ${widthSum}`);
   });
+
+  it("renders M3 Expressive SVG Donut Chart with Cached In, New Input, Output, Thinking, and Cache Hit % for active model", () => {
+    const active = loadActiveSnapshot();
+    const state = makeState({
+      snapshot: {
+        ...active,
+        stats: {
+          ...active.stats,
+          proxy_rss_bytes: null,
+          max_context_tokens: null,
+          usage: {
+            requests: 1,
+            prompt_tokens: 10_000,
+            cached_tokens: 7_500,
+            output_tokens: 1_200,
+            reasoning_tokens: 800,
+            cache_hit_ratio: 0.75,
+          },
+          recent_calls: [
+            {
+              timestamp_ms: Date.now(),
+              provider: "gemini",
+              source: "byok",
+              model: "gemini-2.5-pro",
+              input_tokens: 10_000,
+              cached_tokens: 7_500,
+              output_tokens: 1_200,
+              reasoning_tokens: 800,
+              latency_ms: 420,
+              cold_start: false,
+              cache_break: false,
+            },
+          ],
+          by_model: [
+            {
+              provider: "gemini",
+              source: "byok",
+              model: "gemini-2.5-pro",
+              requests: 1,
+              input_tokens: 10_000,
+              cached_tokens: 7_500,
+              output_tokens: 1_200,
+              reasoning_tokens: 800,
+              total_latency_ms: 420,
+            },
+          ],
+        },
+      },
+    });
+    const host = env.document.createElement("div");
+    host.append(buildMonitorView(state) as unknown as FakeElement);
+
+    const donutCard = host.querySelector('[data-active-model-donut="true"]');
+    assert.ok(donutCard !== null, "Expected active model SVG donut card");
+    const svg = donutCard.querySelector("svg.mon-donut-svg");
+    assert.ok(svg !== null, "Expected SVG element inside donut card");
+    assert.equal(donutCard.querySelectorAll("circle[data-donut-seg]").length, 4);
+    assert.equal(donutCard.querySelector(".mon-cache-badge")?.textContent, "Cache Hit 75%");
+    assert.equal(donutCard.querySelector(".mon-donut-pct")?.textContent, "75%");
+    assert.equal(
+      donutCard.querySelector('[data-donut-metric="cached-in"] .mon-donut-stat-val')?.textContent,
+      "7,500",
+    );
+    assert.equal(
+      donutCard.querySelector('[data-donut-metric="new-input"] .mon-donut-stat-val')?.textContent,
+      "2,500",
+    );
+    assert.equal(
+      donutCard.querySelector('[data-donut-metric="output"] .mon-donut-stat-val')?.textContent,
+      "1,200",
+    );
+    assert.equal(
+      donutCard.querySelector('[data-donut-metric="thinking"] .mon-donut-stat-val')?.textContent,
+      "800",
+    );
+
+    // Fallback to by_model when recent_calls is empty
+    const fallbackState = makeState({
+      snapshot: {
+        ...active,
+        stats: {
+          ...active.stats,
+          proxy_rss_bytes: null,
+          max_context_tokens: null,
+          usage: {
+            requests: 2,
+            prompt_tokens: 4_000,
+            cached_tokens: 2_000,
+            output_tokens: 500,
+            reasoning_tokens: 100,
+            cache_hit_ratio: 0.5,
+          },
+          recent_calls: [],
+          by_model: [
+            {
+              provider: "openrouter",
+              source: "byok",
+              model: "deepseek/deepseek-r1",
+              requests: 2,
+              input_tokens: 4_000,
+              cached_tokens: 2_000,
+              output_tokens: 500,
+              reasoning_tokens: 100,
+              total_latency_ms: 900,
+            },
+          ],
+        },
+      },
+    });
+    const host2 = env.document.createElement("div");
+    host2.append(buildMonitorView(fallbackState) as unknown as FakeElement);
+    const updatedCard = host2.querySelector('[data-active-model-donut="true"]');
+    assert.ok(updatedCard !== null);
+    assert.equal(updatedCard.querySelector(".mon-cache-badge")?.textContent, "Cache Hit 50%");
+    assert.equal(
+      updatedCard.querySelector('[data-donut-metric="cached-in"] .mon-donut-stat-val')?.textContent,
+      "2,000",
+    );
+  });
 });

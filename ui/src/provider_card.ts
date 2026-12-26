@@ -340,6 +340,8 @@ export interface ModelChipStripConfig {
   footerSlot?: HTMLElement | ReadonlyArray<HTMLElement>;
   onToggleModel: (modelId: string) => void;
   onRestoreDefaultModels: () => void;
+  onAddCustomModel?: (modelId: string) => void;
+  customModelPlaceholder?: string;
 }
 
 export interface ModelChipStripUpdate {
@@ -404,6 +406,39 @@ export function createModelChipStrip(config: ModelChipStripConfig): ModelChipStr
   restoreDefaultsBtn.addEventListener("click", () => config.onRestoreDefaultModels());
   zeroModelsBox.append(restoreDefaultsBtn);
   modSec.append(zeroModelsBox);
+
+  let customModelInput: HTMLInputElement | null = null;
+  let customModelAddBtn: HTMLButtonElement | null = null;
+  if (config.onAddCustomModel) {
+    const onAdd = config.onAddCustomModel;
+    const adderRow = el("div", "custom-model-adder");
+    const inp = el("input", "inp custom-model-input") as HTMLInputElement;
+    inp.type = "text";
+    inp.placeholder = config.customModelPlaceholder ?? "Add custom model ID (e.g. org/model)";
+    inp.setAttribute("aria-label", "Add custom model ID");
+    inp.autocomplete = "off";
+    inp.spellcheck = false;
+    const addBtn = el("button", "btn btn-sm custom-model-add-btn", "+ Add");
+    addBtn.type = "button";
+
+    const submit = (): void => {
+      const trimmed = inp.value.trim();
+      if (!trimmed) return;
+      onAdd(trimmed);
+      inp.value = "";
+    };
+    addBtn.addEventListener("click", submit);
+    inp.addEventListener("keydown", (e: KeyboardEvent) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        submit();
+      }
+    });
+    adderRow.append(inp, addBtn);
+    modSec.append(adderRow);
+    customModelInput = inp;
+    customModelAddBtn = addBtn;
+  }
 
   let modelFeedbackEl: HTMLElement | null = null;
   if (config.feedbackPlacement === "count") {
@@ -551,6 +586,11 @@ export function createModelChipStrip(config: ModelChipStripConfig): ModelChipStr
 
     zeroModelsBox.hidden = next.zeroNoticeHidden ?? enabledCount > 0;
     restoreDefaultsBtn.disabled = !next.canCall || next.writeBusy;
+    if (customModelInput && customModelAddBtn) {
+      const disabled = !next.canCall || next.writeBusy;
+      customModelInput.disabled = disabled;
+      customModelAddBtn.disabled = disabled;
+    }
   };
 
   return {

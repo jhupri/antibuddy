@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
@@ -15,9 +16,9 @@ use companion_core::openrouter_quota::OpenRouterQuotaStore;
 use companion_core::protocol::PROTOCOL_VERSION;
 use companion_core::{
     AuthStore, CloudCodeStatus, CodexCredentials, CodexRateLimitsSnapshot, Config, CoreError,
-    FileAuthStore, GeminiCredentials, HostPlatform, OllamaCredentials, OpenRouterCredentials,
-    ProxyHealthSummary, SecretString, StatsSnapshot, curated_codex_model_presets,
-    curated_model_presets, curated_ollama_model_presets,
+    CustomAuthStore, CustomCredentials, FileAuthStore, GeminiCredentials, HostPlatform,
+    OllamaCredentials, OpenRouterCredentials, ProxyHealthSummary, SecretString, StatsSnapshot,
+    curated_codex_model_presets, curated_model_presets, curated_ollama_model_presets,
 };
 #[cfg(feature = "sqlite")]
 use companion_core::{CODEX_AUTH_FILENAME, inspect_auth_file_stamp};
@@ -67,6 +68,7 @@ pub(crate) struct LoadedConfigAndAuth {
     pub(crate) codex_auth: LoadedCodexAuth,
     pub(crate) ollama_creds: Option<OllamaCredentials>,
     pub(crate) openrouter_creds: Option<OpenRouterCredentials>,
+    pub(crate) custom_creds: HashMap<String, CustomCredentials>,
 }
 
 pub(crate) struct OpenRouterCatalogSlot {
@@ -198,12 +200,20 @@ impl CompanionUiServer {
             let codex_auth = LoadedCodexAuth::load(auth_store.as_ref())?;
             let ollama_creds = auth_store.load_ollama()?;
             let openrouter_creds = auth_store.load_openrouter()?;
+            let custom_creds = if let Some(auth_dir) = auth_store.auth_dir() {
+                let custom_store = CustomAuthStore::new(auth_dir.to_path_buf())?;
+                let ids: Vec<&str> = cfg.providers.custom.iter().map(|c| c.id.as_str()).collect();
+                custom_store.load_all(&ids)?
+            } else {
+                HashMap::new()
+            };
             Ok::<_, CoreError>(LoadedConfigAndAuth {
                 cfg,
                 gemini_creds,
                 codex_auth,
                 ollama_creds,
                 openrouter_creds,
+                custom_creds,
             })
         })
         .await
@@ -444,6 +454,32 @@ impl CompanionUiServer {
         integration_override: Option<IntegrationStatus>,
         conversation_id: Option<&str>,
     ) -> SettingsSnapshot {
+        let empty_custom = HashMap::new();
+        self.build_snapshot_with_all_auth_and_session(
+            cfg,
+            gemini_creds,
+            codex_auth,
+            ollama_creds,
+            openrouter_creds,
+            &empty_custom,
+            integration_override,
+            conversation_id,
+        )
+        .await
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) async fn build_snapshot_with_all_auth_and_session(
+        &self,
+        cfg: &Config,
+        gemini_creds: Option<&GeminiCredentials>,
+        codex_auth: Option<&LoadedCodexAuth>,
+        ollama_creds: Option<&OllamaCredentials>,
+        openrouter_creds: Option<&OpenRouterCredentials>,
+        custom_creds: &HashMap<String, CustomCredentials>,
+        integration_override: Option<IntegrationStatus>,
+        conversation_id: Option<&str>,
+    ) -> SettingsSnapshot {
         let binary_version = env!("CARGO_PKG_VERSION").to_string();
         let probe_fut = self.probe_proxy(cfg.proxy.port.get(), &binary_version, conversation_id);
         let integration_fut = async {
@@ -536,11 +572,12 @@ impl CompanionUiServer {
         let codex_creds = codex_auth.and_then(|auth| auth.credentials.as_ref());
 
         SettingsSnapshot {
-            config: cfg.redacted_with_all_auth(
+            config: cfg.redacted_with_all_auth_and_custom(
                 gemini_creds,
                 codex_creds,
                 ollama_creds,
                 openrouter_creds,
+                custom_creds,
             ),
             binary_version,
             proxy,

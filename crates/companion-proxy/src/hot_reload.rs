@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
@@ -237,6 +238,7 @@ struct HotReloadInner {
     codex_auth_state: Option<WatchedFileState<Option<CodexCredentials>>>,
     ollama_auth_state: Option<WatchedFileState<Option<OllamaCredentials>>>,
     openrouter_auth_state: Option<WatchedFileState<Option<OpenRouterCredentials>>>,
+    custom_auth_stamps: BTreeMap<String, FileStamp>,
 }
 
 pub(crate) struct HotReloadProvider {
@@ -261,6 +263,30 @@ struct ReloadBaseline {
     codex_auth: Option<WatchedFileBaseline<Option<CodexCredentials>>>,
     ollama_auth: Option<WatchedFileBaseline<Option<OllamaCredentials>>>,
     openrouter_auth: Option<WatchedFileBaseline<Option<OpenRouterCredentials>>>,
+    custom_auth_stamps: BTreeMap<String, FileStamp>,
+}
+
+fn inspect_custom_auth_stamps(auth_dir: Option<&Path>) -> BTreeMap<String, FileStamp> {
+    let mut stamps = BTreeMap::new();
+    let Some(dir) = auth_dir else {
+        return stamps;
+    };
+    let custom_dir = dir.join(companion_core::CUSTOM_AUTH_DIR_NAME);
+    let Ok(entries) = std::fs::read_dir(&custom_dir) else {
+        return stamps;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let Some(name_str) = name.to_str() else {
+            continue;
+        };
+        if let Some(id) = name_str.strip_suffix(".json")
+            && companion_core::validate_custom_provider_id(id).is_ok()
+        {
+            stamps.insert(id.to_string(), inspect_file_stamp(&entry.path()));
+        }
+    }
+    stamps
 }
 
 struct CombinedReloadOutcome {
@@ -269,6 +295,7 @@ struct CombinedReloadOutcome {
     codex_auth_outcome: Option<FileEvalOutcome<Option<CodexCredentials>>>,
     ollama_auth_outcome: Option<FileEvalOutcome<Option<OllamaCredentials>>>,
     openrouter_auth_outcome: Option<FileEvalOutcome<Option<OpenRouterCredentials>>>,
+    custom_auth_stamps: BTreeMap<String, FileStamp>,
     new_active: Option<ActiveProvider>,
 }
 
@@ -433,6 +460,7 @@ impl HotReloadProvider {
                 (None, None, None, None)
             };
 
+        let initial_custom_stamps = inspect_custom_auth_stamps(auth_dir.as_deref());
         Ok(Self {
             config_path,
             auth_store,
@@ -451,6 +479,7 @@ impl HotReloadProvider {
                 codex_auth_state,
                 ollama_auth_state,
                 openrouter_auth_state,
+                custom_auth_stamps: initial_custom_stamps,
             }),
             reload_lock: tokio::sync::Mutex::new(()),
         })
@@ -462,7 +491,7 @@ impl HotReloadProvider {
         // holding locks.
         let stat_config_path = self.config_path.clone();
         let stat_auth_dir = self.auth_dir.clone();
-        let (cfg_stamp, auth_stamp, codex_stamp, ollama_stamp, openrouter_stamp) =
+        let (cfg_stamp, auth_stamp, codex_stamp, ollama_stamp, openrouter_stamp, custom_stamps) =
             match tokio::task::spawn_blocking(move || {
                 let cfg = inspect_file_stamp(&stat_config_path);
                 let auth = stat_auth_dir
@@ -477,7 +506,8 @@ impl HotReloadProvider {
                 let openrouter = stat_auth_dir
                     .as_deref()
                     .map(|dir| inspect_auth_file_stamp(dir, OPENROUTER_AUTH_FILENAME));
-                (cfg, auth, codex, ollama, openrouter)
+                let custom = inspect_custom_auth_stamps(stat_auth_dir.as_deref());
+                (cfg, auth, codex, ollama, openrouter, custom)
             })
             .await
             {
@@ -515,6 +545,7 @@ impl HotReloadProvider {
                 && codex_dec == FileFastDecision::Cached
                 && ollama_dec == FileFastDecision::Cached
                 && openrouter_dec == FileFastDecision::Cached
+                && custom_stamps == guard.custom_auth_stamps
             {
                 return guard.active.clone();
             }
@@ -526,6 +557,12 @@ impl HotReloadProvider {
             && codex_dec != FileFastDecision::NeedsReload
             && ollama_dec != FileFastDecision::NeedsReload
             && openrouter_dec != FileFastDecision::NeedsReload
+            && custom_stamps
+                == self
+                    .inner
+                    .read()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .custom_auth_stamps
         {
             let verify_cfg = matches!(cfg_dec, FileFastDecision::VerifySameStampBytes { .. })
                 .then(|| (self.config_path.clone(), cfg_stamp.clone()));
@@ -743,6 +780,7 @@ impl HotReloadProvider {
                 .openrouter_auth_state
                 .as_ref()
                 .map(WatchedFileState::snapshot_baseline),
+            custom_auth_stamps: guard.custom_auth_stamps.clone(),
         }
     }
 
@@ -770,6 +808,7 @@ impl HotReloadProvider {
         ) {
             openrouter_state.apply_outcome(openrouter_outcome);
         }
+        guard.custom_auth_stamps = outcome.custom_auth_stamps;
         if let Some(new_active) = outcome.new_active {
             guard.active = new_active;
         }
@@ -1042,11 +1081,15 @@ fn evaluate_reload(
         .as_ref()
         .is_some_and(FileEvalOutcome::changed_value);
 
+    let latest_custom_stamps = inspect_custom_auth_stamps(auth_dir.as_deref());
+    let custom_auth_changed = latest_custom_stamps != baseline.custom_auth_stamps;
+
     let new_active = if cfg_changed
         || auth_changed
         || codex_changed
         || ollama_changed
         || openrouter_changed
+        || custom_auth_changed
     {
         let effective_config = config_outcome.effective_value(&baseline.config.value);
         let fallback_memory_creds;
@@ -1151,6 +1194,7 @@ fn evaluate_reload(
         codex_auth_outcome,
         ollama_auth_outcome,
         openrouter_auth_outcome,
+        custom_auth_stamps: latest_custom_stamps,
         new_active,
     }
 }

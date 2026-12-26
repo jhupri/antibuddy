@@ -14,9 +14,7 @@ use companion_core::fs_safe::{
 
 #[cfg(test)]
 use super::bundle::PLUGIN_DIR_NAME;
-use super::bundle::{
-    EMBEDDED_PLUGIN_FILES, render_mcp_config, swap_plugin_dir_two_step, write_staged_plugin_dir,
-};
+use super::bundle::{EMBEDDED_PLUGIN_FILES, swap_plugin_dir_two_step, write_staged_plugin_dir};
 use super::windows::render_windows_sidecar_config;
 use crate::CliError;
 
@@ -118,7 +116,6 @@ pub(crate) fn render_windows_plugin_bundle(
     let mut files = Vec::with_capacity(EMBEDDED_PLUGIN_FILES.len());
     for entry in EMBEDDED_PLUGIN_FILES {
         let bytes = match entry.rel_path {
-            "mcp_config.json" => render_mcp_config(stable_bin)?.into_bytes(),
             "sidecars/proxy/sidecar.json" => {
                 render_windows_sidecar_config(stable_bin)?.into_bytes()
             }

@@ -214,6 +214,16 @@ export function createSettingsHarness(env: FakeDomEnv) {
           onRestoreDefaultModels: () => calls.push("restoreOpenRouterDefaults"),
           onRefreshCatalog: () => calls.push("refreshOpenRouterCatalog"),
         },
+        custom: {
+          onSaveCustomProviders: async (list) => {
+            calls.push(`saveCustom:${JSON.stringify(list)}`);
+            return true;
+          },
+          onTestCustomProvider: async (id) => {
+            calls.push(`testCustom:${id}`);
+            return { ok: true, message: "Connected" };
+          },
+        },
       },
       openCodeGo: {
         callTool: async () => ({ ok: false, error: "stub" }),

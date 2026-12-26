@@ -44,6 +44,7 @@ import type {
   CodexUsageLimits,
   CodexUsageWindow,
   CodingFilterReason,
+  CustomProviderDialect,
   GetOpenRouterKeyResult,
   GetOpenRouterModelsResult,
   HostPlatform,
@@ -62,6 +63,7 @@ import type {
   RecentCallSnapshot,
   RedactedCodexConfig,
   RedactedConfig,
+  RedactedCustomProviderConfig,
   RedactedOllamaConfig,
   RedactedOpenCodeGoConfig,
   RedactedOpenRouterConfig,
@@ -300,6 +302,37 @@ export function parseRedactedOpenCodeGoConfig(raw: unknown): RedactedOpenCodeGoC
   };
 }
 
+function parseRedactedCustomProviders(raw: unknown): RedactedCustomProviderConfig[] {
+  if (!Array.isArray(raw)) return [];
+  const out: RedactedCustomProviderConfig[] = [];
+  for (const item of raw) {
+    if (!isRecord(item)) continue;
+    const id = asNonEmptyString(item.id);
+    const name = asNonEmptyString(item.name);
+    const baseUrl = asString(item.base_url);
+    if (id === null || name === null || baseUrl === null) continue;
+    const dialectRaw = asString(item.dialect);
+    const dialect: CustomProviderDialect = dialectRaw === "anthropic" ? "anthropic" : "openai";
+    const apiKeyConfigured = asBoolean(item.api_key_configured) ?? false;
+    const apiKeyHint = asNullableString(item.api_key_hint) ?? null;
+    const timeoutSecs = asFiniteNumber(item.timeout_secs) ?? 120;
+    const enabledModels = Array.isArray(item.enabled_models)
+      ? item.enabled_models.filter((m): m is string => typeof m === "string" && m.trim().length > 0)
+      : [];
+    out.push({
+      id,
+      name,
+      dialect,
+      base_url: baseUrl,
+      api_key_configured: apiKeyConfigured,
+      api_key_hint: apiKeyHint,
+      enabled_models: enabledModels,
+      timeout_secs: timeoutSecs,
+    });
+  }
+  return out;
+}
+
 export function parseRedactedConfig(raw: unknown): RedactedConfig | null {
   if (!isRecord(raw) || !isRecord(raw.proxy) || !isRecord(raw.providers)) {
     return null;
@@ -321,6 +354,8 @@ export function parseRedactedConfig(raw: unknown): RedactedConfig | null {
 
   const opencodeGo = parseRedactedOpenCodeGoConfig(raw.providers.opencode_go);
   if (opencodeGo === null) return null;
+
+  const customProviders = parseRedactedCustomProviders(raw.providers.custom);
 
   const schemaVersion = asFiniteNumber(raw.schema_version) ?? 1;
   const host = asString(raw.proxy.host);
@@ -364,6 +399,7 @@ export function parseRedactedConfig(raw: unknown): RedactedConfig | null {
       ollama_local: ollamaLocal,
       openrouter,
       opencode_go: opencodeGo,
+      ...(customProviders.length > 0 ? { custom: customProviders } : {}),
     },
     launcher_auto_start: lenientOptionalBoolean(raw.launcher_auto_start),
     check_for_updates: lenientOptionalBoolean(raw.check_for_updates),

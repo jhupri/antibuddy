@@ -563,7 +563,7 @@ async fn test_connection_handler(
     if args.provider == TestConnectionProvider::Ollama {
         state.ollama_balance.invalidate();
     }
-    match state.ui.test_connection_payload(args.provider).await {
+    match state.ui.test_connection_with_args(args).await {
         Ok(payload) => api_ok(&payload),
         Err(msg) => api_error(StatusCode::BAD_REQUEST, msg),
     }

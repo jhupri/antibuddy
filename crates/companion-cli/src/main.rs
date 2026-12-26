@@ -11,7 +11,6 @@ use companion_cli::hook_env::{HookEnvOptions, run_hook_env};
 use companion_cli::install::{InstallOptions, UninstallOptions, run_install, run_uninstall};
 use companion_cli::integration::run_integration;
 use companion_cli::launch::run_launch;
-use companion_cli::mcp::run_mcp;
 use companion_cli::models::run_models;
 use companion_cli::reopen::run_launch_after_exit;
 use companion_cli::{ServeOptions, run_serve_configured};
@@ -242,14 +241,6 @@ async fn run_cli(cli: Cli) -> ExitCode {
             )
             .await
             {
-                eprintln!("error: {err}");
-                return ExitCode::FAILURE;
-            }
-            ExitCode::SUCCESS
-        }
-        Commands::Mcp => {
-            init_tracing("warn", std::io::stderr);
-            if let Err(err) = run_mcp() {
                 eprintln!("error: {err}");
                 return ExitCode::FAILURE;
             }

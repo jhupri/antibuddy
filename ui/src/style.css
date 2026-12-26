@@ -1,17 +1,17 @@
 :root {
-  color-scheme: dark light;
+  color-scheme: dark;
 
-  /* Host Sidecar Web UI token bindings with dark-first developer-instrument fallbacks */
-  --bg: var(--color-background-primary, light-dark(#ffffff, #1b1c1f));
-  --surface: var(--color-background-secondary, light-dark(#f7f8fa, #232428));
-  --surface-2: var(--color-background-tertiary, light-dark(#eef0f4, #2c2e33));
-  --fg: var(--color-text-primary, light-dark(#181a1f, #e6e6e9));
-  --fg-2: var(--color-text-secondary, light-dark(#4b5262, #b8bac2));
-  --fg-3: var(--color-text-tertiary, light-dark(#5c6475, #9a9ca3));
-  --line: var(--color-border-secondary, light-dark(#e2e6ec, #34363b));
-  --line-strong: var(--color-border-primary, light-dark(#c9d1dd, #454851));
-  --brand: var(--color-ring-primary, light-dark(#1558b0, #8ab4f8));
-  --brand-fg: light-dark(#ffffff, #0f1b2e);
+  /* Material 3 Expressive Dark-Only Theme Tokens */
+  --bg: #141218;
+  --surface: #1d1b20;
+  --surface-2: #2b2930;
+  --fg: #e6e0e9;
+  --fg-2: #cac4d0;
+  --fg-3: #938f99;
+  --line: #36343b;
+  --line-strong: #49454f;
+  --brand: #a8c7fa;
+  --brand-fg: #062e6f;
   --font-ui: var(
     --font-sans,
     "Google Sans Text",
@@ -32,26 +32,21 @@
     monospace
   );
 
-  /* High-contrast semantic & telemetry hues (>= 4.5:1 in both Light and Dark) */
-  --ok: light-dark(#0d652d, #81c995);
-  --warn: light-dark(#8a4b00, #fdd663);
-  --err: light-dark(#b42318, #f6aea9);
-  --err-fg: light-dark(#ffffff, #2b0a08);
-  --seg-read: light-dark(#1e8e3e, #5bb974);
-  --seg-new: light-dark(#8430ce, #c58af9);
-  --seg-out: light-dark(#1558b0, #8ab4f8);
+  /* High-contrast semantic & telemetry hues (>= 4.5:1 in Dark) */
+  --ok: #81c995;
+  --warn: #fdd663;
+  --err: #f6aea9;
+  --err-fg: #2b0a08;
+  --seg-read: #5bb974;
+  --seg-new: #c58af9;
+  --seg-out: #8ab4f8;
 
-  --radius: 10px;
-  --radius-s: 6px;
+  --radius: 12px;
+  --radius-s: 8px;
   --ver-pop-w: min(340px, calc(100vw - 20px));
   --shadow-pop:
-    0 10px 28px light-dark(rgba(15, 23, 42, 0.16), rgba(0, 0, 0, 0.45)),
-    0 2px 8px light-dark(rgba(15, 23, 42, 0.08), rgba(0, 0, 0, 0.28));
-}
-
-:root[data-theme="light"],
-.antibuddy-root[data-theme="light"] {
-  color-scheme: light;
+    0 10px 28px rgba(0, 0, 0, 0.48),
+    0 2px 8px rgba(0, 0, 0, 0.32);
 }
 
 :root[data-theme="dark"],
@@ -1075,6 +1070,68 @@ input {
   transform: scale(0.97);
 }
 
+.custom-model-adder {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.custom-model-input {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-code);
+  font-size: 0.75rem;
+}
+
+.custom-model-add-btn {
+  flex: none;
+}
+
+.custom-providers-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.custom-prov-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.custom-prov-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.custom-prov-field-wide {
+  grid-column: 1 / -1;
+}
+
+.custom-prov-lbl {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--fg-2);
+}
+
+.custom-prov-key-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.custom-prov-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
 .card {
   background: var(--md-sys-color-surface-container);
   border: 1px solid var(--md-sys-color-outline-variant);
@@ -1451,6 +1508,167 @@ input {
 
 .seg-out {
   background: var(--seg-out);
+}
+
+.seg-think {
+  background: var(--warn);
+}
+
+.mon-donut-card {
+  margin: 10px 0 12px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+
+.mon-donut-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.mon-donut-title-wrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.mon-donut-kicker {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--fg-3);
+  letter-spacing: 0.02em;
+}
+
+.mon-donut-model {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mon-cache-badge {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  background: var(--surface);
+  color: var(--fg-2);
+  border: 1px solid var(--line-strong);
+}
+
+.mon-cache-badge.ok {
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 45%, transparent);
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+}
+
+.mon-cache-badge.warn {
+  color: var(--warn);
+  border-color: color-mix(in srgb, var(--warn) 45%, transparent);
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+}
+
+.mon-donut-body {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.mon-donut-wrap {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  flex: none;
+}
+
+.mon-donut-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.mon-donut-track {
+  stroke: var(--surface);
+}
+
+.mon-donut-seg.seg-cache {
+  stroke: var(--seg-read);
+  background: none;
+}
+
+.mon-donut-seg.seg-new {
+  stroke: var(--seg-new);
+  background: none;
+}
+
+.mon-donut-seg.seg-out {
+  stroke: var(--seg-out);
+  background: none;
+}
+
+.mon-donut-seg.seg-think {
+  stroke: var(--warn);
+  background: none;
+}
+
+.mon-donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.mon-donut-pct {
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--fg);
+}
+
+.mon-donut-sub {
+  font-size: 0.625rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--fg-3);
+}
+
+.mon-donut-stats {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.mon-donut-stat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.75rem;
+}
+
+.mon-donut-stat-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--fg-2);
+}
+
+.mon-donut-stat-val {
+  font-weight: 600;
+  color: var(--fg);
 }
 
 .legend-row {

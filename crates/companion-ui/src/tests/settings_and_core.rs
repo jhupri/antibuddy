@@ -269,19 +269,22 @@ fn save_settings_args_denies_unknown_fields_at_every_nesting_level() {
     assert_eq!(
         serde_json::from_str::<TestConnectionArgs>(r#"{}"#).expect("default provider"),
         TestConnectionArgs {
-            provider: TestConnectionProvider::Gemini
+            provider: TestConnectionProvider::Gemini,
+            ..Default::default()
         }
     );
     assert_eq!(
         serde_json::from_str::<TestConnectionArgs>(r#"{"provider":"codex"}"#).expect("codex"),
         TestConnectionArgs {
-            provider: TestConnectionProvider::Codex
+            provider: TestConnectionProvider::Codex,
+            ..Default::default()
         }
     );
     assert_eq!(
         serde_json::from_str::<TestConnectionArgs>(r#"{"provider":"ollama"}"#).expect("ollama"),
         TestConnectionArgs {
-            provider: TestConnectionProvider::Ollama
+            provider: TestConnectionProvider::Ollama,
+            ..Default::default()
         }
     );
     assert!(
@@ -667,6 +670,7 @@ fn golden_wire_fixtures_match_rust_serialization_verbatim() {
                 ollama: RedactedOllamaConfig::default(),
                 ollama_local: companion_core::RedactedOllamaLocalConfig::default(),
                 openrouter: companion_core::RedactedOpenRouterConfig::default(),
+                custom: Vec::new(),
             },
             launcher_auto_start: Some(true),
             check_for_updates: None,
@@ -2407,4 +2411,121 @@ async fn save_settings_rolls_back_gemini_auth_when_migration_save_fails_on_read_
             .expose(),
         original_key
     );
+}
+
+#[tokio::test]
+async fn custom_providers_save_preserve_clear_cleanup_and_test_connection() {
+    use axum::{Router, routing::get};
+    use companion_core::{CustomAuthStore, CustomProviderDialect};
+    use tokio::net::TcpListener;
+
+    let app = Router::new()
+        .route(
+            "/v1/models",
+            get(|| async { axum::Json(serde_json::json!({"data": []})) }),
+        )
+        .route(
+            "/models",
+            get(|| async { axum::Json(serde_json::json!({"data": []})) }),
+        );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let mock_handle = tokio::spawn(async move {
+        let _ = axum::serve(listener, app).await;
+    });
+    let base_url = format!("http://127.0.0.1:{}/v1", addr.port());
+
+    let tmp = TempDir::new().expect("tmp");
+    let cfg_path = tmp.path().join("config.json");
+    let closed_port = free_closed_port().await;
+    config_with_port(closed_port)
+        .save_secure(&cfg_path)
+        .expect("save initial");
+    let auth_store = FileAuthStore::for_config_path(&cfg_path).expect("auth store");
+    let server = isolated_ui_server(&tmp, cfg_path.clone());
+    let custom_store = CustomAuthStore::new(auth_store.auth_dir().unwrap().to_path_buf()).unwrap();
+
+    // 1. Save a custom provider with an API key.
+    let save_1: SaveSettingsArgs = serde_json::from_value(serde_json::json!({
+        "providers": {
+            "custom": [{
+                "id": "my-vllm",
+                "name": "Local vLLM",
+                "dialect": "openai",
+                "base_url": base_url,
+                "enabled_models": ["qwen3:32b"],
+                "timeout_secs": 90,
+                "api_key": { "set": "sk-custom-test-123456" }
+            }]
+        }
+    }))
+    .unwrap();
+    let snap_1 = server.save_settings_snapshot(save_1, None).await.unwrap();
+    assert_eq!(snap_1.config.providers.custom.len(), 1);
+    assert!(snap_1.config.providers.custom[0].api_key_configured);
+    assert_eq!(
+        snap_1.config.providers.custom[0].api_key_hint.as_deref(),
+        Some("sk-c...3456")
+    );
+    assert_eq!(
+        custom_store
+            .load("my-vllm")
+            .unwrap()
+            .unwrap()
+            .api_key
+            .expose(),
+        "sk-custom-test-123456"
+    );
+
+    // 2. Omitting api_key preserves the existing key.
+    let save_2: SaveSettingsArgs = serde_json::from_value(serde_json::json!({
+        "providers": {
+            "custom": [{
+                "id": "my-vllm",
+                "name": "Local vLLM Renamed",
+                "dialect": "openai",
+                "base_url": base_url,
+                "enabled_models": ["qwen3:32b", "org/model:free"]
+            }]
+        }
+    }))
+    .unwrap();
+    let snap_2 = server.save_settings_snapshot(save_2, None).await.unwrap();
+    assert_eq!(snap_2.config.providers.custom[0].name, "Local vLLM Renamed");
+    assert!(snap_2.config.providers.custom[0].api_key_configured);
+
+    // 3. test_connection with custom_id succeeds against mock server.
+    let tc_ok = server
+        .test_connection_with_args(TestConnectionArgs {
+            provider: TestConnectionProvider::Custom,
+            custom_id: Some("my-vllm".to_string()),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    assert!(tc_ok.ok, "expected ok, got: {}", tc_ok.message);
+
+    // 4. test_connection with inline dialect/base_url override succeeds.
+    let tc_override = server
+        .test_connection_with_args(TestConnectionArgs {
+            provider: TestConnectionProvider::Custom,
+            dialect: Some(CustomProviderDialect::Anthropic),
+            base_url: Some(format!("http://127.0.0.1:{}", addr.port())),
+            api_key: Some("sk-ant-override-9999".to_string()),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    assert!(tc_override.ok, "expected ok, got: {}", tc_override.message);
+
+    // 5. Removing the custom provider cleans up auth/custom/<id>.json.
+    let save_3: SaveSettingsArgs = serde_json::from_value(serde_json::json!({
+        "providers": { "custom": [] }
+    }))
+    .unwrap();
+    let snap_3 = server.save_settings_snapshot(save_3, None).await.unwrap();
+    assert!(snap_3.config.providers.custom.is_empty());
+    assert!(custom_store.list_ids().unwrap().is_empty());
+
+    mock_handle.abort();
 }
