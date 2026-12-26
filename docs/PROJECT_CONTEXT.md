@@ -1,8 +1,8 @@
 # PROJECT_CONTEXT — AntiBuddy
 
 ## Current State
-- **Repo:** `https://github.com/jhupri/antibuddy` (standalone non-fork `main`, `v0.1.0` GitHub Release live)
-- **Version:** `0.1.0`
+- **Repo:** `https://github.com/jhupri/antibuddy` (standalone non-fork `main`, `v0.1.1` public GitHub Release)
+- **Version:** `0.1.1`
 - **Isolation:** Strictly in-repo development — **not** installed or connected to the user's live Antigravity installation.
 
 ## Latest Changes (M3 Expressive + MCP Sidebar + Clean Providers + Full Telemetry)

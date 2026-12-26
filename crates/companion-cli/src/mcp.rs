@@ -43,8 +43,7 @@ pub fn handle_mcp_message(raw_line: &str) -> Option<Value> {
     let method = req.get("method").and_then(Value::as_str).unwrap_or("");
     let id = req.get("id").cloned();
 
-    if method == "notifications/initialized" || id.is_none() || id.as_ref() == Some(&Value::Null)
-    {
+    if method == "notifications/initialized" || id.is_none() || id.as_ref() == Some(&Value::Null) {
         return None;
     }
     let id = id.expect("checked is_some");
@@ -253,9 +252,7 @@ mod tests {
         .expect("tools/call response");
         assert_eq!(resp["id"], 3);
         assert_eq!(resp["result"]["isError"], false);
-        let content = resp["result"]["content"]
-            .as_array()
-            .expect("content array");
+        let content = resp["result"]["content"].as_array().expect("content array");
         assert_eq!(content.len(), 1);
         assert_eq!(content[0]["type"], "text");
         assert_eq!(content[0]["text"], "AntiBuddy dashboard ready.");
@@ -263,9 +260,8 @@ mod tests {
 
     #[test]
     fn resources_list_and_read_return_embedded_dashboard_html() {
-        let list_resp =
-            handle_mcp_message(r#"{"jsonrpc":"2.0","id":4,"method":"resources/list"}"#)
-                .expect("resources/list response");
+        let list_resp = handle_mcp_message(r#"{"jsonrpc":"2.0","id":4,"method":"resources/list"}"#)
+            .expect("resources/list response");
         let resources = list_resp["result"]["resources"]
             .as_array()
             .expect("resources array");

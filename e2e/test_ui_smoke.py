@@ -2967,11 +2967,11 @@ class TestUiSmoke(E2ETestCase):
             )
             usage_names = usage_state["names"]
             self.assertIn("7 calls", usage_state["panelText"], usage_state["panelText"])
-            self.assertEqual(len(usage_names), 7, f"Expected 7 model rows in {usage_names}")
+            self.assertEqual(len(usage_names), 4, f"Expected 4 merged model rows in {usage_names}")
             self.assertEqual(
                 sum(1 for label in usage_names if label.endswith("DeepSeek V4.1 Flash")),
-                6,
-                f"Expected 6 suffix-free DeepSeek V4.1 Flash rows in {usage_names}",
+                3,
+                f"Expected 3 suffix-free DeepSeek V4.1 Flash rows in {usage_names}",
             )
             self.assertTrue(
                 any("tee" in label.lower() for label in usage_names),

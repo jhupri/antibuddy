@@ -4,6 +4,16 @@ All notable changes to AntiBuddy (and its upstream origin, Antigravity Companion
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-26
+
+### Added
+- **Left Sidebar Full-Screen Dashboard (`antibuddy mcp`)** — Added `antibuddy mcp` stdio MCP App server and `mcp_config.json` exposing `open_dashboard` with both `global` (left sidebar full-page) and `aux_pane` entrypoints alongside the native Sidecar Aux Pane.
+- **Full Token, Cache, Cost & Quota Telemetry** — Usage & Monitor now display `In`, `Cached In` (`%`), `Cache Write`, `Out`, `Think` (`reasoning_tokens`), `Cost`, `Cache Saved`, and live remaining quota countdown timers across both summary strips and per-model/provider breakdowns.
+
+### Changed
+- **Material 3 Expressive UI/UX Redesign** — Redesigned the UI with 3-tier M3 Expressive tokens, tonal surfaces, pill controls, spring motion, and a responsive 2-column Bento Grid at `>= 720px`.
+- **Clean Day-0 Providers** — Hid unconfigured provider cards behind `+ Add provider` pills until connected.
+
 ## [0.1.0] - 2026-12-26
 
 ### Changed

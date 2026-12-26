@@ -1,6 +1,6 @@
 {
   "name": "antibuddy",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A tiny, blazing-fast Rust plugin for Google Antigravity (agy) that connects ChatGPT Codex, Ollama Cloud, Local Ollama, OpenRouter, OpenCode Go, and Gemini API \u2014 with live context, prompt-cache, and cost tracking.",
   "license": "Apache-2.0",
   "repository": {
@@ -45,11 +45,11 @@
     "bin/"
   ],
   "optionalDependencies": {
-    "@antibuddy/darwin-arm64": "0.1.0",
-    "@antibuddy/darwin-x64": "0.1.0",
-    "@antibuddy/linux-x64": "0.1.0",
-    "@antibuddy/linux-arm64": "0.1.0",
-    "@antibuddy/win32-x64": "0.1.0"
+    "@antibuddy/darwin-arm64": "0.1.1",
+    "@antibuddy/darwin-x64": "0.1.1",
+    "@antibuddy/linux-x64": "0.1.1",
+    "@antibuddy/linux-arm64": "0.1.1",
+    "@antibuddy/win32-x64": "0.1.1"
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org/",
