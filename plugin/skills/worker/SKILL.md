@@ -1,6 +1,6 @@
 ---
 name: worker
-description: Companion skill for a Worker session driven by a Lead session via /lead-worker. Defines how to acknowledge tasks, send progress updates, obey scope/lock/publish rules, and report verifiable evidence back via send_message.
+description: AntiBuddy skill for a Worker session driven by a Lead session via /lead-worker. Defines how to acknowledge tasks, send progress updates, obey scope/lock/publish rules, and report verifiable evidence back via send_message.
 disable-model-invocation: true
 ---
 

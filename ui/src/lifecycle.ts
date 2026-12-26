@@ -85,7 +85,7 @@ export function dispatchHostMessage(data: unknown, handlers: HostMessageHandlers
     if (theme) {
       handlers.onHostTheme(theme);
     }
-  } else if (msg.type === "companion-refresh") {
+  } else if (msg.type === "antibuddy-refresh") {
     handlers.onHostRefresh();
   }
 }

@@ -153,6 +153,8 @@ pub enum Commands {
         #[arg(long)]
         json: bool,
     },
+    /// Run the stdio MCP App server for AntiBuddy's Antigravity sidebar and sidecar UI.
+    Mcp,
 }
 
 #[derive(clap::ValueEnum, Debug, Clone, Copy, PartialEq, Eq)]
@@ -347,6 +349,12 @@ mod tests {
         assert!(
             Cli::try_parse_from(["antibuddy", "integration", "enable", "--shell", "tcsh"]).is_err(),
             "unsupported --shell must fail"
+        );
+        assert_eq!(
+            Cli::try_parse_from(["antibuddy", "mcp"])
+                .expect("parse mcp")
+                .command,
+            Commands::Mcp
         );
         assert!(
             Cli::try_parse_from(["antibuddy", "install", "--channel", "brew"]).is_err(),

@@ -849,4 +849,48 @@ describe("createSettingsView API key lifecycle, enabled_models, Advanced plan & 
     tooltip.destroy();
   });
 
+  it("hides unconfigured provider cards on Day 0 and reveals them via + Add provider pills", () => {
+    const { view, root } = makeHarness();
+    const offline = loadOfflineSnapshot();
+
+    view.update(makeState({ snapshot: offline }));
+    for (const id of ["gemini", "codex", "ollama", "openrouter", "opencode-go", "ollama-local"]) {
+      assert.equal(
+        root.querySelector(`[data-provider="${id}"]`)!.hidden,
+        true,
+        `${id} card should be hidden on Day 0`,
+      );
+    }
+
+    const addSec = root.querySelector(".add-provider-sec")!;
+    assert.equal(addSec.hidden, false);
+    const geminiPill = root.querySelector('[data-add-provider="gemini"]')!;
+    assert.equal(geminiPill.hidden, false);
+    assert.equal(geminiPill.textContent, "+ Google AI Studio");
+
+    geminiPill.click();
+    assert.equal(root.querySelector('[data-provider="gemini"]')!.hidden, false);
+    assert.equal(geminiPill.hidden, true);
+    assert.equal(addSec.hidden, false);
+
+    // Configured providers appear automatically without clicking a pill
+    const active = loadActiveSnapshot();
+    view.update(
+      makeState({
+        snapshot: {
+          ...active,
+          config: {
+            ...active.config,
+            providers: {
+              ...active.config.providers,
+              codex: { ...active.config.providers.codex, authenticated: true },
+            },
+          },
+        },
+      }),
+    );
+    assert.equal(root.querySelector('[data-provider="gemini"]')!.hidden, false);
+    assert.equal(root.querySelector('[data-provider="codex"]')!.hidden, false);
+  });
+
 });

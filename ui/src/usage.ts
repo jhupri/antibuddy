@@ -513,8 +513,10 @@ export function buildUsageView(
   const totals = summary.totals;
   const totalInput = Math.max(0, totals.input_tokens);
   const totalCached = Math.min(totalInput, Math.max(0, totals.cached_tokens));
+  const totalCacheWrite = Math.max(0, totals.cache_write_tokens ?? 0);
   const totalNewIn = Math.max(0, totalInput - totalCached);
   const totalOutput = Math.max(0, totals.output_tokens);
+  const totalReasoning = Math.max(0, totals.reasoning_tokens);
   const totalTokens = totalInput + totalOutput;
   const cachePct = totalInput > 0 ? Math.min(100, Math.round((totalCached / totalInput) * 100)) : 0;
 
@@ -551,6 +553,26 @@ export function buildUsageView(
       : "";
   const subLine = `${formatCompactTokens(totalInput)} tokens in \u00b7 ${formatCompactTokens(totalOutput)} out \u00b7 ${callsTxt} \u00b7 ${cachePct}% cached${savingsSuffix}`;
   sumCard.append(el("div", "bk-meta num", subLine));
+
+  // Full telemetry metrics strip
+  const metricsStrip = el("div", "tile-grid usage-metrics");
+  const addUsageMetric = (label: string, value: string, sub?: string) => {
+    const tile = el("div", "tile");
+    tile.append(el("div", "tile-k", label), el("div", "tile-v num", value));
+    if (sub) tile.append(el("div", "tile-s num", sub));
+    metricsStrip.append(tile);
+  };
+  addUsageMetric("In", formatCompactTokens(totalInput), callsTxt);
+  addUsageMetric("Cached In", formatCompactTokens(totalCached), `${cachePct}%`);
+  addUsageMetric("Cache Write", formatCompactTokens(totalCacheWrite));
+  addUsageMetric("Out", formatCompactTokens(totalOutput));
+  addUsageMetric("Think", formatCompactTokens(totalReasoning));
+  addUsageMetric("Cost", costs.hasPricedModels ? formatUsd(costs.totalUsd) : "\u2014");
+  addUsageMetric(
+    "Cache Saved",
+    costs.hasPricedModels ? formatUsdCompact(costs.cacheSavingsUsd) : "\u2014",
+  );
+  sumCard.append(metricsStrip);
 
   // Proportional bar
   const pBar = el("div", "prop-bar");
@@ -887,6 +909,29 @@ export function buildUsageView(
   bkCard.append(bkSeg);
 
   const bkList = el("div", "breakdown-list");
+  const buildRowTelemetry = (
+    row: UsageBreakdownRow,
+    cachePctVal: number,
+    costUsd: number | null,
+    cacheSavedUsd: number | null,
+  ): HTMLElement => {
+    const rIn = safeNonNeg(row.input_tokens);
+    const rCached = Math.min(rIn, safeNonNeg(row.cached_tokens));
+    const rCacheWrite = safeNonNeg(row.cache_write_tokens ?? 0);
+    const rOut = safeNonNeg(row.output_tokens);
+    const rThink = safeNonNeg(row.reasoning_tokens);
+    const parts = [
+      `In ${formatCompactTokens(rIn)}`,
+      `Cached In ${formatCompactTokens(rCached)} (${cachePctVal}%)`,
+      `Cache Write ${formatCompactTokens(rCacheWrite)}`,
+      `Out ${formatCompactTokens(rOut)}`,
+      `Think ${formatCompactTokens(rThink)}`,
+      `Cost ${costUsd !== null ? formatUsd(costUsd) : "\u2014"}`,
+      `Cache Saved ${cacheSavedUsd !== null ? formatUsdCompact(cacheSavedUsd) : "\u2014"}`,
+    ];
+    return el("div", "bk-telemetry num", parts.join(" \u00b7 "));
+  };
+
   if (state.usageGroup === "model") {
     const rankedModels = rankBreakdownRows(
       mergeUsageModelRows(
@@ -923,6 +968,7 @@ export function buildUsageView(
           : 0;
       const rCalls = ranked.requests === 1 ? "1 call" : `${ranked.requests} calls`;
       const meta = `${rCalls} \u00b7 ${rCachePct}% cached \u00b7 avg ${formatLatencyMs(row.avg_latency_ms)}`;
+      const modelCost = costs.byModelKey.get(usageModelKey(row)) ?? null;
 
       const item = el("div");
       const top = el("div", "bk-row-top");
@@ -941,10 +987,32 @@ export function buildUsageView(
       fill.style.width = `${ranked.barPct}%`;
       bbar.append(fill);
 
-      item.append(top, bbar, el("div", "bk-meta num", meta));
+      item.append(
+        top,
+        bbar,
+        el("div", "bk-meta num", meta),
+        buildRowTelemetry(
+          row,
+          rCachePct,
+          ranked.costUsd,
+          modelCost ? modelCost.cacheSavingsUsd : null,
+        ),
+      );
       bkList.append(item);
     }
   } else if (state.usageGroup === "provider") {
+    const providerSavings = new Map<string, number>();
+    const providerHasPriced = new Set<string>();
+    for (const mRow of summary.by_model) {
+      const mCost = costs.byModelKey.get(usageModelKey(mRow));
+      if (mCost) {
+        providerHasPriced.add(mRow.provider);
+        providerSavings.set(
+          mRow.provider,
+          (providerSavings.get(mRow.provider) ?? 0) + mCost.cacheSavingsUsd,
+        );
+      }
+    }
     const rankedProviders = rankBreakdownRows(
       summary.by_provider.map((row) => {
         const label = formatProviderFullName(row.key, row.source);
@@ -980,6 +1048,9 @@ export function buildUsageView(
       const modelCount = safeNonNeg(row.model_count ?? 0);
       const modelsTxt = modelCount === 1 ? "1 model" : `${modelCount} models`;
       const meta = `${rCalls} \u00b7 ${modelsTxt} \u00b7 ${rCachePct}% cached \u00b7 avg ${formatLatencyMs(row.avg_latency_ms)}`;
+      const provSaved = providerHasPriced.has(row.provider)
+        ? (providerSavings.get(row.provider) ?? 0)
+        : null;
 
       const item = el("div");
       const top = el("div", "bk-row-top");
@@ -993,7 +1064,12 @@ export function buildUsageView(
       fill.style.width = `${ranked.barPct}%`;
       bbar.append(fill);
 
-      item.append(top, bbar, el("div", "bk-meta num", meta));
+      item.append(
+        top,
+        bbar,
+        el("div", "bk-meta num", meta),
+        buildRowTelemetry(row, rCachePct, ranked.costUsd, provSaved),
+      );
       bkList.append(item);
     }
   } else if (summary.by_project.length === 0) {

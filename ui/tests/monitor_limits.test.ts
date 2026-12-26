@@ -872,8 +872,8 @@ describe("Monitor Usage limits card", () => {
     assert.ok(balanceMatch, "Expected .monitor-limit-cell.is-balance rule in style.css");
     assert.match(balanceMatch[1], /\bgrid-column\s*:\s*span\s+2\s*;/);
 
-    const containerIdx = css.indexOf("@container companion (max-width: 344px)");
-    assert.ok(containerIdx >= 0, "Expected @container companion (max-width: 344px) breakpoint");
+    const containerIdx = css.indexOf("@container antibuddy (max-width: 344px)");
+    assert.ok(containerIdx >= 0, "Expected @container antibuddy (max-width: 344px) breakpoint");
     const containerBlock = css.slice(containerIdx, containerIdx + 400);
     assert.match(containerBlock, /\.monitor-limit-row\s*\{[^}]*grid-template-columns\s*:\s*minmax\(0,\s*1fr\)\s*;/);
     assert.match(containerBlock, /\.monitor-limit-row\.is-subrow\s*\{[^}]*padding-left\s*:\s*10px\s*;/);

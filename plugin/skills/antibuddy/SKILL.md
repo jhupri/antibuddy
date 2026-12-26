@@ -1,5 +1,5 @@
 ---
-name: companion
+name: antibuddy
 description: Open AntiBuddy (Monitor, Usage, Settings), configure Gemini/Codex/Ollama/Ollama Local/OpenRouter/OpenCode Go providers and quotas, manage install/uninstall and local proxy hooks, generate customModelsConfig with models, and diagnose setup with doctor.
 ---
 
@@ -58,7 +58,7 @@ Open the bundled Sidecar Web UI in Antigravity's auxiliary pane with `[AntiBuddy
   ```bash
   npx -y antibuddy@latest uninstall [--purge]
   ```
-  Default keeps `config.json`, `auth/`, and usage/quota databases; `--purge` removes all companion data without ever touching `~/.gemini/config/config.json`.
+  Default keeps `config.json`, `auth/`, and usage/quota databases; `--purge` removes all AntiBuddy data without ever touching `~/.gemini/config/config.json`.
 - **First-run local proxy hook & reopening Antigravity:**
   - On macOS/Linux, the sidecar auto-enables the login-shell hook once on first run (`~/.zlogin`, `~/.profile` / existing Bash login profile, or `fish/conf.d/antibuddy.fish`) while isolating MCP servers and integrated terminals. Explicit opt-outs (`Disable proxy`, `install --no-launcher-hook`, `integration disable`) are always respected.
   - On Windows, `install` writes direct-`.exe` manifests and creates the Start Menu shortcut **`Antigravity (AntiBuddy)`**.

@@ -26,7 +26,7 @@ use crate::CliError;
 mod windows;
 
 pub const REOPEN_LOCK_FILENAME: &str = "reopen.lock";
-pub const REOPEN_UNSUPPORTED_MESSAGE: &str = "Reopen with Companion is only available on Windows.";
+pub const REOPEN_UNSUPPORTED_MESSAGE: &str = "Reopen with AntiBuddy is only available on Windows.";
 const MAX_REOPEN_LOCK_BYTES: u64 = 4096;
 /// How often the helper checks whether Antigravity has exited.
 #[cfg(not(windows))]

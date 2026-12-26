@@ -56,9 +56,28 @@ export interface SettingsViewController {
 const OLLAMA_KEY_PORTAL_URL = "https://ollama.com/settings/keys";
 const OLLAMA_KEY_PORTAL_DISPLAY = "ollama.com/settings/keys";
 
+type AddableProviderId =
+  | "gemini"
+  | "codex"
+  | "ollama"
+  | "ollama-local"
+  | "openrouter"
+  | "opencode-go";
+
+const ADDABLE_PROVIDERS: ReadonlyArray<{ id: AddableProviderId; label: string }> = [
+  { id: "gemini", label: "Google AI Studio" },
+  { id: "codex", label: "ChatGPT Codex" },
+  { id: "ollama", label: "Ollama Cloud" },
+  { id: "ollama-local", label: "Local Ollama" },
+  { id: "openrouter", label: "OpenRouter" },
+  { id: "opencode-go", label: "OpenCode Go" },
+];
+
 export function createSettingsView(deps: SettingsViewDeps): SettingsViewController {
   const { advanced, providers, openCodeGo, tooltip } = deps;
   const root = el("div", "settings-panel");
+  const expandedProviders = new Set<AddableProviderId>();
+  let lastState: AppState | null = null;
 
   // Section A: Model providers
   root.append(el("h2", "sec-kicker", "Model providers"));
@@ -153,11 +172,40 @@ export function createSettingsView(deps: SettingsViewDeps): SettingsViewControll
 
   root.append(providerStack);
 
+  // Expressive Day-0 "+ Add provider" picker for unconfigured providers
+  const addProviderWrap = el("div", "add-provider-sec");
+  addProviderWrap.append(el("div", "add-provider-hdr", "Add provider"));
+  const addProviderPills = el("div", "add-provider-pills");
+  const addProviderBtns = new Map<AddableProviderId, HTMLButtonElement>();
+  for (const item of ADDABLE_PROVIDERS) {
+    const btn = el("button", "add-provider-pill", `+ ${item.label}`);
+    btn.type = "button";
+    btn.setAttribute("data-add-provider", item.id);
+    btn.addEventListener("click", () => {
+      expandedProviders.add(item.id);
+      if (lastState) {
+        update(lastState);
+      }
+      if (item.id === "gemini") {
+        geminiKeySection.focusKeyInput();
+      } else if (item.id === "ollama") {
+        ollamaKeySection.focusKeyInput();
+      } else if (item.id === "openrouter") {
+        openRouterCard.focusKeyInput();
+      }
+    });
+    addProviderBtns.set(item.id, btn);
+    addProviderPills.append(btn);
+  }
+  addProviderWrap.append(addProviderPills);
+  root.append(addProviderWrap);
+
   // Section B: Collapsed Advanced Disclosure
   const advSection = createAdvancedSettingsSection(advanced);
   root.append(advSection.root);
 
   const update = (state: AppState): void => {
+    lastState = state;
     const snap = state.snapshot;
     const canCall = state.connected && !state.standalone;
     const writeBusy = isWriteInFlight(state);
@@ -234,6 +282,83 @@ export function createSettingsView(deps: SettingsViewDeps): SettingsViewControll
     openCodeGoCard.update(isWriteInFlight(state, true));
     ollamaLocalCard.update(state, writeBusy);
     advSection.update(state, writeBusy);
+
+    const openRouter = snap?.config.providers.openrouter;
+    const ollamaLocal = snap?.config.providers.ollama_local;
+    const visibility: Record<AddableProviderId, boolean> = {
+      gemini:
+        expandedProviders.has("gemini") ||
+        geminiConfigured ||
+        state.geminiKeyEditOpen ||
+        state.apiKeyDraft.trim().length > 0 ||
+        state.saving ||
+        state.testing ||
+        state.clearing ||
+        state.keyFeedback !== null ||
+        state.modelFeedback !== null,
+      codex:
+        expandedProviders.has("codex") ||
+        snap?.config.providers.codex.authenticated === true ||
+        state.codexBusy ||
+        state.codexTesting ||
+        state.codexAuthorizeUrl !== null ||
+        state.codexManualFallbackOpen ||
+        state.codexFeedback !== null ||
+        state.codexModelFeedback !== null,
+      ollama:
+        expandedProviders.has("ollama") ||
+        ollamaConfigured ||
+        state.ollamaKeyEditOpen ||
+        state.ollamaApiKeyDraft.trim().length > 0 ||
+        state.ollamaSaving ||
+        state.ollamaTesting ||
+        state.ollamaClearing ||
+        state.ollamaKeyFeedback !== null ||
+        state.ollamaModelFeedback !== null,
+      openrouter:
+        expandedProviders.has("openrouter") ||
+        openRouter?.api_key_configured === true ||
+        state.openrouterKeyEditOpen === true ||
+        (state.openrouterApiKeyDraft ?? "").trim().length > 0 ||
+        state.openrouterSaving === true ||
+        state.openrouterTesting === true ||
+        state.openrouterClearing === true ||
+        state.openrouterKeyFeedback != null ||
+        state.openrouterModelFeedback != null,
+      "opencode-go":
+        expandedProviders.has("opencode-go") ||
+        state.openCodeGoConfigured === true ||
+        state.openCodeGoEnabled === true,
+      "ollama-local":
+        expandedProviders.has("ollama-local") ||
+        ollamaLocal?.enabled === true ||
+        (ollamaLocal?.enabled_models.length ?? 0) > 0 ||
+        (state.ollamaLocalModels?.length ?? 0) > 0 ||
+        state.ollamaLocalBusy === true ||
+        state.ollamaLocalTesting === true ||
+        state.ollamaLocalFeedback != null ||
+        state.ollamaLocalModelFeedback != null,
+    };
+
+    geminiKeySection.root.hidden = !visibility.gemini;
+    codexCard.root.hidden = !visibility.codex;
+    ollamaKeySection.root.hidden = !visibility.ollama;
+    openRouterCard.root.hidden = !visibility.openrouter;
+    openCodeGoCard.root.hidden = !visibility["opencode-go"];
+    ollamaLocalCard.root.hidden = !visibility["ollama-local"];
+
+    let allVisible = true;
+    for (const item of ADDABLE_PROVIDERS) {
+      const btn = addProviderBtns.get(item.id);
+      const isVisible = visibility[item.id];
+      if (btn) {
+        btn.hidden = isVisible;
+      }
+      if (!isVisible) {
+        allVisible = false;
+      }
+    }
+    addProviderWrap.hidden = allVisible;
   };
 
   return {

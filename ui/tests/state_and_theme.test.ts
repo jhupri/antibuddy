@@ -1072,11 +1072,11 @@ describe("ui/src/style.css theme tokens & WCAG AA contrast", () => {
 
   const rootMatch = /:root\s*\{([\s\S]*?)\n\}/.exec(css);
   const lightSwitchMatch =
-    /:root\[data-theme="light"\],\s*\.companion-root\[data-theme="light"\]\s*\{([\s\S]*?)\n\}/.exec(
+    /:root\[data-theme="light"\],\s*\.antibuddy-root\[data-theme="light"\]\s*\{([\s\S]*?)\n\}/.exec(
       css,
     );
   const darkSwitchMatch =
-    /:root\[data-theme="dark"\],\s*\.companion-root\[data-theme="dark"\]\s*\{([\s\S]*?)\n\}/.exec(
+    /:root\[data-theme="dark"\],\s*\.antibuddy-root\[data-theme="dark"\]\s*\{([\s\S]*?)\n\}/.exec(
       css,
     );
 
@@ -1231,10 +1231,10 @@ describe("ui/src/style.css theme tokens & WCAG AA contrast", () => {
       "Closed [popover]:not(:popover-open) must enforce display: none so author display: flex on popovers (e.g. .hdr-popover) never intercepts pointer clicks",
     );
 
-    // 3-tier @container companion header breakpoints, CSS Anchor Positioning, and switch styles
-    assert.ok(css.includes("@container companion (max-width: 519px)"));
-    assert.ok(css.includes("@container companion (max-width: 439px)"));
-    assert.ok(css.includes("@container companion (max-width: 380px)"));
+    // 3-tier @container antibuddy header breakpoints, CSS Anchor Positioning, and switch styles
+    assert.ok(css.includes("@container antibuddy (max-width: 519px)"));
+    assert.ok(css.includes("@container antibuddy (max-width: 439px)"));
+    assert.ok(css.includes("@container antibuddy (max-width: 380px)"));
     assert.ok(css.includes(".hdr:has(.hdr-action-pill.is-active:not([hidden]))"));
     assert.ok(css.includes("@supports (anchor-name: --a)"));
     assert.ok(css.includes(".ui-switch[aria-checked=\"true\"]"));

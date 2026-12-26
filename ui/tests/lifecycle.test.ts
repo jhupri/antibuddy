@@ -688,7 +688,7 @@ describe("ui/src/lifecycle.ts lifecycle controller", () => {
     noRemove.winEvents.dispatch("focus");
     noRemove.winEvents.dispatch("online");
     noRemove.docEvents.dispatch("keydown", { key: "Escape" });
-    noRemove.winEvents.dispatch("message", { data: { type: "companion-refresh" } });
+    noRemove.winEvents.dispatch("message", { data: { type: "antibuddy-refresh" } });
     noRemove.winEvents.dispatch("message", {
       data: { type: "theme-change", payload: { cssVariables: { "--background": "#121316" } } },
     });
@@ -812,13 +812,13 @@ describe("ui/src/lifecycle.ts lifecycle controller", () => {
     );
     assert.deepEqual(themes, ["dark", "light"]);
 
-    dispatchHostMessage({ type: "companion-refresh" }, handlers);
+    dispatchHostMessage({ type: "antibuddy-refresh" }, handlers);
     assert.equal(refreshCount, 1);
 
     // Controller enableHostMessages: false does not attach a window "message" listener.
     const disabled = createHarness({ enableHostMessages: false });
     assert.equal(disabled.winEvents.count("message"), 0);
-    disabled.winEvents.dispatch("message", { data: { type: "companion-refresh" } });
+    disabled.winEvents.dispatch("message", { data: { type: "antibuddy-refresh" } });
     assert.equal(disabled.hostRefreshes.length, 0);
 
     // Controller enableHostMessages: true attaches listener and forwards sanitized events.
@@ -841,7 +841,7 @@ describe("ui/src/lifecycle.ts lifecycle controller", () => {
     assert.deepEqual(enabled.appliedCssVars, [["--vscode-sideBar-background", "#f8f9fa"]]);
     assert.deepEqual(enabled.hostThemes, ["light"]);
 
-    enabled.winEvents.dispatch("message", { data: { type: "companion-refresh" } });
+    enabled.winEvents.dispatch("message", { data: { type: "antibuddy-refresh" } });
     assert.equal(enabled.hostRefreshes.length, 1);
   });
 });

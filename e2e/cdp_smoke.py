@@ -744,7 +744,7 @@ _MOCK_HOST_HTML = r"""<!doctype html>
             body: JSON.stringify(nextSnap),
           });
           if (frame && frame.contentWindow) {
-            frame.contentWindow.postMessage({ type: "companion-refresh" }, "*");
+            frame.contentWindow.postMessage({ type: "antibuddy-refresh" }, "*");
           }
         },
       };

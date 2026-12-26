@@ -1035,3 +1035,56 @@ describe("cold cache-write usage renders cacheWriteUsd in bars and tooltip", () 
     tooltip.destroy();
   });
 });
+
+describe("usage summary metrics strip and breakdown reasoning/cache telemetry", () => {
+  it("renders Think (reasoning_tokens), In, Cached In, Cache Write, Out, Cost, and Cache Saved in summary strip and model/provider breakdowns", () => {
+    const usage = loadUsage7d();
+    const summaryWithThink: UsageSummary = {
+      ...usage,
+      totals: {
+        ...usage.totals,
+        cache_write_tokens: 120,
+        reasoning_tokens: 450,
+      },
+      by_model: usage.by_model.map((row, idx) =>
+        idx === 0 ? { ...row, cache_write_tokens: 120, reasoning_tokens: 450 } : row,
+      ),
+      by_provider: usage.by_provider.map((row, idx) =>
+        idx === 0 ? { ...row, cache_write_tokens: 120, reasoning_tokens: 450 } : row,
+      ),
+    };
+    const actions = { onSelectRange: () => {}, onSelectUnit: () => {}, onSelectGroup: () => {} };
+
+    const modelHost = env.document.createElement("div");
+    modelHost.append(
+      buildUsageView(
+        makeState({ usageRange: "7d", usageUnit: "usd", usageGroup: "model", usageSummary: summaryWithThink }),
+        actions,
+      ) as unknown as FakeElement,
+    );
+
+    const tileLabels = modelHost.querySelectorAll(".usage-metrics .tile-k").map((n) => n.textContent);
+    assert.deepEqual(tileLabels, ["In", "Cached In", "Cache Write", "Out", "Think", "Cost", "Cache Saved"]);
+    const tileVals = modelHost.querySelectorAll(".usage-metrics .tile-v").map((n) => n.textContent);
+    assert.equal(tileVals[2], "120");
+    assert.equal(tileVals[4], "450");
+
+    const modelTelemetry = modelHost.querySelector(".breakdown-list .bk-telemetry")?.textContent ?? "";
+    assert.ok(modelTelemetry.includes("Think 450"), modelTelemetry);
+    assert.ok(modelTelemetry.includes("Cache Write 120"), modelTelemetry);
+    assert.ok(modelTelemetry.includes("Cached In "), modelTelemetry);
+    assert.ok(modelTelemetry.includes("Cost "), modelTelemetry);
+    assert.ok(modelTelemetry.includes("Cache Saved "), modelTelemetry);
+
+    const provHost = env.document.createElement("div");
+    provHost.append(
+      buildUsageView(
+        makeState({ usageRange: "7d", usageUnit: "usd", usageGroup: "provider", usageSummary: summaryWithThink }),
+        actions,
+      ) as unknown as FakeElement,
+    );
+    const provTelemetry = provHost.querySelector(".breakdown-list .bk-telemetry")?.textContent ?? "";
+    assert.ok(provTelemetry.includes("Think 450"), provTelemetry);
+    assert.ok(provTelemetry.includes("Cache Write 120"), provTelemetry);
+  });
+});

@@ -467,8 +467,12 @@ class TestUiSmoke(E2ETestCase):
                             self.assertNotIn(token, metrics["bodyText"], f"legacy copy {token!r} ({ctx})")
 
                         if tab_label == "Settings":
-                            self.assertIn("OpenAI Codex", metrics["bodyText"], f"OpenAI Codex card missing ({ctx})")
-                            self.assertIn("Sign in with ChatGPT", metrics["bodyText"], f"Codex sign-in CTA missing ({ctx})")
+                            session.eval_app(
+                                "document.querySelector('[data-add-provider=\"codex\"]')?.click()"
+                            )
+                            codex_text = session.eval_app("document.body.innerText || ''")
+                            self.assertIn("OpenAI Codex", codex_text, f"OpenAI Codex card missing ({ctx})")
+                            self.assertIn("Sign in with ChatGPT", codex_text, f"Codex sign-in CTA missing ({ctx})")
 
                         # Primary text WCAG AA >= 4.5:1 in both Dark and Light.
                         brand_ratio = wcag_contrast_ratio(

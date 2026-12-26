@@ -325,7 +325,7 @@ test("serves stale sibling cache with 0ms SWR on active totals change & snapshot
 
   // 3) companion-refresh message still hard-evicts cache
   app.hostEvents.dispatchEvent(
-    Object.assign(new FakeEvent("message"), { data: { type: "companion-refresh" } }),
+    Object.assign(new FakeEvent("message"), { data: { type: "antibuddy-refresh" } }),
   );
   await setImmediate();
   await setImmediate();
@@ -487,7 +487,7 @@ test("Guardrail 5: poll skips while usageLoading, minCacheEpoch/rangeEpoch preve
 
   // Switch back to usage, invalidate via companion-refresh so next switch is cold miss
   app.hostEvents.dispatchEvent(
-    Object.assign(new FakeEvent("message"), { data: { type: "companion-refresh" } }),
+    Object.assign(new FakeEvent("message"), { data: { type: "antibuddy-refresh" } }),
   );
   await setImmediate();
   await setImmediate();
@@ -792,7 +792,7 @@ test("companion-refresh arriving while state.refreshing is true queues one follo
 
   // companion-refresh arrives while poll #2 is in flight -> queued instead of dropped
   app.hostEvents.dispatchEvent(
-    Object.assign(new FakeEvent("message"), { data: { type: "companion-refresh" } }),
+    Object.assign(new FakeEvent("message"), { data: { type: "antibuddy-refresh" } }),
   );
   assert.equal(settingsCalls, 2, "must not start overlapping get_settings while refreshing");
 
@@ -946,7 +946,7 @@ test("OpenCode Go controls recover enabled state after save_opencode_go settles 
 
   // Trigger companion-refresh while save_opencode_go is still in flight -> calls updateSettingsViews() -> openCodeGoCard.update(isWriteInFlight(state))
   hostEvents.dispatchEvent(
-    Object.assign(new FakeEvent("message"), { data: { type: "companion-refresh" } }),
+    Object.assign(new FakeEvent("message"), { data: { type: "antibuddy-refresh" } }),
   );
   await setImmediate();
   await setImmediate();

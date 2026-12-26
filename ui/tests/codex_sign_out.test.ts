@@ -107,7 +107,7 @@ test("confirmed Codex sign-out removes cached quota even when the response is lo
   assert.equal(remaining(), undefined, "quota clears before awaiting the mutation");
   env.flushTimers(); // A scheduled background poll cannot start during the write.
   assert.deepEqual(calls, ["/_api/get_settings", "/_api/disconnect_codex"]);
-  hostEvents.dispatchEvent(Object.assign(new FakeEvent("message"), { data: { type: "companion-refresh" } }));
+  hostEvents.dispatchEvent(Object.assign(new FakeEvent("message"), { data: { type: "antibuddy-refresh" } }));
   assert.equal(calls.at(-1), "/_api/get_settings");
 
   authenticated = false;

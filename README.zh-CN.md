@@ -27,7 +27,7 @@
 </p>
 
 <p align="center">
-  <a href="#为什么用-antigravity-companion">特性</a> ·
+  <a href="#为什么用-antibuddy">特性</a> ·
   <a href="#目前支持的服务商">服务商</a> ·
   <a href="#安装">安装</a> ·
   <a href="#使用方法">使用</a> ·
@@ -162,7 +162,7 @@ uvx --refresh antibuddy install
 
 ## 使用方法
 
-1. **打开 Antigravity** — 从 Dock、Spotlight 或应用启动器打开*（如果本来就在运行，请先彻底退出——macOS 按 `Cmd+Q`——再重开；Windows 请从开始菜单打开 **Antigravity (Companion)**）*。
+1. **打开 Antigravity** — 从 Dock、Spotlight 或应用启动器打开*（如果本来就在运行，请先彻底退出——macOS 按 `Cmd+Q`——再重开；Windows 请从开始菜单打开 **Antigravity (AntiBuddy)**）*。
 2. **打开插件面板** — 点击**页面按钮**打开页面菜单，选 **Plugins → AntiBuddy**（或者在左侧边栏点 **Plugins** 打开全屏视图）。也可以直接在对话框里让 Antigravity 帮你打开：*"Open the AntiBuddy settings panel"*。
 
    <p align="center">
@@ -186,7 +186,7 @@ uvx --refresh antibuddy install
 
 AntiBuddy 完全在本地运行：插件本地服务只绑定 `127.0.0.1`，并在启动监听后再次校验绑定地址。各服务商的 API Key 单独保存在主配置之外、仅当前用户可读写的权限文件中；本地用量统计只记录 Token 数、模型与服务商归属、延迟及请求关联 ID，**绝不记录任何 Prompt 或回复内容**；你与模型服务商之间没有任何云端中转。漏洞上报与安全设计细节见 [`SECURITY.md`](https://github.com/jhupri/antibuddy/blob/main/SECURITY.md)。
 
-> **本地 Ollama 隐私边界说明：** 使用 `(Ollama Local)` 模型时，所有 Prompt、代码片段、工具调用与回复均仅在 `127.0.0.1` 本机回环内流转（`Antigravity → antibuddy → Local Ollama`），Companion 遵循宪章 `C1` 绝不留存内容。在 Antigravity 桌面端中，插件通过合并 Google 的模型目录响应（`/v1internal:fetchAvailableModels`，仅元数据）注入本地模型条目，并透传宿主发起的其他 `/v1internal` 请求；Antigravity 自身也可能产生不经过代理的直连网络请求（如登录认证、遥测或内置辅助调用）。如需严格断网隔离，建议使用 `agy` CLI（`antibuddy models --json` 配合 `GOOGLE_GEMINI_BASE_URL`）并结合操作系统级网络隔离。
+> **本地 Ollama 隐私边界说明：** 使用 `(Ollama Local)` 模型时，所有 Prompt、代码片段、工具调用与回复均仅在 `127.0.0.1` 本机回环内流转（`Antigravity → antibuddy → Local Ollama`），AntiBuddy 遵循宪章 `C1` 绝不留存内容。在 Antigravity 桌面端中，插件通过合并 Google 的模型目录响应（`/v1internal:fetchAvailableModels`，仅元数据）注入本地模型条目，并透传宿主发起的其他 `/v1internal` 请求；Antigravity 自身也可能产生不经过代理的直连网络请求（如登录认证、遥测或内置辅助调用）。如需严格断网隔离，建议使用 `agy` CLI（`antibuddy models --json` 配合 `GOOGLE_GEMINI_BASE_URL`）并结合操作系统级网络隔离。
 
 ---
 

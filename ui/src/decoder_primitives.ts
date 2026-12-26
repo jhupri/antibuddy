@@ -54,5 +54,5 @@ export function formatCaughtError(err: unknown): string {
   if (err instanceof Error && err.message.trim().length > 0) {
     return err.message;
   }
-  return "Request failed. Check the companion sidecar connection.";
+  return "Request failed. Check the AntiBuddy sidecar connection.";
 }

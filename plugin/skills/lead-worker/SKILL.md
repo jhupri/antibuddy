@@ -45,7 +45,7 @@ Stay in **one session** when any of these apply:
     Headers: `Content-Type: application/json`, `Connect-Protocol-Version: 1`, `x-antigravity-csrf-token: $ANTIGRAVITY_CSRF_TOKEN`
 - **Picking the Worker model (`clientModelConfigs`):**
   - Query `GetCascadeModelConfigData` first. Skip models where `quotaInfo.remainingFraction == 0`, or where `quotaInfo.resetTime` is set without `remainingFraction`.
-  - Allow enabled `companion/*` or `gemini-api://*` entries when `quotaInfo` is omitted.
+  - Allow enabled `antibuddy/*` or `gemini-api://*` entries when `quotaInfo` is omitted.
   - Default preference order (unless user specifies one): `deepseek-v4.1-flash` → `glm-5.` → `kimi-k3.1` → `ollama` → `helium` → `flash`.
   - Pass `{"projectId": "$ANTIGRAVITY_PROJECT_ID", "title": "Worker: <short task>", "tags": ["lead-worker"], "model": "<resolved modelId or modelOrAlias.model>", "prompt": [{"text": "/worker\n[TASK <ID>] ..."}]}` to `CreateConversation`. Never pass a display `label` (`400`) or unverified slug (silently falls back to `flash`).
 - **Sandbox & startup notes:**

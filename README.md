@@ -27,7 +27,7 @@
 </p>
 
 <p align="center">
-  <a href="#why-antigravity-companion">Why</a> ·
+  <a href="#why-antibuddy">Why</a> ·
   <a href="#what-works-today">Providers</a> ·
   <a href="#install">Install</a> ·
   <a href="#usage">Usage</a> ·
@@ -116,7 +116,7 @@ Antigravity speaks the Gemini API. AntiBuddy runs as a local Antigravity plugin 
 
 The curated Ollama Cloud catalog is **DeepSeek V4 Pro**, **DeepSeek V4.1 Flash**, **Gemma 4 31B**, **GLM-5.3**, **GLM-5.3 Flash**, **GPT-OSS 120B**, **Hy4**, **Kimi K3.1 Pro**, **MiMo V2.6 Pro**, **MiniMax M3.1 Flash**, **Mistral Large 4**, and **Muse Spark Open** — four enabled by default. In the picker each appears with an `(Ollama)` suffix. Each entry carries its publisher, context window, the thinking-effort levels that model actually supports (for example `low`/`medium`/`high`/`max`, or an on/off thinking toggle), and a list-price rate card in its tooltip so you can see cost per 1M tokens before you pick it.
 
-OpenCode Go models are listed straight from OpenCode's public model catalog and refreshed every few hours, so new models show up without a companion update. They appear with an `(OpenCode Go)` suffix; **Kimi K3.1 Pro** and **DeepSeek V4.1 Flash** are enabled by default, and you can switch on any other model in **Settings**. OpenCode Go models are served over OpenAI Chat Completions, OpenAI Responses, and the Anthropic Messages API alike — including Messages-only models such as **Claude Haiku 5.5**, **Qwen4 Max**, and **MiniMax-M3** — with prompt caching on supported models and cache-write tokens tracked in Monitor and Usage & Costs, so cached turns are priced accurately instead of being folded into the plain input rate.
+OpenCode Go models are listed straight from OpenCode's public model catalog and refreshed every few hours, so new models show up without an AntiBuddy update. They appear with an `(OpenCode Go)` suffix; **Kimi K3.1 Pro** and **DeepSeek V4.1 Flash** are enabled by default, and you can switch on any other model in **Settings**. OpenCode Go models are served over OpenAI Chat Completions, OpenAI Responses, and the Anthropic Messages API alike — including Messages-only models such as **Claude Haiku 5.5**, **Qwen4 Max**, and **MiniMax-M3** — with prompt caching on supported models and cache-write tokens tracked in Monitor and Usage & Costs, so cached turns are priced accurately instead of being folded into the plain input rate.
 
 Local Ollama models are discovered live from your local Ollama daemon at `http://127.0.0.1:11434` (no API key required) or a remote `https://` Ollama host. They appear with an `(Ollama Local)` suffix in the picker — including thinking controls, structured JSON output support, and an optional `num_ctx` context override — and track tokens in Monitor and Usage & Costs at `$0.00`, independently alongside Ollama Cloud.
 
@@ -183,7 +183,7 @@ See [`docs/design/dock-launcher-and-install.md`](https://github.com/jhupri/antib
 
 ## Usage
 
-1. **Open Antigravity** from your Dock, Spotlight, or launcher *(if it's already running, quit completely first — `Cmd+Q` on macOS — and reopen it; on Windows, launch **Antigravity (Companion)** from the Start Menu)*.
+1. **Open Antigravity** from your Dock, Spotlight, or launcher *(if it's already running, quit completely first — `Cmd+Q` on macOS — and reopen it; on Windows, launch **Antigravity (AntiBuddy)** from the Start Menu)*.
 2. **Open the panel** — click the **page button** to open the page menu, then **Plugins → AntiBuddy** (or open **Plugins** in the left sidebar for the full-page view). You can also just ask Antigravity: *"Open the AntiBuddy settings panel"*.
 
    <p align="center">
@@ -205,9 +205,9 @@ See [`docs/design/dock-launcher-and-install.md`](https://github.com/jhupri/antib
 
 ## Privacy & Security
 
-AntiBuddy runs strictly locally — the plugin sidecar binds `127.0.0.1` only and re-checks its bound address before serving. Provider API keys are stored outside your main config in owner-only files, local usage tracking records token counts, model and provider attribution, latency, and identifiers for correlating requests — never prompt or response text — and there is no companion cloud service between you and the provider. See [`SECURITY.md`](https://github.com/jhupri/antibuddy/blob/main/SECURITY.md) for vulnerability reporting and security details.
+AntiBuddy runs strictly locally — the plugin sidecar binds `127.0.0.1` only and re-checks its bound address before serving. Provider API keys are stored outside your main config in owner-only files, local usage tracking records token counts, model and provider attribution, latency, and identifiers for correlating requests — never prompt or response text — and there is no AntiBuddy cloud service between you and the provider. See [`SECURITY.md`](https://github.com/jhupri/antibuddy/blob/main/SECURITY.md) for vulnerability reporting and security details.
 
-> **Local Ollama privacy boundary:** When you chat with an `(Ollama Local)` model, every prompt, code snippet, tool call/output, and model completion stays strictly on `127.0.0.1` (`Antigravity → antibuddy → Local Ollama`) with zero content retention in Companion. Note that in Antigravity Desktop, Companion injects model-picker entries by merging into Google's model-catalog response (`/v1internal:fetchAvailableModels`, metadata only) and passes other host-initiated `/v1internal` calls through; Antigravity itself may also make direct non-proxied network calls (authentication, telemetry, or built-in helper calls). If you need strict air-gapped isolation, pair `agy` CLI (`antibuddy models --json` + `GOOGLE_GEMINI_BASE_URL`) with OS-level network isolation.
+> **Local Ollama privacy boundary:** When you chat with an `(Ollama Local)` model, every prompt, code snippet, tool call/output, and model completion stays strictly on `127.0.0.1` (`Antigravity → antibuddy → Local Ollama`) with zero content retention in AntiBuddy. Note that in Antigravity Desktop, AntiBuddy injects model-picker entries by merging into Google's model-catalog response (`/v1internal:fetchAvailableModels`, metadata only) and passes other host-initiated `/v1internal` calls through; Antigravity itself may also make direct non-proxied network calls (authentication, telemetry, or built-in helper calls). If you need strict air-gapped isolation, pair `agy` CLI (`antibuddy models --json` + `GOOGLE_GEMINI_BASE_URL`) with OS-level network isolation.
 
 ---
 
@@ -228,7 +228,7 @@ Create a key at [`openrouter.ai/keys`](https://openrouter.ai/keys), paste it int
 ### How do I connect Ollama Cloud or OpenCode Go in Google Antigravity?
 
 - **Ollama Cloud:** Paste an API key from [`ollama.com/settings/keys`](https://ollama.com/settings/keys), click **Save** and **Test**, and enable any of the 12 curated `(Ollama)` models (including `DeepSeek V4.1 Flash`, `Gemma 4 31B`, `GLM-5.3`, and `Kimi K3.1 Pro`) with thinking-effort controls, rate tooltips, and included allowance / credit balance tracking.
-- **Ollama Local:** Toggle **Settings → Ollama Local** on with your local Ollama daemon running at `http://127.0.0.1:11434` (or a remote `https://` Ollama endpoint) — no API key required. Companion discovers installed chat models live via `/api/tags` + `/api/show`, filters out embedding-only models, surfaces thinking controls and optional `num_ctx` overrides, and tracks local usage at `$0.00` independently alongside Ollama Cloud.
+- **Ollama Local:** Toggle **Settings → Ollama Local** on with your local Ollama daemon running at `http://127.0.0.1:11434` (or a remote `https://` Ollama endpoint) — no API key required. AntiBuddy discovers installed chat models live via `/api/tags` + `/api/show`, filters out embedding-only models, surfaces thinking controls and optional `num_ctx` overrides, and tracks local usage at `$0.00` independently alongside Ollama Cloud.
 - **OpenCode Go:** Paste your API key from [`opencode.ai/console/go`](https://opencode.ai/console/go), click **Save** and **Test**, and pick models from the live catalog (refreshed every 6 hours). OpenCode Go routes across OpenAI Chat Completions, OpenAI Responses, and Anthropic Messages APIs with prompt caching, `cache_write_tokens` accounting, and 5-hour / weekly / monthly usage limits.
 
 ### How does AntiBuddy track token usage, prompt-cache hits, and costs?
@@ -237,7 +237,7 @@ Tracking works automatically from day one — including for **built-in Antigravi
 
 ### Does AntiBuddy read or store my prompts or send traffic through a third-party cloud?
 
-No. The Rust sidecar binds `127.0.0.1` loopback only and routes requests directly from your machine to the provider you configured — there is no companion cloud relay. Credentials live in owner-only (`0700`/`0600`) files under `auth/` outside Antigravity's `config.json`, and under Project Charter rule `C1`, AntiBuddy never logs, caches, or persists prompts, responses, thinking text, or tool payloads.
+No. The Rust sidecar binds `127.0.0.1` loopback only and routes requests directly from your machine to the provider you configured — there is no AntiBuddy cloud relay. Credentials live in owner-only (`0700`/`0600`) files under `auth/` outside Antigravity's `config.json`, and under Project Charter rule `C1`, AntiBuddy never logs, caches, or persists prompts, responses, thinking text, or tool payloads.
 
 ---
 

@@ -1054,11 +1054,11 @@ describe("formatCaughtError, normalizeHostPlatform & validateApiKey", () => {
     assert.equal(formatCaughtError(new Error("Boom")), "Boom");
     assert.equal(
       formatCaughtError(new Error("   ")),
-      "Request failed. Check the companion sidecar connection.",
+      "Request failed. Check the AntiBuddy sidecar connection.",
     );
     assert.equal(
       formatCaughtError("plain string"),
-      "Request failed. Check the companion sidecar connection.",
+      "Request failed. Check the AntiBuddy sidecar connection.",
     );
   });
 
