@@ -4,6 +4,8 @@ All notable changes to AntiBuddy (and its upstream origin, Antigravity Companion
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-26
+
 ### Added
 - **Custom Providers & Models** — Add multiple OpenAI-compatible or Anthropic-compatible endpoints with custom URLs, credentials, and model IDs; add model IDs to supported built-in providers.
 - **Live Active-Model Cache Monitor** — Added a dark Material 3 Expressive SVG donut showing cached input, new input, output, thinking tokens, and cache-hit percentage.
