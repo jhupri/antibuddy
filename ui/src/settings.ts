@@ -463,58 +463,7 @@ export function createSettingsView(deps: SettingsViewDeps): SettingsViewControll
     }
   };
 
-  addProviderSectionCleanup();
-
-  // Provider card collapsing: keep only first 3, make compact with green connected styling
-  const PROVIDER_ORDER = ['magpie', 'openrouter', 'tokens_bd', 'custom'];
-  const MAX_VISIBLE_CARDS = 3;
-
-  const collapseProviderCards = (currentCards) => {
-    if (currentCards.length <= MAX_VISIBLE_CARDS) {
-      // No collapsing needed, just make them compact
-      currentCards.forEach(card => {
-        card.setCompactState(true);
-        card.showCompactInfo();
-      });
-      return currentCards;
-    }
-
-    // Keep only the first MAX_VISIBLE_CARDS cards
-    const keptCards = currentCards.slice(0, MAX_VISIBLE_CARDS);
-    const removedCards = currentCards.slice(MAX_VISIBLE_CARDS);
-
-    // Remove later configured cards from DOM
-    removedCards.forEach(card => {
-      if (card.element && card.element.parentNode) {
-        card.element.parentNode.removeChild(card.element);
-      }
-    });
-
-    // Make kept cards compact with green status styling
-    keptCards.forEach(card => {
-      card.setCompactState(true);
-      card.showCompactInfo();
-      card.updateStatusStyle('connected');
-    });
-
-    return keptCards;
-  };
-
-  // Initialize on settings page load
-  const initializeProviderCollapse = () => {
-    const providerCards = document.querySelectorAll('.provider-card:not(.custom-prov-card)');
-    const cardsArray = Array.from(providerCards);
-
-    // Filter to only visible providers in order
-    const visibleCards = cardsArray.filter(card => {
-      const providerName = card.dataset.provider || '';
-      return PROVIDER_ORDER.includes(providerName);
-    });
-
-    collapseProviderCards(visibleCards);
-  };
-
-  initializeProviderCollapse();
+addProviderSectionCleanup();
 
   const update = (state: AppState): void => {
     lastState = state;
