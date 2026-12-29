@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::fmt;
 use std::fs::{self, File, TryLockError};
 use std::io::{self, ErrorKind};
@@ -8,7 +9,7 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 
 use crate::codex_quota::CodexSignInBinding;
-use crate::config::CoreError;
+use crate::config::{CoreError, validate_custom_provider_id};
 use crate::fs_safe::{
     self, AtomicWriteOptions, FileStamp, FsError, OpenRegularMode, ParentDirPolicy, RejectedReason,
     SymlinkPolicy, TargetFilePolicy,
@@ -864,6 +865,67 @@ pub trait AuthStore: Send + Sync {
     fn load_openrouter(&self) -> Result<Option<OpenRouterCredentials>, CoreError>;
     fn save_openrouter(&self, creds: &OpenRouterCredentials) -> Result<(), CoreError>;
     fn clear_openrouter(&self) -> Result<(), CoreError>;
+    fn load_openrouter_account(
+        &self,
+        id: &str,
+    ) -> Result<Option<OpenRouterCredentials>, CoreError> {
+        let _ = id;
+        Ok(None)
+    }
+    fn save_openrouter_account(
+        &self,
+        id: &str,
+        creds: &OpenRouterCredentials,
+    ) -> Result<(), CoreError> {
+        let _ = (id, creds);
+        Err(CoreError::InvalidAuthCredentials {
+            reason: "this credential store does not support OpenRouter accounts".to_string(),
+        })
+    }
+    fn clear_openrouter_account(&self, id: &str) -> Result<(), CoreError> {
+        let _ = id;
+        Ok(())
+    }
+    /// Moves legacy OpenRouter credentials into the configured default account when empty.
+    /// The legacy key is retained if the destination already has credentials.
+    fn migrate_legacy_openrouter_account(&self) -> Result<(), CoreError> {
+        let Some(legacy) = self.load_openrouter()? else {
+            return Ok(());
+        };
+        if self.load_openrouter_account("openrouter")?.is_some() {
+            return Ok(());
+        }
+        self.save_openrouter_account("openrouter", &legacy)?;
+        self.clear_openrouter()
+    }
+    fn load_magpie_account(&self, id: &str) -> Result<Option<CustomCredentials>, CoreError> {
+        let _ = id;
+        Ok(None)
+    }
+    fn save_magpie_account(&self, id: &str, creds: &CustomCredentials) -> Result<(), CoreError> {
+        let _ = (id, creds);
+        Err(CoreError::InvalidAuthCredentials {
+            reason: "this credential store does not support Magpie accounts".to_string(),
+        })
+    }
+    fn clear_magpie_account(&self, id: &str) -> Result<(), CoreError> {
+        let _ = id;
+        Ok(())
+    }
+    fn load_tokens_bd_account(&self, id: &str) -> Result<Option<CustomCredentials>, CoreError> {
+        let _ = id;
+        Ok(None)
+    }
+    fn save_tokens_bd_account(&self, id: &str, creds: &CustomCredentials) -> Result<(), CoreError> {
+        let _ = (id, creds);
+        Err(CoreError::InvalidAuthCredentials {
+            reason: "this credential store does not support tokens.bd accounts".to_string(),
+        })
+    }
+    fn clear_tokens_bd_account(&self, id: &str) -> Result<(), CoreError> {
+        let _ = id;
+        Ok(())
+    }
     fn load_opencode_go(&self) -> Result<Option<OpenCodeGoCredentials>, CoreError> {
         Ok(None)
     }
@@ -917,9 +979,32 @@ impl FileAuthStore {
         self.auth_dir.join(OPENROUTER_AUTH_FILENAME)
     }
 
+    fn account_path(&self, provider: &str, id: &str) -> Result<PathBuf, CoreError> {
+        fs_safe::validate_path(&self.auth_dir)?;
+        validate_custom_provider_id(id)?;
+        Ok(self.auth_dir.join(provider).join(format!("{id}.json")))
+    }
+
+    fn openrouter_account_path(&self, id: &str) -> Result<PathBuf, CoreError> {
+        self.account_path("openrouter_accounts", id)
+    }
+
     pub fn opencode_go_path(&self) -> PathBuf {
         self.auth_dir
             .join(crate::opencode_go::OPENCODE_GO_AUTH_FILENAME)
+    }
+
+    /// Moves the legacy OpenRouter key into its named account. Credentials for
+    /// providers hidden from new setup remain available to existing integrations.
+    /// Call only after the migrated config was saved securely.
+    pub fn migrate_retired_provider_credentials(&self) -> Result<(), CoreError> {
+        if let Some(legacy) = self.load_openrouter()?
+            && self.load_openrouter_account("openrouter")?.is_none()
+        {
+            self.save_openrouter_account("openrouter", &legacy)?;
+            self.clear_openrouter()?;
+        }
+        Ok(())
     }
 
     pub fn inspect_opencode_go_stamp(&self) -> FileStamp {
@@ -1167,6 +1252,30 @@ impl AuthStore for FileAuthStore {
         Some(self.inspect_opencode_go_stamp())
     }
 
+    fn load_magpie_account(&self, id: &str) -> Result<Option<CustomCredentials>, CoreError> {
+        load_provider_account(self.account_path("magpie_accounts", id)?)
+    }
+
+    fn save_magpie_account(&self, id: &str, creds: &CustomCredentials) -> Result<(), CoreError> {
+        save_provider_account(self.account_path("magpie_accounts", id)?, creds)
+    }
+
+    fn clear_magpie_account(&self, id: &str) -> Result<(), CoreError> {
+        clear_provider_account(self.account_path("magpie_accounts", id)?)
+    }
+
+    fn load_tokens_bd_account(&self, id: &str) -> Result<Option<CustomCredentials>, CoreError> {
+        load_provider_account(self.account_path("tokens_bd_accounts", id)?)
+    }
+
+    fn save_tokens_bd_account(&self, id: &str, creds: &CustomCredentials) -> Result<(), CoreError> {
+        save_provider_account(self.account_path("tokens_bd_accounts", id)?, creds)
+    }
+
+    fn clear_tokens_bd_account(&self, id: &str) -> Result<(), CoreError> {
+        clear_provider_account(self.account_path("tokens_bd_accounts", id)?)
+    }
+
     fn load_opencode_go(&self) -> Result<Option<OpenCodeGoCredentials>, CoreError> {
         if fs_safe::inspect_existing_dir(&self.auth_dir)?.is_none() {
             return Ok(None);
@@ -1277,6 +1386,56 @@ impl AuthStore for FileAuthStore {
             Err(source) => Err(CoreError::Io { path, source }),
         }
     }
+
+    fn load_openrouter_account(
+        &self,
+        id: &str,
+    ) -> Result<Option<OpenRouterCredentials>, CoreError> {
+        let path = self.openrouter_account_path(id)?;
+        if fs_safe::inspect_existing_dir(path.parent().expect("account path parent"))?.is_none() {
+            return Ok(None);
+        }
+        let Some((raw, _)) = fs_safe::read_regular_file_utf8_bounded(
+            &path,
+            MAX_AUTH_FILE_BYTES,
+            SymlinkPolicy::Reject,
+        )?
+        else {
+            return Ok(None);
+        };
+        OpenRouterCredentials::from_json_str(&raw, &path)
+    }
+
+    fn save_openrouter_account(
+        &self,
+        id: &str,
+        creds: &OpenRouterCredentials,
+    ) -> Result<(), CoreError> {
+        creds.validate()?;
+        let path = self.openrouter_account_path(id)?;
+        let mut payload =
+            serde_json::to_string_pretty(creds).map_err(|err| CoreError::SerializeAuth {
+                reason: err.to_string(),
+            })?;
+        payload.push('\n');
+        fs_safe::write_atomic(&path, payload.as_bytes(), AUTH_WRITE_OPTIONS)?;
+        Ok(())
+    }
+
+    fn clear_openrouter_account(&self, id: &str) -> Result<(), CoreError> {
+        let path = self.openrouter_account_path(id)?;
+        if fs_safe::inspect_existing_dir(path.parent().expect("account path parent"))?.is_none() {
+            return Ok(());
+        }
+        if fs_safe::inspect_regular_file_if_exists(&path, None)?.is_none() {
+            return Ok(());
+        }
+        match fs::remove_file(&path) {
+            Ok(()) => Ok(()),
+            Err(err) if err.kind() == ErrorKind::NotFound => Ok(()),
+            Err(source) => Err(CoreError::Io { path, source }),
+        }
+    }
 }
 
 /// In-memory `AuthStore` for fast hermetic unit tests.
@@ -1286,6 +1445,9 @@ pub struct MemoryAuthStore {
     codex: RwLock<Option<CodexCredentials>>,
     ollama: RwLock<Option<OllamaCredentials>>,
     openrouter: RwLock<Option<OpenRouterCredentials>>,
+    openrouter_accounts: RwLock<HashMap<String, OpenRouterCredentials>>,
+    magpie_accounts: RwLock<HashMap<String, CustomCredentials>>,
+    tokens_bd_accounts: RwLock<HashMap<String, CustomCredentials>>,
     opencode_go: RwLock<Option<OpenCodeGoCredentials>>,
 }
 
@@ -1300,6 +1462,9 @@ impl MemoryAuthStore {
             codex: RwLock::new(None),
             ollama: RwLock::new(None),
             openrouter: RwLock::new(None),
+            openrouter_accounts: RwLock::new(HashMap::new()),
+            magpie_accounts: RwLock::new(HashMap::new()),
+            tokens_bd_accounts: RwLock::new(HashMap::new()),
             opencode_go: RwLock::new(None),
         }
     }
@@ -1310,6 +1475,9 @@ impl MemoryAuthStore {
             codex: RwLock::new(Some(creds)),
             ollama: RwLock::new(None),
             openrouter: RwLock::new(None),
+            openrouter_accounts: RwLock::new(HashMap::new()),
+            magpie_accounts: RwLock::new(HashMap::new()),
+            tokens_bd_accounts: RwLock::new(HashMap::new()),
             opencode_go: RwLock::new(None),
         }
     }
@@ -1320,6 +1488,9 @@ impl MemoryAuthStore {
             codex: RwLock::new(None),
             ollama: RwLock::new(Some(OllamaCredentials::new(api_key))),
             openrouter: RwLock::new(None),
+            openrouter_accounts: RwLock::new(HashMap::new()),
+            magpie_accounts: RwLock::new(HashMap::new()),
+            tokens_bd_accounts: RwLock::new(HashMap::new()),
             opencode_go: RwLock::new(None),
         }
     }
@@ -1330,6 +1501,9 @@ impl MemoryAuthStore {
             codex: RwLock::new(None),
             ollama: RwLock::new(Some(creds)),
             openrouter: RwLock::new(None),
+            openrouter_accounts: RwLock::new(HashMap::new()),
+            magpie_accounts: RwLock::new(HashMap::new()),
+            tokens_bd_accounts: RwLock::new(HashMap::new()),
             opencode_go: RwLock::new(None),
         }
     }
@@ -1340,6 +1514,9 @@ impl MemoryAuthStore {
             codex: RwLock::new(None),
             ollama: RwLock::new(None),
             openrouter: RwLock::new(Some(OpenRouterCredentials::new(api_key))),
+            openrouter_accounts: RwLock::new(HashMap::new()),
+            magpie_accounts: RwLock::new(HashMap::new()),
+            tokens_bd_accounts: RwLock::new(HashMap::new()),
             opencode_go: RwLock::new(None),
         }
     }
@@ -1350,8 +1527,47 @@ impl MemoryAuthStore {
             codex: RwLock::new(None),
             ollama: RwLock::new(None),
             openrouter: RwLock::new(Some(creds)),
+            openrouter_accounts: RwLock::new(HashMap::new()),
+            magpie_accounts: RwLock::new(HashMap::new()),
+            tokens_bd_accounts: RwLock::new(HashMap::new()),
             opencode_go: RwLock::new(None),
         }
+    }
+}
+
+fn load_provider_account(path: PathBuf) -> Result<Option<CustomCredentials>, CoreError> {
+    if fs_safe::inspect_existing_dir(path.parent().expect("account path parent"))?.is_none() {
+        return Ok(None);
+    }
+    let Some((raw, _)) =
+        fs_safe::read_regular_file_utf8_bounded(&path, MAX_AUTH_FILE_BYTES, SymlinkPolicy::Reject)?
+    else {
+        return Ok(None);
+    };
+    CustomCredentials::from_json_str(&raw, &path)
+}
+
+fn save_provider_account(path: PathBuf, creds: &CustomCredentials) -> Result<(), CoreError> {
+    let mut payload =
+        serde_json::to_string_pretty(creds).map_err(|err| CoreError::SerializeAuth {
+            reason: err.to_string(),
+        })?;
+    payload.push('\n');
+    fs_safe::write_atomic(&path, payload.as_bytes(), AUTH_WRITE_OPTIONS)?;
+    Ok(())
+}
+
+fn clear_provider_account(path: PathBuf) -> Result<(), CoreError> {
+    if fs_safe::inspect_existing_dir(path.parent().expect("account path parent"))?.is_none() {
+        return Ok(());
+    }
+    if fs_safe::inspect_regular_file_if_exists(&path, None)?.is_none() {
+        return Ok(());
+    }
+    match fs::remove_file(&path) {
+        Ok(()) => Ok(()),
+        Err(err) if err.kind() == ErrorKind::NotFound => Ok(()),
+        Err(source) => Err(CoreError::Io { path, source }),
     }
 }
 
@@ -1443,6 +1659,93 @@ impl AuthStore for MemoryAuthStore {
     fn clear_openrouter(&self) -> Result<(), CoreError> {
         let mut guard = self.openrouter.write().unwrap_or_else(|e| e.into_inner());
         *guard = None;
+        Ok(())
+    }
+
+    fn load_openrouter_account(
+        &self,
+        id: &str,
+    ) -> Result<Option<OpenRouterCredentials>, CoreError> {
+        validate_custom_provider_id(id)?;
+        Ok(self
+            .openrouter_accounts
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(id)
+            .cloned())
+    }
+
+    fn save_openrouter_account(
+        &self,
+        id: &str,
+        creds: &OpenRouterCredentials,
+    ) -> Result<(), CoreError> {
+        validate_custom_provider_id(id)?;
+        creds.validate()?;
+        self.openrouter_accounts
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(id.to_string(), creds.clone());
+        Ok(())
+    }
+
+    fn clear_openrouter_account(&self, id: &str) -> Result<(), CoreError> {
+        validate_custom_provider_id(id)?;
+        self.openrouter_accounts
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(id);
+        Ok(())
+    }
+
+    fn load_magpie_account(&self, id: &str) -> Result<Option<CustomCredentials>, CoreError> {
+        validate_custom_provider_id(id)?;
+        Ok(self
+            .magpie_accounts
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(id)
+            .cloned())
+    }
+    fn save_magpie_account(&self, id: &str, creds: &CustomCredentials) -> Result<(), CoreError> {
+        validate_custom_provider_id(id)?;
+        self.magpie_accounts
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(id.to_string(), creds.clone());
+        Ok(())
+    }
+    fn clear_magpie_account(&self, id: &str) -> Result<(), CoreError> {
+        validate_custom_provider_id(id)?;
+        self.magpie_accounts
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(id);
+        Ok(())
+    }
+    fn load_tokens_bd_account(&self, id: &str) -> Result<Option<CustomCredentials>, CoreError> {
+        validate_custom_provider_id(id)?;
+        Ok(self
+            .tokens_bd_accounts
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(id)
+            .cloned())
+    }
+    fn save_tokens_bd_account(&self, id: &str, creds: &CustomCredentials) -> Result<(), CoreError> {
+        validate_custom_provider_id(id)?;
+        self.tokens_bd_accounts
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(id.to_string(), creds.clone());
+        Ok(())
+    }
+    fn clear_tokens_bd_account(&self, id: &str) -> Result<(), CoreError> {
+        validate_custom_provider_id(id)?;
+        self.tokens_bd_accounts
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(id);
         Ok(())
     }
 

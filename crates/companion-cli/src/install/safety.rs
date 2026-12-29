@@ -321,7 +321,21 @@ pub(crate) fn remove_dir_if_non_symlink(
     match core_inspect_existing_dir(path) {
         Ok(Some(_)) => {
             if !dry_run {
-                fs::remove_dir_all(path)?;
+                match fs::remove_dir_all(path) {
+                    Ok(()) => {}
+                    #[cfg(windows)]
+                    Err(err)
+                        if err.kind() == io::ErrorKind::PermissionDenied
+                            || matches!(err.raw_os_error(), Some(5 | 32 | 33)) =>
+                    {
+                        warnings.push(format!(
+                            "could not remove locked directory '{}'; preserving it",
+                            path.display()
+                        ));
+                        return Ok(false);
+                    }
+                    Err(err) => return Err(CliError::Io(err)),
+                }
             }
             Ok(true)
         }

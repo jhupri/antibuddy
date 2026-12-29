@@ -429,6 +429,15 @@ describe("Monitor conversation totals come from the usage log", () => {
     // Connected and scoped, but the log could not be read: the only amber case.
     const unreadable = render({ ...base, stats: null, session_usage: null });
     assert.ok(unreadable.textContent.includes("Usage log unavailable \u00b7 partial"));
+
+    // Recent live calls still belong in the monitor when the aggregate request counter is stale.
+    const recentCallStats = {
+      ...base.stats!,
+      usage: { ...base.stats!.usage, requests: 0 },
+      by_model: [modelRow({ model: "gemini-3.1-pro" })],
+    };
+    const staleAggregate = render({ ...base, stats: recentCallStats, session_usage: null });
+    assert.ok(staleAggregate.querySelector(".mon-model-hdr"));
   });
 
   it("keeps the repaint signature stable across timestamps and sensitive to totals", () => {
@@ -1312,6 +1321,51 @@ describe("Monitor conversation totals come from the usage log", () => {
     assert.equal(mergedUsage[0].row.requests, 8);
     assert.equal(mergedUsage[0].row.avg_latency_ms, 700);
     assert.ok(Math.abs((mergedUsage[0].costUsd ?? 0) - 0.008) < 1e-9);
+  });
+
+  it("renders status pill in empty states and keeps live flow telemetry above quota limits", () => {
+    const base = loadActiveSnapshot();
+    const disconnectedHost = render({
+      ...base,
+      ls_telemetry_active: false,
+      launcher_integration: base.launcher_integration
+        ? { ...base.launcher_integration, hybrid_active: false }
+        : null,
+      stats: null,
+      session_usage: null,
+    });
+    const pill = disconnectedHost.querySelector(".mon-status-pill");
+    assert.ok(pill !== null, "Expected non-interactive status pill on disconnected Monitor state");
+    assert.ok(pill.textContent.includes("Waiting for proxy traffic"));
+    assert.equal(disconnectedHost.querySelectorAll("button").length, 0);
+    assert.equal(disconnectedHost.querySelectorAll(".tile").length, 0);
+
+    const activeHost = render({
+      ...base,
+      config: {
+        ...base.config,
+        providers: {
+          ...base.config.providers,
+          codex: {
+            ...base.config.providers.codex,
+            authenticated: true,
+            enabled_models: ["gpt-5.4"],
+          },
+        },
+      },
+      codex_usage_limits: {
+        five_hour: { used_percent: 10, resets_at: 4_070_908_800, observed_at_ms: 1 },
+        weekly: { used_percent: 20, resets_at: 4_070_908_800, observed_at_ms: 1 },
+      },
+      session_usage: session(),
+    });
+    const liveCard = activeHost.querySelector(".monitor-active-session");
+    const limitsCard = activeHost.querySelector(".monitor-limits-card");
+    assert.ok(liveCard !== null && limitsCard !== null);
+    const liveIdx = activeHost.children.indexOf(liveCard);
+    const limitsIdx = activeHost.children.indexOf(limitsCard);
+    assert.ok(liveIdx >= 0 && limitsIdx > liveIdx, "Live session telemetry must render above quota limits");
+    assert.ok(liveCard.querySelector(".mon-flow-bar .mon-health-chip") !== null);
   });
 });
 

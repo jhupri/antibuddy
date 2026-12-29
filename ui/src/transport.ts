@@ -1,9 +1,12 @@
 import { formatCaughtError } from "./decoder_primitives.ts";
+import { parseInstallMagpieResult } from "./decoders.ts";
 import { DEV_DEBUG_TOOLS } from "./dev_debug/bridge.ts";
 import type {
   ApiKeyPatch,
+  InstallMagpieResult,
+  ModelInferenceTestArgs,
   SaveSettingsArgs,
-  TestConnectionProvider,
+  TestConnectionArgs,
   UsageRange,
 } from "./types.ts";
 
@@ -20,6 +23,8 @@ export type AllowedSidecarTool =
   | "get_openrouter_models"
   | "get_openrouter_key"
   | "get_ollama_local_models"
+  | "get_custom_provider_models"
+  | "test_model_inference"
   | "set_launcher_integration"
   | "start_codex_login"
   | "cancel_codex_login"
@@ -32,21 +37,25 @@ export type AllowedSidecarTool =
   | "cancel_reopen_with_companion"
   | "get_opencode_go"
   | "save_opencode_go"
-  | "test_opencode_go";
+  | "test_opencode_go"
+  | "install_magpie";
 
 export interface SidecarToolArgsMap {
   get_settings: { wake?: boolean; online?: boolean };
   get_usage: { range: UsageRange };
   save_settings: SaveSettingsArgs;
-  test_connection: { provider?: TestConnectionProvider; custom_id?: string };
+  test_connection: TestConnectionArgs;
   get_openrouter_models: {
+    account_id?: string;
     query?: string;
     scope?: "all" | "coding";
     free_only?: boolean;
     force_refresh?: boolean;
   };
-  get_openrouter_key: { force_refresh?: boolean };
+  get_openrouter_key: { account_id?: string; force_refresh?: boolean };
   get_ollama_local_models: { force_refresh?: boolean };
+  get_custom_provider_models: { dialect: "openai" | "anthropic"; base_url: string; api_key?: string | null };
+  test_model_inference: ModelInferenceTestArgs;
   set_launcher_integration: { enabled: boolean };
   start_codex_login: Record<string, never>;
   cancel_codex_login: Record<string, never>;
@@ -60,6 +69,7 @@ export interface SidecarToolArgsMap {
   get_opencode_go: Record<string, never>;
   save_opencode_go: { api_key?: ApiKeyPatch; enabled_models?: string[] };
   test_opencode_go: Record<string, never>;
+  install_magpie: Record<string, never>;
 }
 
 const ALLOWED_SIDECAR_TOOLS: ReadonlySet<string> = new Set<string>([
@@ -70,6 +80,8 @@ const ALLOWED_SIDECAR_TOOLS: ReadonlySet<string> = new Set<string>([
   "get_openrouter_models",
   "get_openrouter_key",
   "get_ollama_local_models",
+  "get_custom_provider_models",
+  "test_model_inference",
   "set_launcher_integration",
   "start_codex_login",
   "cancel_codex_login",
@@ -83,6 +95,7 @@ const ALLOWED_SIDECAR_TOOLS: ReadonlySet<string> = new Set<string>([
   "get_opencode_go",
   "save_opencode_go",
   "test_opencode_go",
+  "install_magpie",
   ...DEV_DEBUG_TOOLS,
 ]);
 
@@ -280,6 +293,28 @@ export async function callSidecarApi<K extends AllowedSidecarTool, T>(
     bodyObj.conversation_id = ctx.conversationId;
   }
   return postSidecarTool(ctx, toolName, bodyObj, parser);
+}
+
+export async function requireOk<K extends AllowedSidecarTool, T>(
+  ctx: SidecarContext,
+  toolName: K,
+  args: SidecarToolArgsMap[K],
+  parser: (raw: unknown) => T | null,
+): Promise<T> {
+  const outcome = await callSidecarApi(ctx, toolName, args, parser);
+  if (!outcome.ok) {
+    throw new Error(outcome.error);
+  }
+  return outcome.data;
+}
+
+export async function installMagpie(ctx?: SidecarContext): Promise<InstallMagpieResult> {
+  const resolvedCtx =
+    ctx ??
+    (typeof window !== "undefined"
+      ? detectSidecarContext(window.location.search, window.location.protocol)
+      : null) ?? { token: "", conversationId: null };
+  return requireOk(resolvedCtx, "install_magpie", {}, parseInstallMagpieResult);
 }
 
 export async function callSidecarDynamic<T>(

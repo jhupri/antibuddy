@@ -56,6 +56,33 @@ fn resolve_test_health_version_override() -> Option<String> {
     Some(trimmed.to_string())
 }
 
+fn migrate_startup_provider_suite(
+    config_path: &std::path::Path,
+    config: &mut companion_core::Config,
+) -> Result<FileAuthStore, CliError> {
+    let auth_store = FileAuthStore::for_config_path(config_path)?;
+    if auth_store.load_openrouter()?.is_some()
+        && !config
+            .providers
+            .openrouter_accounts
+            .iter()
+            .any(|account| account.id == "openrouter")
+    {
+        let mut upgraded = config.clone();
+        upgraded.providers.openrouter_accounts.push(
+            companion_core::config::OpenRouterAccountConfig {
+                id: "openrouter".to_string(),
+                name: "OpenRouter".to_string(),
+                ..Default::default()
+            },
+        );
+        upgraded.save_secure(config_path)?;
+        *config = upgraded;
+    }
+    auth_store.migrate_retired_provider_credentials()?;
+    Ok(auth_store)
+}
+
 fn resolve_proxy_role(options: &ServeOptions) -> &'static str {
     if options.watch_pid.is_some()
         || options.replace_stale
@@ -224,11 +251,12 @@ pub async fn run_serve_configured(options: ServeOptions) -> Result<(), CliError>
 
     let config_path = resolve_cli_config_path(options.config_override.as_deref())?;
     let mut config = load_config_checked(&config_path)?;
+    crate::precheck_existing_auth_dir(&config_path)?;
+    let startup_auth_store = migrate_startup_provider_suite(&config_path, &mut config)?;
     if let Some(port) = options.port_override {
         config.proxy.port = NonZeroU16::new(port).ok_or(CliError::InvalidPort(0))?;
     }
     config.validate()?;
-    crate::precheck_existing_auth_dir(&config_path)?;
 
     let usage_dir = config.effective_usage_dir()?;
     precheck_existing_data_dir(&usage_dir)?;
@@ -339,7 +367,7 @@ pub async fn run_serve_configured(options: ServeOptions) -> Result<(), CliError>
         paths
     };
     let usage_sink: Arc<dyn UsageSink> = Arc::clone(&sqlite_sink) as Arc<dyn UsageSink>;
-    let auth_store: Arc<dyn AuthStore> = Arc::new(FileAuthStore::for_config_path(&config_path)?);
+    let auth_store: Arc<dyn AuthStore> = Arc::new(startup_auth_store);
     let wake_detector = Arc::new(WakeDetector::new());
     companion_providers::enable_opencode_go_catalog_refresh();
     let mut codex_auth_options = codex_auth_options_from_env()?;

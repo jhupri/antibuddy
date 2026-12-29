@@ -33,7 +33,7 @@ export interface UsageLoader {
   invalidateCache: (keepRange?: UsageRange, maxBlockedEpoch?: number) => void;
   markCacheStale: (keepRange?: UsageRange, maxBlockedEpoch?: number) => void;
   applyCachedIfValid: () => void;
-  load: (range: UsageRange, silent: boolean) => Promise<void>;
+  load: (range: UsageRange, silent: boolean, allowOfflineRetry?: boolean) => Promise<void>;
   destroy: () => void;
 }
 
@@ -91,9 +91,13 @@ export function createUsageLoader(deps: UsageLoaderDeps): UsageLoader {
     }
   }
 
-  async function load(range: UsageRange, silent: boolean): Promise<void> {
+  async function load(
+    range: UsageRange,
+    silent: boolean,
+    allowOfflineRetry = false,
+  ): Promise<void> {
     if (
-      !state.connected ||
+      (!state.connected && !allowOfflineRetry) ||
       state.standalone ||
       isSessionExpired() ||
       isGone()
@@ -169,11 +173,14 @@ export function createUsageLoader(deps: UsageLoaderDeps): UsageLoader {
     if (outcome.ok) {
       state.usageSummary = outcome.data;
       state.usageError = null;
-    } else if (state.usageSummary !== null && state.usageSummary.range !== range) {
-      state.usageSummary = null;
+    } else {
       state.usageError = outcome.error;
-    } else if (!silent || !state.usageSummary) {
-      state.usageError = outcome.error;
+      if (
+        state.usageSummary !== null &&
+        (state.usageSummary.range !== range || state.usageSummary.totals.requests <= 0)
+      ) {
+        state.usageSummary = null;
+      }
     }
 
     if (state.activeTab === "usage") {
@@ -182,6 +189,10 @@ export function createUsageLoader(deps: UsageLoaderDeps): UsageLoader {
   }
 
   const actions: UsageViewActions = {
+    onRetry: () => {
+      if (isGone() || isSessionExpired() || state.standalone || state.usageLoading) return;
+      void load(state.usageRange, false, true);
+    },
     onSelectRange: (range: UsageRange) => {
       if (isGone() || isSessionExpired()) return;
       const retryActiveError =

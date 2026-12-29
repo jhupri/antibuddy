@@ -29,6 +29,7 @@ use companion_providers::{
     OpenCodeGoUsageCache, OpenRouterCatalogCache, evaluate_health,
 };
 
+use crate::openrouter::resolve_default_openrouter_auth;
 use crate::types::{
     AccountPlanStatus, OllamaBalanceStatus, OpenRouterKeyStatusSnapshot, SettingsSnapshot, UiError,
     UiServerOptions,
@@ -199,7 +200,7 @@ impl CompanionUiServer {
             let gemini_creds = auth_store.load_gemini()?;
             let codex_auth = LoadedCodexAuth::load(auth_store.as_ref())?;
             let ollama_creds = auth_store.load_ollama()?;
-            let openrouter_creds = auth_store.load_openrouter()?;
+            let (openrouter_creds, _) = resolve_default_openrouter_auth(&cfg, auth_store.as_ref())?;
             let custom_creds = if let Some(auth_dir) = auth_store.auth_dir() {
                 let custom_store = CustomAuthStore::new(auth_dir.to_path_buf())?;
                 let ids: Vec<&str> = cfg.providers.custom.iter().map(|c| c.id.as_str()).collect();
@@ -218,21 +219,6 @@ impl CompanionUiServer {
         })
         .await
         .map_err(|err| format!("config/auth load task failed: {err}"))?
-        .map_err(|err| err.to_string())
-    }
-
-    pub(crate) async fn load_openrouter_config_and_auth_blocking(
-        &self,
-    ) -> Result<(Config, Option<OpenRouterCredentials>), String> {
-        let config_path = self.config_path.clone();
-        let auth_store = Arc::clone(&self.auth_store);
-        tokio::task::spawn_blocking(move || {
-            let cfg = Config::load_or_default(&config_path)?;
-            let openrouter_creds = auth_store.load_openrouter()?;
-            Ok::<_, CoreError>((cfg, openrouter_creds))
-        })
-        .await
-        .map_err(|err| format!("openrouter config/auth load task failed: {err}"))?
         .map_err(|err| err.to_string())
     }
 
@@ -425,7 +411,8 @@ impl CompanionUiServer {
         let cfg = cfg.clone();
         let store = Arc::clone(&self.auth_store);
         tokio::task::spawn_blocking(move || {
-            let current = store.load_openrouter().ok().flatten()?;
+            let (current, _) = resolve_default_openrouter_auth(&cfg, store.as_ref()).ok()?;
+            let current = current?;
             if current.api_key.expose() != expected_key {
                 return None;
             }
@@ -434,7 +421,8 @@ impl CompanionUiServer {
             if record.fetched_at_ms == 0 {
                 return None;
             }
-            let after = store.load_openrouter().ok().flatten()?;
+            let (after, _) = resolve_default_openrouter_auth(&cfg, store.as_ref()).ok()?;
+            let after = after?;
             (after.api_key.expose() == expected_key)
                 .then(|| OpenRouterKeyStatusSnapshot::from(record))
         })
@@ -570,6 +558,60 @@ impl CompanionUiServer {
         #[cfg(not(feature = "sqlite"))]
         let openrouter_key_status: Option<OpenRouterKeyStatusSnapshot> = None;
         let codex_creds = codex_auth.and_then(|auth| auth.credentials.as_ref());
+        let account_store = Arc::clone(&self.auth_store);
+        let magpie_ids: Vec<String> = cfg
+            .providers
+            .magpie_accounts
+            .iter()
+            .map(|account| account.id.clone())
+            .collect();
+        let openrouter_ids: Vec<String> = cfg
+            .providers
+            .openrouter_accounts
+            .iter()
+            .map(|account| account.id.clone())
+            .collect();
+        let tokens_bd_ids: Vec<String> = cfg
+            .providers
+            .tokens_bd_accounts
+            .iter()
+            .map(|account| account.id.clone())
+            .collect();
+        let account_auth = tokio::task::spawn_blocking(move || {
+            let magpie = magpie_ids
+                .into_iter()
+                .filter_map(|id| {
+                    account_store
+                        .load_magpie_account(&id)
+                        .ok()
+                        .flatten()
+                        .map(|c| (id, c))
+                })
+                .collect::<HashMap<_, _>>();
+            let openrouter = openrouter_ids
+                .into_iter()
+                .filter_map(|id| {
+                    account_store
+                        .load_openrouter_account(&id)
+                        .ok()
+                        .flatten()
+                        .map(|c| (id, c))
+                })
+                .collect::<HashMap<_, _>>();
+            let tokens_bd = tokens_bd_ids
+                .into_iter()
+                .filter_map(|id| {
+                    account_store
+                        .load_tokens_bd_account(&id)
+                        .ok()
+                        .flatten()
+                        .map(|c| (id, c))
+                })
+                .collect::<HashMap<_, _>>();
+            (magpie, openrouter, tokens_bd)
+        })
+        .await
+        .unwrap_or_default();
 
         SettingsSnapshot {
             config: cfg.redacted_with_all_auth_and_custom(
@@ -578,6 +620,9 @@ impl CompanionUiServer {
                 ollama_creds,
                 openrouter_creds,
                 custom_creds,
+                &account_auth.0,
+                &account_auth.1,
+                &account_auth.2,
             ),
             binary_version,
             proxy,
@@ -586,7 +631,7 @@ impl CompanionUiServer {
             session_usage: None,
             launcher_integration,
             cloudcode,
-            supported_models: curated_model_presets(),
+            supported_models: build_deduplicated_models(&cfg),
             supported_codex_models: curated_codex_model_presets(),
             supported_ollama_models: curated_ollama_model_presets(),
             codex_login_pending,
@@ -604,5 +649,87 @@ impl CompanionUiServer {
             antigravity_subscription: None,
             antigravity_subscription_state: None,
         }
+    }
+
+    /// Build model presets with identities matching the routes used by the proxy catalog.
+    /// Deduplication is by canonical route, so same-named models on separate accounts remain
+    /// independently selectable.
+    pub(crate) fn build_deduplicated_models(cfg: &Config) -> Vec<ModelPreset> {
+        use std::collections::HashSet;
+
+        fn push_route(
+            models: &mut Vec<ModelPreset>,
+            seen: &mut HashSet<String>,
+            provider: companion_core::ProviderId,
+            account_id: &str,
+            account_name: &str,
+            model_id: &str,
+        ) {
+            let route_id = companion_core::encode_routing_slug(
+                &companion_core::CanonicalModelRef {
+                    provider,
+                    upstream_model: model_id.to_string(),
+                    account_id: Some(account_id.to_string()),
+                },
+                None,
+            );
+            if seen.insert(route_id.clone()) {
+                models.push(ModelPreset {
+                    id: route_id,
+                    display_name: format!("{model_id} ({account_name})"),
+                    short_label: model_id.to_string(),
+                });
+            }
+        }
+
+        let mut models = curated_model_presets();
+        let mut seen: HashSet<String> = models.iter().map(|preset| preset.id.clone()).collect();
+
+        for account in &cfg.providers.openrouter_accounts {
+            for model_id in &account.enabled_models {
+                push_route(
+                    &mut models,
+                    &mut seen,
+                    companion_core::ProviderId::OpenRouter,
+                    &account.id,
+                    &account.name,
+                    model_id,
+                );
+            }
+        }
+        for account in &cfg.providers.magpie_accounts {
+            for model_id in &account.enabled_models {
+                push_route(
+                    &mut models,
+                    &mut seen,
+                    companion_core::ProviderId::Magpie,
+                    &account.id,
+                    &account.name,
+                    model_id,
+                );
+            }
+        }
+        for account in &cfg.providers.tokens_bd_accounts {
+            for model_id in &account.enabled_models {
+                push_route(
+                    &mut models,
+                    &mut seen,
+                    companion_core::ProviderId::TokensBd,
+                    &account.id,
+                    &account.name,
+                    model_id,
+                );
+            }
+        }
+
+        for preset in curated_codex_model_presets()
+            .into_iter()
+            .chain(curated_ollama_model_presets())
+        {
+            if seen.insert(preset.id.clone()) {
+                models.push(preset);
+            }
+        }
+        models
     }
 }

@@ -16,6 +16,7 @@ import {
   parseSettingsSnapshot,
   parseStartCodexLoginPayload,
   parseTestConnectionPayload,
+  parseTestModelInferencePayload,
   validateApiKey,
 } from "./decoders.ts";
 import { copyTextWithFallback } from "./dom.ts";
@@ -49,6 +50,7 @@ import type {
   AppState,
   CuratedModelInfo,
   CustomProviderPatch,
+  ProviderAccountSettingsPatch,
   InlineFeedback,
   SaveSettingsArgs,
   SettingsSnapshot,
@@ -716,6 +718,24 @@ export function createProviderActions(deps: ProviderActionsDeps): ProviderAction
 
   const openrouter: OpenRouterSettingsActions = {
     ...openrouterBase,
+    onSaveOpenRouterAccounts: async (accounts) => {
+      const outcome = await deps.callTool("save_settings", { providers: { openrouter_accounts: accounts } }, parseSettingsSnapshot);
+      if (deps.isDestroyed()) return false;
+      if (outcome.ok) { deps.recordSidecarSuccess(); deps.applySnapshot(outcome.data); deps.markPollCompleted(); deps.updateSettingsViews(); return true; }
+      deps.recordSidecarFailure(outcome); deps.renderAll(); return false;
+    },
+    onTestOpenRouterModel: async (accountId, model) => {
+      const outcome = await deps.callTool("test_model_inference", { provider: "openrouter", account_id: accountId, model }, parseTestModelInferencePayload);
+      if (deps.isDestroyed()) return { ok: false, latency_ms: null, message: "Cancelled" };
+      if (outcome.ok) { deps.recordSidecarSuccess(); return outcome.data; }
+      deps.recordSidecarFailure(outcome); return { ok: false, latency_ms: null, message: outcome.error };
+    },
+    onTestOpenRouterConnection: async (args) => {
+      const outcome = await deps.callTool("test_connection", args, parseTestConnectionPayload);
+      if (deps.isDestroyed()) return { ok: false, message: "Cancelled" };
+      if (outcome.ok) { deps.recordSidecarSuccess(); return { ok: outcome.data.ok, message: outcome.data.message }; }
+      deps.recordSidecarFailure(outcome); return { ok: false, message: outcome.error };
+    },
     onToggleZdr: (enabled) => {
       void toggleOpenRouterZdr(enabled);
     },
@@ -1025,7 +1045,19 @@ export function createProviderActions(deps: ProviderActionsDeps): ProviderAction
     renderAll: deps.renderAll,
   });
 
+  const saveAccountList = async (provider: "magpie" | "tokens_bd", accounts: ProviderAccountSettingsPatch[]): Promise<boolean> => {
+    const outcome = await deps.callTool("save_settings", { providers: { [provider === "magpie" ? "magpie_accounts" : "tokens_bd_accounts"]: accounts } }, parseSettingsSnapshot);
+    if (deps.isDestroyed()) return false;
+    if (outcome.ok) {
+      deps.recordSidecarSuccess(); deps.applySnapshot(outcome.data); deps.markPollCompleted(); deps.updateSettingsViews();
+      if (state.activeTab !== "settings") deps.renderActiveTab();
+      return true;
+    }
+    deps.recordSidecarFailure(outcome); deps.renderAll(); return false;
+  };
+
   const custom: CustomProvidersActions = {
+    onSaveProviderAccounts: saveAccountList,
     onSaveCustomProviders: async (customList: CustomProviderPatch[]): Promise<boolean> => {
       const outcome = await deps.callTool(
         "save_settings",
@@ -1044,6 +1076,48 @@ export function createProviderActions(deps: ProviderActionsDeps): ProviderAction
       deps.recordSidecarFailure(outcome);
       deps.renderAll();
       return false;
+    },
+    onFetchCustomProviderModels: async (args) => {
+      const outcome = await deps.callTool(
+        "get_custom_provider_models",
+        args,
+        (raw: unknown): { models: string[] } | null => {
+          if (!raw || typeof raw !== "object" || !("models" in raw) || !Array.isArray((raw as { models?: unknown }).models)) return null;
+          const models = (raw as { models: unknown[] }).models;
+          return models.every((item) => typeof item === "string") ? { models: [...new Set(models as string[])] } : null;
+        },
+      );
+      if (deps.isDestroyed()) return { ok: false, models: [], message: "Cancelled" };
+      if (outcome.ok) {
+        deps.recordSidecarSuccess();
+        return { ok: true, models: outcome.data.models };
+      }
+      deps.recordSidecarFailure(outcome);
+      return { ok: false, models: [], message: outcome.error };
+    },
+    onTestProviderConnection: async (args) => {
+      const outcome = await deps.callTool("test_connection", args, parseTestConnectionPayload);
+      if (deps.isDestroyed()) return { ok: false, message: "Cancelled" };
+      if (outcome.ok) {
+        deps.recordSidecarSuccess();
+        return { ok: outcome.data.ok, message: outcome.data.message };
+      }
+      deps.recordSidecarFailure(outcome);
+      return { ok: false, message: outcome.error };
+    },
+    onTestCustomModel: async (args) => {
+      const outcome = await deps.callTool(
+        "test_model_inference",
+        args,
+        parseTestModelInferencePayload,
+      );
+      if (deps.isDestroyed()) return { ok: false, latency_ms: null, message: "Cancelled" };
+      if (outcome.ok) {
+        deps.recordSidecarSuccess();
+        return outcome.data;
+      }
+      deps.recordSidecarFailure(outcome);
+      return { ok: false, latency_ms: null, message: outcome.error };
     },
     onTestCustomProvider: async (id: string) => {
       const outcome = await deps.callTool(

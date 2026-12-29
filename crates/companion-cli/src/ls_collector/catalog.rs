@@ -448,6 +448,71 @@ fn is_internal_byom_enum(model_enum: Option<&str>) -> bool {
     )
 }
 
+fn explicit_account_provider_for_identifier(raw: &str) -> Option<&'static str> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let after_models = trimmed
+        .rsplit_once("/models/")
+        .map(|(_, tail)| tail.trim())
+        .filter(|tail| !tail.is_empty());
+    for candidate in std::iter::once(trimmed).chain(after_models) {
+        if let Some(routed) = parse_explicit_canonical_slug(candidate) {
+            match routed.target.provider {
+                ProviderId::Magpie => return Some("magpie"),
+                ProviderId::TokensBd => return Some("tokens-bd"),
+                ProviderId::Custom => return Some("custom"),
+                _ => {}
+            }
+        }
+        let lower = strip_routing_wrapper_prefixes(candidate).to_ascii_lowercase();
+        if lower.starts_with("magpie--") || lower.starts_with("magpie/") {
+            return Some("magpie");
+        }
+        if lower.starts_with("tokensbd--")
+            || lower.starts_with("tokens-bd--")
+            || lower.starts_with("tokensbd/")
+            || lower.starts_with("tokens-bd/")
+        {
+            return Some("tokens-bd");
+        }
+        if lower.starts_with("custom--") || lower.starts_with("custom/") {
+            return Some("custom");
+        }
+    }
+    None
+}
+
+fn explicit_account_provider_from_candidates(
+    raw_model_url: Option<&str>,
+    raw_model_id: Option<&str>,
+    catalog_model_id: Option<&str>,
+    display_name: Option<&str>,
+) -> Option<&'static str> {
+    for cand in [raw_model_url, raw_model_id, catalog_model_id]
+        .into_iter()
+        .flatten()
+    {
+        if let Some(provider) = explicit_account_provider_for_identifier(cand) {
+            return Some(provider);
+        }
+    }
+    if let Some(name) = display_name {
+        let lower = name.to_ascii_lowercase();
+        if lower.contains("(magpie)") {
+            return Some("magpie");
+        }
+        if lower.contains("(tokens.bd)") || lower.contains("(tokens-bd)") {
+            return Some("tokens-bd");
+        }
+        if lower.contains("(custom)") {
+            return Some("custom");
+        }
+    }
+    None
+}
+
 /// Legacy-only heuristic provider fallback for pre-PR4 non-canonical `modelUrl` / `companion/*`
 /// entries when `parse_routing_slug()` could not resolve `ProviderId` structurally from `modelUrl`.
 fn legacy_proxy_provider_from_candidates(
@@ -456,6 +521,14 @@ fn legacy_proxy_provider_from_candidates(
     catalog_model_id: Option<&str>,
     display_name: Option<&str>,
 ) -> &'static str {
+    if let Some(explicit) = explicit_account_provider_from_candidates(
+        raw_model_url,
+        raw_model_id,
+        catalog_model_id,
+        display_name,
+    ) {
+        return explicit;
+    }
     if is_openrouter_model_candidate(raw_model_url, raw_model_id, display_name)
         || catalog_model_id.is_some_and(|id| is_openrouter_model_candidate(None, Some(id), None))
     {
@@ -858,5 +931,75 @@ pub(super) fn resolve_generator_metadata_model(
         None
     } else {
         Some((attr.provider, attr.model))
+    }
+}
+
+#[cfg(test)]
+mod rc2_tests {
+    use super::*;
+
+    #[test]
+    fn rc2_explicit_provider_candidates_precede_openrouter_codex_gemini_fallbacks() {
+        // Vendor/model IDs under magpie, tokens-bd, or custom must NOT misattribute to openrouter/gemini.
+        assert_eq!(
+            legacy_proxy_provider_from_candidates(
+                Some("companion/magpie--openai/gpt-5"),
+                Some("openai/gpt-5"),
+                None,
+                None,
+            ),
+            "magpie"
+        );
+        assert_eq!(
+            legacy_proxy_provider_from_candidates(
+                None,
+                Some("tokensbd--anthropic/claude-sonnet-4"),
+                None,
+                None,
+            ),
+            "tokens-bd"
+        );
+        assert_eq!(
+            legacy_proxy_provider_from_candidates(
+                Some("https://generativelanguage.googleapis.com/v1beta/models/custom--gpt-5"),
+                Some("gpt-5"),
+                None,
+                Some("GPT 5 (Custom)"),
+            ),
+            "custom"
+        );
+        // Display-name markers when URL/model ID is bare (e.g. gpt-5) must not fall back to openai-codex/gemini.
+        assert_eq!(
+            legacy_proxy_provider_from_candidates(
+                None,
+                Some("gpt-5"),
+                None,
+                Some("GPT 5 (tokens.bd)"),
+            ),
+            "tokens-bd"
+        );
+        assert_eq!(
+            legacy_proxy_provider_from_candidates(
+                None,
+                Some("gpt-5"),
+                None,
+                Some("GPT 5 (Magpie)"),
+            ),
+            "magpie"
+        );
+        // Unrelated models continue falling back through existing rules.
+        assert_eq!(
+            legacy_proxy_provider_from_candidates(
+                None,
+                Some("anthropic/claude-sonnet-4"),
+                None,
+                None,
+            ),
+            "openrouter"
+        );
+        assert_eq!(
+            legacy_proxy_provider_from_candidates(None, Some("gemini-helium"), None, None),
+            "gemini"
+        );
     }
 }

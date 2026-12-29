@@ -88,6 +88,23 @@ describe("buildMonitorView empty states & active mixed session", () => {
     assert.equal(host3.querySelectorAll(".tile").length, 0);
   });
 
+  it("shows populated live stats when the usage request rollup is zero and session totals are unavailable", () => {
+    const base = loadActiveSnapshot();
+    const snap: SettingsSnapshot = {
+      ...base,
+      session_usage: null,
+      stats: {
+        ...base.stats!,
+        usage: { ...base.stats!.usage, requests: 0 },
+      },
+    };
+    const host = env.document.createElement("div");
+    host.append(buildMonitorView(makeState({ snapshot: snap })) as unknown as FakeElement);
+
+    assert.ok(host.querySelector(".mon-model-hdr"), "Expected recent/by-model stats to render live activity");
+    assert.ok(host.querySelector('[data-active-model-donut="true"]'), "Expected the populated call stats to render the live model donut");
+  });
+
   it("renders built-in Claude Sonnet session with Antigravity badge (canonical and legacy vertex_claude), 200K context window, and est. list price", () => {
     const base = loadActiveSnapshot();
     for (const provider of ["antigravity", "vertex_claude"] as const) {
@@ -1541,6 +1558,16 @@ describe("Monitor cache-write cost split (main thread vs sub-agent)", () => {
     const host = env.document.createElement("div");
     host.append(buildMonitorView(state) as unknown as FakeElement);
 
+    const activeModel = host.querySelector(".mon-model-hdr");
+    assert.ok(activeModel, "Expected live activity to lead with its active model");
+    const liveCard = activeModel.parentNode;
+    assert.ok(liveCard, "Expected active model header to be inside a live card");
+    assert.equal(
+      liveCard.children[0],
+      activeModel,
+      "Expected live model activity to lead its Monitor card",
+    );
+
     const donutCard = host.querySelector('[data-active-model-donut="true"]');
     assert.ok(donutCard !== null, "Expected active model SVG donut card");
     const svg = donutCard.querySelector("svg.mon-donut-svg");
@@ -1607,5 +1634,104 @@ describe("Monitor cache-write cost split (main thread vs sub-agent)", () => {
       updatedCard.querySelector('[data-donut-metric="cached-in"] .mon-donut-stat-val')?.textContent,
       "2,000",
     );
+  });
+
+  it("renders M3 Expressive flow health strip, latency chip, limits below telemetry, and keyboard call-dot roving tabindex", () => {
+    const base = loadActiveSnapshot();
+    const mixedState = makeState({
+      snapshot: {
+        ...base,
+        config: {
+          ...base.config,
+          providers: {
+            ...base.config.providers,
+            codex: {
+              ...base.config.providers.codex,
+              authenticated: true,
+              enabled_models: ["gpt-5.4"],
+            },
+          },
+        },
+        codex_usage_limits: {
+          five_hour: { used_percent: 10, resets_at: 4_070_908_800, observed_at_ms: 1 },
+          weekly: { used_percent: 20, resets_at: 4_070_908_800, observed_at_ms: 1 },
+        },
+        stats: {
+          ...base.stats!,
+          recent_calls: [
+            {
+              timestamp_ms: 1_747_300_100_000,
+              provider: "antigravity",
+              source: "builtin",
+              model: "gemini-3-flash",
+              input_tokens: 5_000,
+              cached_tokens: 4_000,
+              output_tokens: 400,
+              reasoning_tokens: 100,
+              latency_ms: 310,
+              cold_start: false,
+              cache_break: false,
+            },
+            {
+              timestamp_ms: 1_747_300_200_000,
+              provider: "antigravity",
+              source: "builtin",
+              model: "gemini-3-flash",
+              input_tokens: 6_000,
+              cached_tokens: 4_500,
+              output_tokens: 500,
+              reasoning_tokens: 120,
+              latency_ms: 420,
+              cold_start: false,
+              cache_break: false,
+            },
+          ],
+          by_model: [
+            {
+              provider: "antigravity",
+              source: "builtin",
+              model: "gemini-3-flash",
+              requests: 2,
+              input_tokens: 11_000,
+              cached_tokens: 8_500,
+              output_tokens: 900,
+              reasoning_tokens: 220,
+              total_latency_ms: 730,
+            },
+          ],
+        },
+      },
+    });
+
+    const host = env.document.createElement("div");
+    host.append(buildMonitorView(mixedState) as unknown as FakeElement);
+
+    const liveCard = host.querySelector(".monitor-active-session");
+    const limitsCard = host.querySelector(".monitor-limits-card");
+    assert.ok(liveCard !== null && limitsCard !== null);
+    assert.ok(
+      host.children.indexOf(liveCard) < host.children.indexOf(limitsCard),
+      "Live session card must render above quota limits card",
+    );
+
+    const flowBar = liveCard.querySelector(".mon-flow-bar");
+    assert.ok(flowBar !== null, "Expected .mon-flow-bar inside live session card");
+    assert.equal(liveCard.querySelector(".mon-model-hdr .tag")?.textContent, "Antigravity");
+    assert.equal(flowBar.querySelector(".mon-health-chip")?.textContent, "Cache healthy");
+    assert.ok(flowBar.textContent.includes("75% hit"));
+    assert.ok(flowBar.textContent.includes("420ms"));
+    assert.equal(liveCard.querySelector(".mon-donut-badges .mon-latency-chip")?.textContent, "420ms");
+
+    // Keyboard roving tabindex across .call-dots
+    const dotsWrap = liveCard.querySelector(".call-dots");
+    const dotBtns = liveCard.querySelectorAll(".call-dots .cdot");
+    assert.ok(dotsWrap !== null && dotBtns.length === 2);
+    assert.equal(dotBtns[0].getAttribute("tabindex"), "-1");
+    assert.equal(dotBtns[1].getAttribute("tabindex"), "0");
+
+    const leftEvt = Object.assign(new FakeEvent("keydown"), { key: "ArrowLeft" });
+    dotsWrap.dispatchEvent(leftEvt);
+    assert.equal(dotBtns[0].getAttribute("tabindex"), "0");
+    assert.equal(dotBtns[1].getAttribute("tabindex"), "-1");
   });
 });

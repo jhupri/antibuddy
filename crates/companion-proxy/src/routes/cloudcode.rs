@@ -90,8 +90,11 @@ struct PickerInputs {
     ollama: Vec<String>,
     ollama_local: Vec<String>,
     openrouter: Vec<String>,
+    openrouter_accounts: Vec<companion_core::config::OpenRouterAccountConfig>,
     opencode_go: Vec<String>,
     custom: Vec<companion_core::CustomProviderConfig>,
+    magpie: Vec<companion_core::config::ProviderAccountConfig>,
+    tokens_bd: Vec<companion_core::config::ProviderAccountConfig>,
 }
 
 impl PickerInputs {
@@ -101,8 +104,9 @@ impl PickerInputs {
         let ollama_ready = active.ollama_authenticated && !active.ollama_enabled_models.is_empty();
         let ollama_local_ready =
             active.ollama_local_enabled && !active.ollama_local_enabled_models.is_empty();
-        let openrouter_ready =
-            active.openrouter_authenticated && !active.openrouter_enabled_models.is_empty();
+        let openrouter_ready = active.openrouter_account_configs.is_empty()
+            && active.openrouter_authenticated
+            && !active.openrouter_enabled_models.is_empty();
         let opencode_go = match active.opencode_go_provider.as_ref() {
             Some(provider)
                 if !active.opencode_go_enabled_models.is_empty()
@@ -128,11 +132,35 @@ impl PickerInputs {
             ollama: pick(ollama_ready, &active.ollama_enabled_models),
             ollama_local: pick(ollama_local_ready, &active.ollama_local_enabled_models),
             openrouter: pick(openrouter_ready, &active.openrouter_enabled_models),
+            openrouter_accounts: active
+                .openrouter_account_configs
+                .iter()
+                .filter(|a| {
+                    active.openrouter_accounts.contains_key(&a.id) && !a.enabled_models.is_empty()
+                })
+                .cloned()
+                .collect(),
             opencode_go,
             custom: active
                 .custom_provider_configs
                 .iter()
                 .filter(|c| !c.enabled_models.is_empty())
+                .cloned()
+                .collect(),
+            magpie: active
+                .magpie_account_configs
+                .iter()
+                .filter(|a| {
+                    active.magpie_accounts.contains_key(&a.id) && !a.enabled_models.is_empty()
+                })
+                .cloned()
+                .collect(),
+            tokens_bd: active
+                .tokens_bd_account_configs
+                .iter()
+                .filter(|a| {
+                    active.tokens_bd_accounts.contains_key(&a.id) && !a.enabled_models.is_empty()
+                })
                 .cloned()
                 .collect(),
         }
@@ -144,8 +172,11 @@ impl PickerInputs {
             && self.ollama.is_empty()
             && self.ollama_local.is_empty()
             && self.openrouter.is_empty()
+            && self.openrouter_accounts.is_empty()
             && self.opencode_go.is_empty()
             && self.custom.is_empty()
+            && self.magpie.is_empty()
+            && self.tokens_bd.is_empty()
     }
 
     fn merge_into(
@@ -171,11 +202,14 @@ impl PickerInputs {
             &active.ollama_default_model,
             &self.openrouter,
             openrouter_metadata,
+            &self.openrouter_accounts,
             &self.opencode_go,
             &self.ollama_local,
             ollama_local_metadata,
             active.ollama_local_num_ctx,
             &self.custom,
+            &self.magpie,
+            &self.tokens_bd,
         )
     }
 }

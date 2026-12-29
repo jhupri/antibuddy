@@ -49,6 +49,9 @@ import type {
   GetOpenRouterModelsResult,
   HostPlatform,
   InstallChannel,
+  InstallMagpieResult,
+  InstallMagpieState,
+  ModelTestResult,
   IntegrationState,
   LauncherIntegrationStatus,
   ModelPreset,
@@ -64,6 +67,8 @@ import type {
   RedactedCodexConfig,
   RedactedConfig,
   RedactedCustomProviderConfig,
+  RedactedOpenRouterAccountConfig,
+  RedactedProviderAccountConfig,
   RedactedOllamaConfig,
   RedactedOpenCodeGoConfig,
   RedactedOpenRouterConfig,
@@ -302,6 +307,45 @@ export function parseRedactedOpenCodeGoConfig(raw: unknown): RedactedOpenCodeGoC
   };
 }
 
+function parseRedactedOpenRouterAccounts(raw: unknown): RedactedOpenRouterAccountConfig[] | null {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw)) return null;
+  const out: RedactedOpenRouterAccountConfig[] = [];
+  for (const item of raw) {
+    if (!isRecord(item)) return null;
+    const id = asNonEmptyString(item.id);
+    const name = asNonEmptyString(item.name);
+    const baseUrl = asString(item.base_url);
+    const timeoutSecs = asFiniteNumber(item.timeout_secs);
+    const zdrOnly = asBoolean(item.zdr_only);
+    const apiKeyConfigured = asBoolean(item.api_key_configured);
+    const apiKeyHint = item.api_key_hint === undefined ? null : asNullableString(item.api_key_hint);
+    const enabledModels = parseEnabledModelsArray(item.enabled_models, []);
+    if (id === null || name === null || baseUrl === null || timeoutSecs === null || zdrOnly === null || apiKeyConfigured === null || apiKeyHint === undefined || enabledModels === null) return null;
+    out.push({ id, name, base_url: baseUrl, enabled_models: enabledModels, timeout_secs: timeoutSecs, zdr_only: zdrOnly, api_key_configured: apiKeyConfigured, api_key_hint: apiKeyHint });
+  }
+  return out;
+}
+
+function parseRedactedProviderAccounts(raw: unknown): RedactedProviderAccountConfig[] | null {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw)) return null;
+  const out: RedactedProviderAccountConfig[] = [];
+  for (const item of raw) {
+    if (!isRecord(item)) return null;
+    const id = asNonEmptyString(item.id);
+    const name = asNonEmptyString(item.name);
+    const baseUrl = asString(item.base_url);
+    const timeoutSecs = asFiniteNumber(item.timeout_secs);
+    const keyConfigured = asBoolean(item.api_key_configured);
+    const keyHint = item.api_key_hint === undefined ? null : asNullableString(item.api_key_hint);
+    const enabledModels = parseEnabledModelsArray(item.enabled_models, []);
+    if (id === null || name === null || baseUrl === null || timeoutSecs === null || keyConfigured === null || keyHint === undefined || enabledModels === null) return null;
+    out.push({ id, name, base_url: baseUrl, timeout_secs: timeoutSecs, api_key_configured: keyConfigured, api_key_hint: keyHint, enabled_models: enabledModels });
+  }
+  return out;
+}
+
 function parseRedactedCustomProviders(raw: unknown): RedactedCustomProviderConfig[] {
   if (!Array.isArray(raw)) return [];
   const out: RedactedCustomProviderConfig[] = [];
@@ -356,6 +400,10 @@ export function parseRedactedConfig(raw: unknown): RedactedConfig | null {
   if (opencodeGo === null) return null;
 
   const customProviders = parseRedactedCustomProviders(raw.providers.custom);
+  const openrouterAccounts = parseRedactedOpenRouterAccounts(raw.providers.openrouter_accounts);
+  const magpieAccounts = parseRedactedProviderAccounts(raw.providers.magpie_accounts);
+  const tokensBdAccounts = parseRedactedProviderAccounts(raw.providers.tokens_bd_accounts);
+  if (openrouterAccounts === null || magpieAccounts === null || tokensBdAccounts === null) return null;
 
   const schemaVersion = asFiniteNumber(raw.schema_version) ?? 1;
   const host = asString(raw.proxy.host);
@@ -398,6 +446,9 @@ export function parseRedactedConfig(raw: unknown): RedactedConfig | null {
       ollama,
       ollama_local: ollamaLocal,
       openrouter,
+      openrouter_accounts: openrouterAccounts,
+      magpie_accounts: magpieAccounts,
+      tokens_bd_accounts: tokensBdAccounts,
       opencode_go: opencodeGo,
       ...(customProviders.length > 0 ? { custom: customProviders } : {}),
     },
@@ -1071,6 +1122,21 @@ export function parseTestConnectionPayload(raw: unknown): TestConnectionPayload 
   return { ok, message };
 }
 
+export function parseTestModelInferencePayload(raw: unknown): ModelTestResult | null {
+  if (!isRecord(raw)) return null;
+  const ok = asBoolean(raw.ok);
+  const message = asString(raw.message);
+  const latencyValue = raw.latency_ms;
+  const latencyMs = latencyValue === null || latencyValue === undefined ? null : asFiniteNumber(latencyValue);
+  if (ok === null || message === null || (latencyValue !== null && latencyValue !== undefined && (latencyMs === null || latencyMs < 0))) {
+    return null;
+  }
+  const errorStr = typeof raw.error === "string" && raw.error.length > 0 ? raw.error : undefined;
+  return errorStr !== undefined
+    ? { ok, latency_ms: latencyMs, message, error: errorStr }
+    : { ok, latency_ms: latencyMs, message };
+}
+
 export function parseStartCodexLoginPayload(raw: unknown): StartCodexLoginPayload | null {
   if (!isRecord(raw)) return null;
   const authorizeUrl = asNonEmptyString(raw.authorize_url);
@@ -1081,6 +1147,72 @@ export function parseStartCodexLoginPayload(raw: unknown): StartCodexLoginPayloa
     authorize_url: authorizeUrl,
     callback_listening: callbackListening,
     manual_fallback: manualFallback,
+  };
+}
+
+export const MAGPIE_RELEASES_URL = "https://github.com/yetone/Magpie/releases";
+
+export function parseInstallMagpieResult(raw: unknown): InstallMagpieResult | null {
+  if (!isRecord(raw)) return null;
+  const rawState = asNonEmptyString(raw.state);
+  const fallbackUrl =
+    asNonEmptyString(raw.fallback_url) ??
+    asNonEmptyString(raw.download_url) ??
+    MAGPIE_RELEASES_URL;
+  const downloadUrl = asNonEmptyString(raw.download_url) ?? fallbackUrl;
+
+  if (
+    rawState === "installed" ||
+    rawState === "unavailable" ||
+    rawState === "failed" ||
+    rawState === "timed_out"
+  ) {
+    const installed = asBoolean(raw.installed) ?? rawState === "installed";
+    const ok = asBoolean(raw.ok) ?? installed;
+    const available = asBoolean(raw.available) ?? installed;
+    const wingetAvailable =
+      asBoolean(raw.winget_available) ?? rawState !== "unavailable";
+    const defaultMessage =
+      rawState === "installed"
+        ? "Magpie installed via WinGet."
+        : rawState === "unavailable"
+          ? "WinGet is unavailable. Install Magpie from its official download page."
+          : rawState === "timed_out"
+            ? "Magpie installation timed out. Check WinGet and try again."
+            : "WinGet could not install Magpie.";
+    return {
+      state: rawState as InstallMagpieState,
+      ok,
+      installed,
+      available,
+      winget_available: wingetAvailable,
+      message: asNonEmptyString(raw.message) ?? defaultMessage,
+      fallback_url: fallbackUrl,
+      download_url: downloadUrl,
+    };
+  }
+
+  const ok = asBoolean(raw.ok);
+  const installed = asBoolean(raw.installed);
+  if (ok === null && installed === null) return null;
+  const isInstalled = installed ?? ok ?? false;
+  const wingetAvailable = asBoolean(raw.winget_available) ?? true;
+  const derivedState: InstallMagpieState = isInstalled
+    ? "installed"
+    : !wingetAvailable
+      ? "unavailable"
+      : "failed";
+  return {
+    state: derivedState,
+    ok: ok ?? isInstalled,
+    installed: isInstalled,
+    available: asBoolean(raw.available) ?? isInstalled,
+    winget_available: wingetAvailable,
+    message:
+      asNonEmptyString(raw.message) ??
+      (isInstalled ? "Magpie installed." : "Magpie installation failed."),
+    fallback_url: fallbackUrl,
+    download_url: downloadUrl,
   };
 }
 

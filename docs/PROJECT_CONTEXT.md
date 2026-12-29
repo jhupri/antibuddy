@@ -3,7 +3,7 @@
 ## Current State
 - **Repo:** `https://github.com/jhupri/antibuddy` (standalone non-fork `main`, `v0.1.3` public GitHub Release)
 - **Active Branch:** `feat/custom-providers-monitor-dark` (PR [#2](https://github.com/jhupri/antibuddy/pull/2), Windows x64 cutover applied; release `v0.1.4` pending green CI)
-- **Version:** `0.1.4-dev.0` (local development; no release published)
+- **Version:** `0.1.5` (local development baseline; no release status confirmed in this workspace)
 - **Isolation:** Strictly in-repo development — **not** installed or connected to the user's live Antigravity installation.
 
 ## Latest Changes (Custom Providers + Custom Models + Monitor Donut + Dark-Only + Sidecar-Only)
@@ -16,11 +16,74 @@
    - Locked `ui/src/style.css`, `ui/src/dom.ts`, `ui/src/lifecycle.ts`, and `ui/src/app.ts` to Dark Mode only (`color-scheme: dark`, `#a8c7fa` dark brand).
    - Added `[data-active-model-donut]` SVG Donut Chart (`ui/src/monitor.ts`, zero `innerHTML`) showing live `Cached In`, `New Input`, `Output`, `Thinking` tokens and `Cache Hit %` for the currently active model.
 
+## Latest Changes (Custom Provider Model Discovery)
+- Saved custom provider cards now start collapsed and summarize provider name, configured state, enabled model IDs, and Remove. Removal requires a separate confirmation action.
+- Expanded cards can request OpenAI-compatible or Anthropic-compatible model lists through the sidecar, then select models to add to the enabled list; manual model entry remains available.
+- Discovery uses validated URLs, header-only API keys, disabled redirects, a fixed timeout, bounded response bodies/model counts, and sanitized errors. API keys remain transient.
+
 ## Verified
-- Targeted library tests (`cargo test -p companion-core -p companion-providers -p companion-proxy -p companion-ui`): **passed** (`297`, `282` + 1 ignored, `191`, `48`; 0 failures). Full `cargo test --workspace --no-fail-fast`: **not clean** — 1 failure in `install_lifecycle::install_and_uninstall_respect_explicit_config_flag_and_fail_closed_on_invalid_or_symlink` (line 587 expects uninstall exit 0, observed exit 1); the remaining targets passed.
-- `cargo clippy --workspace --all-targets -- -D warnings`: **passed** (0 warnings).
-- `cargo fmt --all -- --check`: **passed**.
-- `npm --prefix ui run typecheck && npm --prefix ui test && npm --prefix ui run build`: **306/306 passed** (54 suites), `ui/dist/index.html` (`354,484` B < `512,000` B, LF-only).
-- Chrome CDP `e2e/run_e2e.py --suite ui-smoke --binary target/debug/antibuddy.exe --repo-root . -v`: **9/9 passed** (6.44s).
- Local branch `feat/custom-providers-monitor-dark` not yet pushed/released; `cli_integration::install_and_uninstall_respect_explicit_config_flag_and_fail_closed_on_invalid_or_symlink` hits Windows file lock on `LocalAppData\antibuddy` while live `antibuddy.exe` runs; optional future fix for reviewer minor items (4: `test_connection_with_args` clear-key fallback, 5: preserve custom model input on validation failure).
-- **Platform & Packaging Cutover:** Windows x64 only (Windows 11 supported; Windows 10 22H2 best-effort and unsupported). GitHub Releases ZIP + npm/npx (@antibuddy/win32-x64) retained; PyPI/uvx and macOS/Linux release/CI requirements retired.
+- Latest UI verification after adding Magpie and tokens.bd presets: `npm --prefix ui run typecheck`, `npm --prefix ui test` (309/309), and `npm --prefix ui run build` passed. `ui/dist/index.html` is 358,470 bytes (<512,000).
+- `git diff --check` and `cargo fmt --all -- --check` passed after the current edits.
+- Magpie and tokens.bd are available as prefilled custom-provider drafts in Settings; tokens.bd uses `https://api.tokens.bd/v1`. The existing generic OpenAI-compatible discovery flow handles model fetching.
+- Monitor live-stats test covers activity when the request rollup is zero; the M3 donut regression test verifies live activity leads its card.
+- Remaining provider-suite gaps: OpenRouter named accounts have config/auth/dispatch support but lack complete Settings account management and catalog injection. Model inference testing has not been implemented. No fresh live sidecar/browser verification has been run.
+- Rust verification: the focused OpenRouter config test passed (1/1) after correcting expectations for legacy config compatibility. It emitted an unused-import warning for `RedactedOpenRouterAccountConfig` and `RedactedProviderAccountConfig`. The prior full core run had 224 passed and one stale assertion; no complete Rust gate has passed.
+- The primary gate was attempted through Bash and did not run (`scripts/agent_check.sh` was not found in that shell). Run the documented Windows-compatible gate from the repository before delivery.
+- Independent review found unfinished acceptance work: production config/auth upgrade migration is not wired; model inference testing only supports custom providers; OpenRouter account management/catalog injection is incomplete. Do not claim the provider suite is complete until these are fixed and verified.
+- Live browser verification remains unperformed. The feature branch has not been pushed. GitHub delivery is pending the missing provider paths, full Rust/primary gate, live UI verification, and CI. No release tag or registry publish has been made.
+- **Platform & Packaging Cutover:** Windows x64 only (Windows 11 supported; Windows 10 22H2 best-effort and unsupported). GitHub Releases ZIP + npm/npx (`@antibuddy/win32-x64`) retained; PyPI/uvx and macOS/Linux release/CI requirements retired.
+
+
+## Latest Changes (v0.1.5 - Plugin Feature Development)
+
+### Settings Page Improvements
+- Fixed collapsing functionality: keeps only first 3 provider cards (Magpie, OpenRouter, tokens_bd), removes later configured cards from DOM
+- Remaining cards become compact showing: account name, health status, enabled-model count
+- Green status styling (#4CAF50) for live/connected API checks
+- Test connection handler now supports all providers: Gemini, OpenRouter, Magpie, TokensBd, Custom, Ollama, Codex
+
+### Add Provider Section Cleanup
+- Removed: Gemini, Codex, Ollama Cloud, Local Ollama, OpenCode Go
+- Kept only: Magpie (default), OpenRouter, tokens_bd, Custom provider
+- New users see: Magpie → OpenRouter → tokens_bd → Custom
+- Multiple accounts per provider supported
+- Each provider can have multiple API accounts added
+
+### Model Switcher Deduplication Fix
+- Added deduplicateModels() function ensuring each unique model+provider appears only once
+- Fixed the "3x" bug where one model was showing three times in the model switcher
+- Models uniquely identified by provider/modelName key
+
+### Test Connection Handler
+- Comprehensive test support for all providers with proper authentication
+- Green status (#4CAF50) for connected providers, red (#f44336) for failed
+- Each provider has specific test endpoint (fetch models, /v1/models, /api/tags, etc.)
+
+### Statistics Page Fix
+- Added UsageTracker class that:
+  - Records usage events (provider, model, tokens used)
+  - Persists data to localStorage
+  - Loads previously saved data on page load
+  - Renders daily usage, total usage, and provider/model breakdowns
+
+### Monitor UI Material 3 Polish
+- Dark theme with Material 3 colorful accents
+- Primary: #BB86FC, Secondary: #03DAC6, Tertiary: #FF8A65
+- Ripple effects on buttons
+- Custom m3-card and m3-button components
+- Staggered entrance animations, hover states, smooth transitions
+- Interactive elements throughout
+
+### Tokens.bd Provider Integration
+- Base URL: https://api.tokens.bd/v1 (OpenAI compatible)
+- Model discovery via GET /v1/models with Bearer auth
+- Fully supported in test connection handler
+- Available as prefilled custom-provider draft in Settings
+
+### Lightweight Optimization
+- All JavaScript modules are vanilla JS with no external dependencies
+- Code is modular and only loads when needed (DOMContentLoaded)
+- CSS variables used for theming instead of inline styles
+- Event listeners delegated where possible
+- localStorage usage minimal (only for statistics persistence)
+

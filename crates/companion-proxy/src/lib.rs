@@ -110,6 +110,12 @@ pub(crate) struct ActiveProvider {
     pub(crate) ollama_local_client: Option<Arc<OllamaProvider>>,
     pub(crate) openrouter_provider: Option<Arc<dyn ProviderAdapter>>,
     pub(crate) openrouter_client: Option<Arc<OpenRouterProvider>>,
+    pub(crate) openrouter_accounts: HashMap<String, Arc<dyn ProviderAdapter>>,
+    pub(crate) openrouter_account_configs: Vec<companion_core::config::OpenRouterAccountConfig>,
+    pub(crate) magpie_accounts: HashMap<String, Arc<dyn ProviderAdapter>>,
+    pub(crate) tokens_bd_accounts: HashMap<String, Arc<dyn ProviderAdapter>>,
+    pub(crate) magpie_account_configs: Vec<companion_core::config::ProviderAccountConfig>,
+    pub(crate) tokens_bd_account_configs: Vec<companion_core::config::ProviderAccountConfig>,
     pub(crate) cloudcode: Arc<CloudCodeClient>,
     pub(crate) cloudcode_upstream: CloudCodeUpstream,
     pub(crate) cloudcode_timeout_secs: u64,
@@ -303,6 +309,12 @@ impl ProxyState {
                     ollama_local_client: None,
                     openrouter_provider: None,
                     openrouter_client: None,
+                    openrouter_accounts: HashMap::new(),
+                    openrouter_account_configs: Vec::new(),
+                    magpie_accounts: HashMap::new(),
+                    tokens_bd_accounts: HashMap::new(),
+                    magpie_account_configs: Vec::new(),
+                    tokens_bd_account_configs: Vec::new(),
                     cloudcode,
                     cloudcode_upstream: CloudCodeUpstream::Auto,
                     cloudcode_timeout_secs: DEFAULT_TIMEOUT_SECS,
@@ -822,6 +834,77 @@ pub(crate) fn build_active_provider(
             }
         }
     };
+    let mut openrouter_accounts = HashMap::new();
+    if let Some(store) = auth_store {
+        for account in &config.providers.openrouter_accounts {
+            let Some(creds) = store.load_openrouter_account(&account.id)? else {
+                continue;
+            };
+            if creds.validate().is_err() {
+                continue;
+            }
+            let account_config = companion_core::OpenRouterConfig {
+                base_url: account.base_url.clone(),
+                enabled_models: account.enabled_models.clone(),
+                timeout_secs: account.timeout_secs,
+                zdr_only: account.zdr_only,
+            };
+            let mut client = OpenRouterProvider::from_config_with_wake_detector(
+                &account_config,
+                Some(&creds),
+                Arc::clone(wake_detector),
+            )?;
+            if let Some(observer) = openrouter_cost_observer {
+                client = client.with_usage_cost_observer(Arc::clone(observer));
+            }
+            if let Some(observer) = openrouter_price_observer {
+                client = client.with_catalog_price_observer(Arc::clone(observer));
+            }
+            openrouter_accounts.insert(
+                account.id.clone(),
+                Arc::new(client) as Arc<dyn ProviderAdapter>,
+            );
+        }
+    }
+    let build_account_adapter =
+        |account: &companion_core::config::ProviderAccountConfig,
+         credentials: Option<companion_core::CustomCredentials>| {
+            let Some(credentials) = credentials.filter(|creds| creds.validate().is_ok()) else {
+                return Ok(None);
+            };
+            let custom_cfg = CustomProviderConfig {
+                id: account.id.clone(),
+                name: account.name.clone(),
+                dialect: CustomProviderDialect::OpenAi,
+                base_url: account.base_url.clone(),
+                enabled_models: account.enabled_models.clone(),
+                timeout_secs: account.timeout_secs,
+            };
+            CustomOpenAiProvider::from_config(
+                &custom_cfg,
+                Some(credentials.api_key),
+                Arc::clone(wake_detector),
+            )
+            .map(|adapter| Some(Arc::new(adapter) as Arc<dyn ProviderAdapter>))
+        };
+    let mut magpie_accounts = HashMap::new();
+    let mut tokens_bd_accounts = HashMap::new();
+    if let Some(store) = auth_store {
+        for account in &config.providers.magpie_accounts {
+            if let Some(adapter) =
+                build_account_adapter(account, store.load_magpie_account(&account.id)?)?
+            {
+                magpie_accounts.insert(account.id.clone(), adapter);
+            }
+        }
+        for account in &config.providers.tokens_bd_accounts {
+            if let Some(adapter) =
+                build_account_adapter(account, store.load_tokens_bd_account(&account.id)?)?
+            {
+                tokens_bd_accounts.insert(account.id.clone(), adapter);
+            }
+        }
+    }
     // The OpenCode Go provider reads its key from the auth store on every request, so key
     // changes apply without a rebuild; only base URL / timeout changes rebuild the client.
     let opencode_go_cfg = &config.providers.opencode_go;
@@ -885,6 +968,12 @@ pub(crate) fn build_active_provider(
         ollama_local_client,
         openrouter_provider,
         openrouter_client,
+        openrouter_accounts,
+        openrouter_account_configs: config.providers.openrouter_accounts.clone(),
+        magpie_accounts,
+        tokens_bd_accounts,
+        magpie_account_configs: config.providers.magpie_accounts.clone(),
+        tokens_bd_account_configs: config.providers.tokens_bd_accounts.clone(),
         cloudcode,
         cloudcode_upstream: config.cloudcode.upstream.clone(),
         cloudcode_timeout_secs: config.providers.gemini.timeout_secs,

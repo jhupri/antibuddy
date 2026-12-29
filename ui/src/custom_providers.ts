@@ -7,14 +7,24 @@ import type {
   RedactedCustomProviderConfig,
 } from "./types.ts";
 
+export interface CustomModelInferenceResult {
+  ok: boolean;
+  latency_ms: number | null;
+  message: string;
+}
+
 export interface CustomProvidersActions {
+  onSaveProviderAccounts: (provider: "magpie" | "tokens_bd", accounts: import("./types.ts").ProviderAccountSettingsPatch[]) => Promise<boolean>;
   onSaveCustomProviders: (custom: CustomProviderPatch[]) => Promise<boolean>;
   onTestCustomProvider: (id: string) => Promise<{ ok: boolean; message: string }>;
+  onTestProviderConnection?: (args: import("./types.ts").TestConnectionArgs) => Promise<{ ok: boolean; message: string }>;
+  onTestCustomModel: (args: { provider: "custom" | "magpie" | "openrouter" | "tokens_bd"; account_id: string; model: string }) => Promise<CustomModelInferenceResult>;
+  onFetchCustomProviderModels?: (args: { dialect: CustomProviderDialect; base_url: string; api_key?: string | null }) => Promise<{ ok: boolean; models: string[]; message?: string }>;
 }
 
 export interface CustomProvidersSectionController {
   root: HTMLElement;
-  addDraftCard: () => void;
+  addDraftCard: (preset?: { id: string; name: string; baseUrl: string }) => void;
   hasCards: () => boolean;
   update: (state: AppState, writeBusy: boolean) => void;
 }
@@ -35,6 +45,13 @@ interface CustomCardLocalState {
   feedback: InlineFeedback | null;
   busy: boolean;
   testing: boolean;
+  testingModel: string | null;
+  modelTestFeedback: InlineFeedback | null;
+  connectionOk: boolean | null;
+  expanded: boolean;
+  removeConfirm: boolean;
+  fetchingModels: boolean;
+  fetchedModels: string[];
 }
 
 export function slugifyCustomProviderId(name: string): string {
@@ -99,6 +116,13 @@ export function createCustomProvidersSection(
           feedback: null,
           busy: false,
           testing: false,
+          testingModel: null,
+          modelTestFeedback: null,
+          connectionOk: null,
+          expanded: false,
+          removeConfirm: false,
+          fetchingModels: false,
+          fetchedModels: [],
         });
       } else if (!existing.busy) {
         existing.name = cfg.name;
@@ -142,18 +166,23 @@ export function createCustomProvidersSection(
     canCall: boolean,
     writeBusy: boolean,
   ): HTMLElement => {
-    const card = el("section", "card prov-card custom-prov-card");
+    const card = el("section", `card prov-card custom-prov-card${local.connectionOk === true ? " is-connected" : ""}`);
     card.setAttribute("data-custom-provider", local.id || local.key);
 
     const hdr = el("div", "prov-hdr");
     const provId = el("div", "prov-id");
     provId.append(
       el("h3", "prov-title", local.name.trim() || "Custom provider"),
-      el("span", "tag", local.isNew ? "Draft" : configuredCfg?.api_key_configured ? "Configured" : "Ready"),
+      el("span", local.connectionOk === true ? "tag tag-ok" : "tag", local.isNew ? "Draft" : local.connectionOk === true ? "Connected" : configuredCfg?.api_key_configured ? "Configured" : "Not configured"),
     );
 
     const actionsRow = el("div", "prov-actions");
     if (!local.isNew) {
+      const expandBtn = el("button", "btn btn-sm btn-ghost", local.expanded ? "Collapse" : "Edit");
+      expandBtn.type = "button";
+      expandBtn.setAttribute("aria-expanded", String(local.expanded));
+      expandBtn.addEventListener("click", () => { local.expanded = !local.expanded; render(); });
+      actionsRow.append(expandBtn);
       const testBtn = el("button", "btn btn-sm", local.testing ? "Testing\u2026" : "Test connection");
       testBtn.type = "button";
       testBtn.disabled = !canCall || writeBusy || local.busy || local.testing;
@@ -163,6 +192,7 @@ export function createCustomProvidersSection(
         render();
         void actions.onTestCustomProvider(local.id).then((res) => {
           local.testing = false;
+          local.connectionOk = res.ok;
           local.feedback = { tone: res.ok ? "ok" : "err", text: res.message };
           render();
         });
@@ -177,7 +207,12 @@ export function createCustomProvidersSection(
     );
     removeBtn.type = "button";
     removeBtn.disabled = local.isNew ? false : !canCall || writeBusy || local.busy;
-    removeBtn.addEventListener("click", () => {
+    removeBtn.addEventListener("click", async () => {
+      if (!local.isNew) {
+        local.removeConfirm = true;
+        render();
+        return;
+      }
       if (local.isNew) {
         localStates.delete(local.key);
         const idx = draftOrder.indexOf(local.key);
@@ -200,6 +235,40 @@ export function createCustomProvidersSection(
     actionsRow.append(removeBtn);
     hdr.append(provId, actionsRow);
     card.append(hdr);
+    if (local.removeConfirm && !local.isNew) {
+      const confirmRow = el("div", "confirm-row");
+      confirmRow.setAttribute("data-confirm-custom-remove", "");
+      const confirmBtn = el("button", "btn btn-sm btn-danger", "Remove provider");
+      confirmBtn.type = "button";
+      confirmBtn.addEventListener("click", () => {
+        local.busy = true;
+        const nextList = buildPayloadList(null, null, local.id);
+        void actions.onSaveCustomProviders(nextList).then((ok) => {
+          local.busy = false;
+          local.removeConfirm = false;
+          if (!ok) local.feedback = { tone: "err", text: "Failed to remove custom provider" };
+          render();
+        });
+      });
+      const cancelBtn = el("button", "btn btn-sm", "Cancel");
+      cancelBtn.type = "button";
+      cancelBtn.setAttribute("data-cancel-custom-remove", "");
+      cancelBtn.addEventListener("click", () => { local.removeConfirm = false; render(); });
+      confirmRow.append(el("span", null, `Remove ${local.name}?`), confirmBtn, cancelBtn);
+      card.append(confirmRow);
+      return card;
+    }
+    if (!local.expanded && !local.isNew) {
+      const summary = el("div", "prov-collapsed-summary");
+      if (local.connectionOk === true) {
+        summary.append(el("span", "tag tag-ok connected-icon", "●"));
+      }
+      summary.append(el("span", local.connectionOk === true ? "tag tag-ok" : "tag", local.connectionOk === true ? "Connected" : local.connectionOk === false ? "Connection failed" : "Not tested"));
+      const count = local.enabledModels.length;
+      summary.append(el("span", "muted", `${count} enabled ${count === 1 ? "model" : "models"}`));
+      card.append(summary);
+      return card;
+    }
 
     const grid = el("div", "custom-prov-grid");
 
@@ -244,7 +313,7 @@ export function createCustomProvidersSection(
     optAnthropic.value = "anthropic";
     dialectSel.append(optOpenai, optAnthropic);
     dialectSel.value = local.dialect;
-    dialectSel.disabled = local.busy || writeBusy;
+    dialectSel.disabled = local.busy || writeBusy || local.fetchingModels;
     dialectSel.addEventListener("change", () => {
       local.dialect = dialectSel.value === "anthropic" ? "anthropic" : "openai";
     });
@@ -258,7 +327,7 @@ export function createCustomProvidersSection(
     urlInp.placeholder =
       local.dialect === "anthropic" ? "https://api.anthropic.com/v1" : "https://api.openai.com/v1";
     urlInp.value = local.baseUrl;
-    urlInp.disabled = local.busy || writeBusy;
+    urlInp.disabled = local.busy || writeBusy || local.fetchingModels;
     urlInp.addEventListener("input", () => {
       local.baseUrl = urlInp.value;
     });
@@ -282,7 +351,7 @@ export function createCustomProvidersSection(
       ? "Paste new key to replace"
       : "Paste API key";
     keyInp.value = local.apiKeyDraft;
-    keyInp.disabled = local.busy || writeBusy;
+    keyInp.disabled = local.busy || writeBusy || local.fetchingModels;
     keyInp.addEventListener("input", () => {
       local.apiKeyDraft = keyInp.value;
       if (local.apiKeyDraft.trim().length > 0) {
@@ -330,6 +399,47 @@ export function createCustomProvidersSection(
       el("span", "sec-right sec-count num", `${local.enabledModels.length} enabled`),
     );
     modSec.append(mh);
+    const fetchBtn = el("button", "btn btn-sm", local.fetchingModels ? "Fetching models…" : "Fetch models");
+    fetchBtn.type = "button";
+    fetchBtn.disabled = local.busy || writeBusy || local.fetchingModels || !local.baseUrl.trim();
+    fetchBtn.setAttribute("data-fetch-custom-models", "");
+    fetchBtn.addEventListener("click", () => {
+      local.fetchingModels = true;
+      local.feedback = null;
+      render();
+      const request = {
+        dialect: local.dialect,
+        base_url: local.baseUrl.trim(),
+        api_key: local.apiKeyDraft.trim() || null,
+      };
+      void (actions.onFetchCustomProviderModels?.(request) ?? Promise.resolve({ ok: false, models: [], message: "Model discovery unavailable" })).then((result) => {
+        local.fetchingModels = false;
+        const unchanged = local.dialect === request.dialect && local.baseUrl.trim() === request.base_url && (local.apiKeyDraft.trim() || null) === request.api_key;
+        if (!unchanged) return;
+        if (result.ok) local.fetchedModels = [...new Set(result.models)];
+        else local.feedback = { tone: "err", text: result.message ?? "Failed to fetch models" };
+        render();
+      }).catch(() => {
+        local.fetchingModels = false;
+        local.feedback = { tone: "err", text: "Failed to fetch models" };
+        render();
+      });
+    });
+    modSec.append(fetchBtn);
+    for (const modelId of local.fetchedModels) {
+      const choice = el("button", "m-chip is-custom", modelId);
+      choice.type = "button";
+      choice.setAttribute("role", "checkbox");
+      choice.setAttribute("aria-checked", String(local.enabledModels.includes(modelId)));
+      choice.setAttribute("data-fetched-model", modelId);
+      choice.addEventListener("click", () => {
+        local.enabledModels = local.enabledModels.includes(modelId)
+          ? local.enabledModels.filter((item) => item !== modelId)
+          : [...local.enabledModels, modelId];
+        render();
+      });
+      modSec.append(choice);
+    }
 
     const chipStrip = el("div", "chip-strip");
     for (const modelId of local.enabledModels) {
@@ -349,6 +459,56 @@ export function createCustomProvidersSection(
       chipStrip.append(chip);
     }
     modSec.append(chipStrip);
+
+    if (!local.isNew) {
+      modSec.append(
+        el(
+          "p",
+          "custom-model-test-warning",
+          "Model test sends a minimal request and may use provider credits.",
+        ),
+      );
+      const testRows = el("div", "custom-model-test-list");
+      for (const modelId of local.enabledModels) {
+        const row = el("div", "custom-model-test-row");
+        const testBtn = el(
+          "button",
+          "btn btn-sm",
+          local.testingModel === modelId ? "Testing…" : `Test ${modelId}`,
+        );
+        testBtn.type = "button";
+        testBtn.disabled = local.busy || writeBusy || local.testingModel !== null;
+        testBtn.setAttribute("data-test-custom-model", modelId);
+        testBtn.addEventListener("click", () => {
+          const accountId = local.id;
+          local.testingModel = modelId;
+          local.modelTestFeedback = null;
+          render();
+          void actions.onTestCustomModel({ provider: "custom", account_id: accountId, model: modelId })
+            .then((result) => {
+              if (local.id !== accountId || !local.enabledModels.includes(modelId)) return;
+              local.testingModel = null;
+              const latency = result.latency_ms === null ? "" : ` (${result.latency_ms} ms)`;
+              local.modelTestFeedback = {
+                tone: result.ok ? "ok" : "err",
+                text: `${result.message}${latency}`,
+              };
+              render();
+            })
+            .catch(() => {
+              local.testingModel = null;
+              local.modelTestFeedback = { tone: "err", text: "Model test failed" };
+              render();
+            });
+        });
+        row.append(testBtn);
+        if (local.modelTestFeedback) {
+          row.append(el("span", `feedback ${local.modelTestFeedback.tone}`, local.modelTestFeedback.text));
+        }
+        testRows.append(row);
+      }
+      modSec.append(testRows);
+    }
 
     const adderRow = el("div", "custom-model-adder");
     const modelInp = el("input", "inp custom-model-input") as HTMLInputElement;
@@ -417,6 +577,7 @@ export function createCustomProvidersSection(
         if (ok) {
           local.apiKeyDraft = "";
           local.clearKeyPending = false;
+          local.expanded = false;
           if (local.isNew) {
             localStates.delete(local.key);
             const idx = draftOrder.indexOf(local.key);
@@ -467,18 +628,18 @@ export function createCustomProvidersSection(
 
   return {
     root,
-    addDraftCard: () => {
+    addDraftCard: (preset) => {
       draftCounter += 1;
       const key = `__draft_${draftCounter}`;
       draftOrder.push(key);
       localStates.set(key, {
         key,
         isNew: true,
-        id: "",
-        idManuallyEdited: false,
-        name: "",
+        id: preset?.id ?? "",
+        idManuallyEdited: preset !== undefined,
+        name: preset?.name ?? "",
         dialect: "openai",
-        baseUrl: "",
+        baseUrl: preset?.baseUrl ?? "",
         apiKeyDraft: "",
         clearKeyPending: false,
         keyVisible: false,
@@ -487,6 +648,13 @@ export function createCustomProvidersSection(
         feedback: null,
         busy: false,
         testing: false,
+        testingModel: null,
+        modelTestFeedback: null,
+        connectionOk: null,
+        expanded: true,
+        removeConfirm: false,
+        fetchingModels: false,
+        fetchedModels: [],
       });
       render();
     },

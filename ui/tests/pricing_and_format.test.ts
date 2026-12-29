@@ -1424,4 +1424,23 @@ describe("dom.ts pure formatters", () => {
       setLiveOpenRouterModelPrices([]);
     }
   });
+
+  it("formats Magpie, tokens.bd, and Custom provider badges, full names, and clean model labels", () => {
+    assert.equal(formatProviderBadge("magpie", null), "Magpie");
+    assert.equal(formatProviderBadge("tokens-bd", null), "tokens.bd");
+    assert.equal(formatProviderBadge("tokens_bd", null), "tokens.bd");
+    assert.equal(formatProviderBadge("tokens.bd", null), "tokens.bd");
+    assert.equal(formatProviderBadge("custom", null), "Custom");
+
+    assert.equal(formatProviderFullName("magpie"), "Magpie");
+    assert.equal(formatProviderFullName("tokens-bd"), "tokens.bd");
+    assert.equal(formatProviderFullName("tokens_bd"), "tokens.bd");
+    assert.equal(formatProviderFullName("tokens.bd"), "tokens.bd");
+    assert.equal(formatProviderFullName("custom"), "Custom");
+
+    assert.equal(formatModelLabel("Claude Sonnet 4.6 (Magpie)", []), "Claude Sonnet 4.6");
+    assert.equal(formatModelLabel("DeepSeek V3.2 (tokens.bd)", []), "DeepSeek V3.2");
+    assert.equal(formatModelLabel("GPT-5 Mini (tokens-bd)", []), "GPT-5 Mini");
+    assert.equal(formatModelLabel("Llama 4 Scout (Custom)", []), "Llama 4 Scout");
+  });
 });

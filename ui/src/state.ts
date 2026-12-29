@@ -116,13 +116,18 @@ export function hasConfiguredByomProvider(
   snapshot: SettingsSnapshot,
   openCodeGoConfigured = false,
 ): boolean {
+  const p = snapshot.config.providers;
   return (
     openCodeGoConfigured ||
-    snapshot.config.providers.gemini.api_key_configured ||
-    snapshot.config.providers.codex.authenticated ||
-    snapshot.config.providers.ollama.api_key_configured ||
-    snapshot.config.providers.ollama_local?.enabled === true ||
-    snapshot.config.providers.openrouter.api_key_configured
+    p.gemini.api_key_configured ||
+    p.codex.authenticated === true ||
+    p.ollama.api_key_configured === true ||
+    p.ollama_local?.enabled === true ||
+    p.openrouter?.api_key_configured === true ||
+    (p.magpie_accounts?.length ?? 0) > 0 ||
+    (p.openrouter_accounts?.length ?? 0) > 0 ||
+    (p.tokens_bd_accounts?.length ?? 0) > 0 ||
+    (p.custom?.length ?? 0) > 0
   );
 }
 
@@ -179,6 +184,9 @@ export function isWriteInFlight(state: AppState, excludeOpenCodeGo = false): boo
     state.openrouterSaving === true ||
     state.openrouterClearing === true ||
     state.openrouterZdrSaving === true ||
+    state.magpieInstalling === true ||
+    state.accountSaving === true ||
+    state.customSaving === true ||
     (!excludeOpenCodeGo && state.opencodeGoBusy === true)
   );
 }
@@ -524,6 +532,14 @@ export function createInitialAppState(): AppState {
     ollamaLocalFeedback: null,
     ollamaLocalModelFeedback: null,
 
+    tokensBdKeyEditOpen: false,
+    tokensBdApiKeyDraft: "",
+    tokensBdSaving: false,
+    tokensBdTesting: false,
+    tokensBdClearing: false,
+    tokensBdKeyFeedback: null,
+    tokensBdModelFeedback: null,
+
     usageRange: "7d",
     usageUnit: "usd",
     usageGroup: "provider",
@@ -531,6 +547,14 @@ export function createInitialAppState(): AppState {
     usageLoading: false,
     usageError: null,
     usageEpoch: 0,
+
+    collapsedAccounts: {},
+    accountConnectionResults: {},
+    modelTestResults: {},
+    magpieInstalling: false,
+    magpieInstallResult: null,
+    accountSaving: false,
+    customSaving: false,
 
     toastMessage: null,
   };

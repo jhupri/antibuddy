@@ -171,6 +171,7 @@ pub fn validate_ollama_local_model_id(model: &str) -> Result<(), CoreError> {
         &CanonicalModelRef {
             provider: ProviderId::OllamaLocal,
             upstream_model: model.to_string(),
+            account_id: None,
         },
         None,
     )

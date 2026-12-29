@@ -19,6 +19,8 @@ pub enum ProviderId {
     Ollama,
     OllamaLocal,
     OpenRouter,
+    Magpie,
+    TokensBd,
     OpenCodeGo,
     Custom,
 }
@@ -31,6 +33,8 @@ impl ProviderId {
             Self::Ollama => "ollama",
             Self::OllamaLocal => "olocal",
             Self::OpenRouter => "or",
+            Self::Magpie => "magpie",
+            Self::TokensBd => "tokensbd",
             Self::OpenCodeGo => "ocgo",
             Self::Custom => "custom",
         }
@@ -43,6 +47,8 @@ impl ProviderId {
             "ollama" => Some(Self::Ollama),
             "olocal" => Some(Self::OllamaLocal),
             "or" => Some(Self::OpenRouter),
+            "magpie" => Some(Self::Magpie),
+            "tokensbd" => Some(Self::TokensBd),
             "ocgo" => Some(Self::OpenCodeGo),
             "custom" => Some(Self::Custom),
             _ => None,
@@ -56,6 +62,8 @@ impl ProviderId {
             Self::Ollama => "ollama",
             Self::OllamaLocal => "ollama-local",
             Self::OpenRouter => "openrouter",
+            Self::Magpie => "magpie",
+            Self::TokensBd => "tokens-bd",
             Self::OpenCodeGo => "opencode-go",
             Self::Custom => "custom",
         }
@@ -68,6 +76,8 @@ impl ProviderId {
             "ollama" => Some(Self::Ollama),
             "ollama-local" => Some(Self::OllamaLocal),
             "openrouter" => Some(Self::OpenRouter),
+            "magpie" => Some(Self::Magpie),
+            "tokens-bd" => Some(Self::TokensBd),
             "opencode-go" => Some(Self::OpenCodeGo),
             "custom" => Some(Self::Custom),
             _ => None,
@@ -79,6 +89,7 @@ impl ProviderId {
 pub struct CanonicalModelRef {
     pub provider: ProviderId,
     pub upstream_model: String,
+    pub account_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -256,6 +267,10 @@ fn validate_routing_upstream(provider: ProviderId, upstream: &str) -> Result<(),
     match provider {
         ProviderId::OpenRouter => validate_openrouter_config_model_id(upstream)
             .map_err(|e| RoutingSlugError::InvalidUpstreamModel(e.to_string())),
+        ProviderId::Magpie | ProviderId::TokensBd => {
+            crate::config::validate_custom_model_id(upstream)
+                .map_err(|e| RoutingSlugError::InvalidUpstreamModel(e.to_string()))
+        }
         ProviderId::OpenCodeGo => validate_opencode_go_model(upstream)
             .map_err(|e| RoutingSlugError::InvalidUpstreamModel(e.to_string())),
         ProviderId::OpenAiCodex => {
@@ -305,20 +320,30 @@ fn validate_routing_upstream(provider: ProviderId, upstream: &str) -> Result<(),
     }
 }
 
+fn encode_routing_component(value: &str, out: &mut String) {
+    for ch in value.chars() {
+        match ch {
+            '~' => out.push_str("~0"),
+            '/' => out.push_str("~s"),
+            ':' => out.push_str("~c"),
+            other => out.push(other),
+        }
+    }
+}
+
 pub fn encode_routing_slug(target: &CanonicalModelRef, effort: Option<RoutingEffort>) -> String {
     let prefix = target.provider.wire_prefix();
+    let account_len = target.account_id.as_ref().map_or(0, |id| id.len() + 2);
     let effort_len = effort.map_or(0, |e| 2 + e.as_str().len());
-    let mut slug =
-        String::with_capacity(prefix.len() + 2 + target.upstream_model.len() + 4 + effort_len);
+    let mut slug = String::with_capacity(
+        prefix.len() + 2 + target.upstream_model.len() + account_len + 4 + effort_len,
+    );
     slug.push_str(prefix);
     slug.push_str("--");
-    for ch in target.upstream_model.chars() {
-        match ch {
-            '~' => slug.push_str("~0"),
-            '/' => slug.push_str("~s"),
-            ':' => slug.push_str("~c"),
-            other => slug.push(other),
-        }
+    encode_routing_component(&target.upstream_model, &mut slug);
+    if let Some(account_id) = &target.account_id {
+        slug.push_str("~a");
+        encode_routing_component(account_id, &mut slug);
     }
     if let Some(eff) = effort {
         slug.push_str("~e");
@@ -332,6 +357,15 @@ pub fn try_encode_routing_slug(
     effort: Option<RoutingEffort>,
 ) -> Result<String, RoutingSlugError> {
     validate_routing_upstream(target.provider, &target.upstream_model)?;
+    if let Some(account_id) = &target.account_id
+        && (account_id.is_empty()
+            || account_id == "."
+            || account_id.contains("..")
+            || !account_id.bytes().all(|b| (0x21..=0x7E).contains(&b))
+            || account_id.contains(['?', '#', '\\', '%', ';']))
+    {
+        return Err(RoutingSlugError::InvalidChar);
+    }
     let encoded = encode_routing_slug(target, effort);
     if encoded.len() > MAX_ROUTING_SLUG_LEN {
         return Err(RoutingSlugError::TooLong {
@@ -342,66 +376,75 @@ pub fn try_encode_routing_slug(
     Ok(encoded)
 }
 
-fn decode_canonical_body(rest: &str) -> Result<(String, Option<RoutingEffort>), RoutingSlugError> {
+fn decode_routing_component(raw: &str) -> Result<String, RoutingSlugError> {
+    let bytes = raw.as_bytes();
+    let mut decoded = String::with_capacity(raw.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] != b'~' {
+            decoded.push(bytes[i] as char);
+            i += 1;
+            continue;
+        }
+        let Some(&next) = bytes.get(i + 1) else {
+            return Err(RoutingSlugError::InvalidEscape("~".to_string()));
+        };
+        match next {
+            b'0' => decoded.push('~'),
+            b's' => decoded.push('/'),
+            b'c' => decoded.push(':'),
+            other => {
+                return Err(RoutingSlugError::InvalidEscape(format!(
+                    "~{}",
+                    other as char
+                )));
+            }
+        }
+        i += 2;
+    }
+    Ok(decoded)
+}
+
+fn decode_canonical_body(
+    rest: &str,
+) -> Result<(String, Option<String>, Option<RoutingEffort>), RoutingSlugError> {
     if rest.is_empty() {
         return Err(RoutingSlugError::EmptyUpstreamModel);
     }
     if rest.contains(':') {
         return Err(RoutingSlugError::InvalidChar);
     }
-
-    let bytes = rest.as_bytes();
-    let mut decoded = String::with_capacity(rest.len());
-    let mut effort: Option<RoutingEffort> = None;
-    let mut i = 0;
-
-    while i < bytes.len() {
-        let b = bytes[i];
-        if b == b'~' {
-            let Some(&next) = bytes.get(i + 1) else {
-                return Err(RoutingSlugError::InvalidEscape("~".to_string()));
-            };
-            match next {
-                b'0' => {
-                    decoded.push('~');
-                    i += 2;
-                }
-                b's' => {
-                    decoded.push('/');
-                    i += 2;
-                }
-                b'c' => {
-                    decoded.push(':');
-                    i += 2;
-                }
-                b'e' => {
-                    let eff_str = &rest[i + 2..];
-                    if eff_str.contains("~e") {
-                        return Err(RoutingSlugError::DuplicateEffort);
-                    }
-                    if let Some(tilde_pos) = eff_str.find('~') {
-                        let esc: String = eff_str[tilde_pos..].chars().take(2).collect();
-                        return Err(RoutingSlugError::InvalidEscape(esc));
-                    }
-                    let parsed = RoutingEffort::parse_wire(eff_str)
-                        .ok_or_else(|| RoutingSlugError::InvalidEffort(eff_str.to_string()))?;
-                    effort = Some(parsed);
-                    break;
-                }
-                other => {
-                    return Err(RoutingSlugError::InvalidEscape(format!(
-                        "~{}",
-                        other as char
-                    )));
-                }
+    let (without_effort, effort) = match rest.split_once("~e") {
+        Some((body, raw_effort)) => {
+            if raw_effort.contains("~e") {
+                return Err(RoutingSlugError::DuplicateEffort);
             }
-        } else {
-            decoded.push(b as char);
-            i += 1;
+            if let Some(tilde_pos) = raw_effort.find('~') {
+                let escape: String = raw_effort[tilde_pos..].chars().take(2).collect();
+                return Err(RoutingSlugError::InvalidEscape(escape));
+            }
+            let parsed = RoutingEffort::parse_wire(raw_effort)
+                .ok_or_else(|| RoutingSlugError::InvalidEffort(raw_effort.to_string()))?;
+            (body, Some(parsed))
         }
+        None => (rest, None),
+    };
+    let (model, account_id) = match without_effort.split_once("~a") {
+        Some((model, account)) => {
+            if account.is_empty() || account.contains("~a") {
+                return Err(RoutingSlugError::InvalidChar);
+            }
+            (model, Some(decode_routing_component(account)?))
+        }
+        None => (without_effort, None),
+    };
+    if model.is_empty() {
+        return Err(RoutingSlugError::EmptyUpstreamModel);
     }
-
-    Ok((decoded, effort))
+    if model.contains("~a") {
+        return Err(RoutingSlugError::InvalidEscape("~a".to_string()));
+    }
+    Ok((decode_routing_component(model)?, account_id, effort))
 }
 
 pub fn parse_routing_slug(slug: &str) -> Result<RoutedModel, RoutingSlugError> {
@@ -410,12 +453,13 @@ pub fn parse_routing_slug(slug: &str) -> Result<RoutedModel, RoutingSlugError> {
     if let Some((prefix, rest)) = slug.split_once("--")
         && let Some(provider) = ProviderId::from_wire_prefix(prefix)
     {
-        let (upstream_model, effort) = decode_canonical_body(rest)?;
+        let (upstream_model, account_id, effort) = decode_canonical_body(rest)?;
         validate_routing_upstream(provider, &upstream_model)?;
         return Ok(RoutedModel {
             target: CanonicalModelRef {
                 provider,
                 upstream_model,
+                account_id,
             },
             effort,
         });
@@ -432,6 +476,7 @@ pub fn parse_legacy_slug(slug: &str) -> Result<RoutedModel, RoutingSlugError> {
             target: CanonicalModelRef {
                 provider: ProviderId::Gemini,
                 upstream_model: slug.to_string(),
+                account_id: None,
             },
             effort: None,
         });
@@ -443,6 +488,7 @@ pub fn parse_legacy_slug(slug: &str) -> Result<RoutedModel, RoutingSlugError> {
             target: CanonicalModelRef {
                 provider: ProviderId::OpenCodeGo,
                 upstream_model: upstream.to_string(),
+                account_id: None,
             },
             effort: suffix.and_then(RoutingEffort::parse_wire),
         });
@@ -453,6 +499,7 @@ pub fn parse_legacy_slug(slug: &str) -> Result<RoutedModel, RoutingSlugError> {
             target: CanonicalModelRef {
                 provider: ProviderId::Ollama,
                 upstream_model: slug.to_string(),
+                account_id: None,
             },
             effort: None,
         });
@@ -463,6 +510,7 @@ pub fn parse_legacy_slug(slug: &str) -> Result<RoutedModel, RoutingSlugError> {
             target: CanonicalModelRef {
                 provider: ProviderId::OpenAiCodex,
                 upstream_model: slug.to_string(),
+                account_id: None,
             },
             effort: None,
         });

@@ -8,6 +8,7 @@ import { resetLiveOpenCodeGoModelPrices } from "../src/pricing.ts";
 import type { SidecarApiOutcome } from "../src/transport.ts";
 import type { AppState, UsageSummary } from "../src/types.ts";
 import { parseUsageSummary } from "../src/usage_decoders.ts";
+import { buildUsageView } from "../src/usage.ts";
 import { createUsageLoader } from "../src/usage_loader.ts";
 import { FakeEvent, installFakeDom, type FakeElement } from "./fake_dom.ts";
 
@@ -1425,4 +1426,131 @@ test("UsageLoader.destroy() skips post-destroy state/cache mutations and renderA
     assert.equal(renderCalls, 0, "renderActiveTab must not be called after rejected fetch post-destroy");
     assert.equal(state.usageError, null, "state.usageError must not mutate after loader.destroy()");
   }
+});
+
+test("stale empty summary clears on silent refresh error so Retry error card renders instead of No usage recorded yet", async (t) => {
+  const env = installFakeDom();
+  t.after(() => env.teardown());
+
+  const empty7d = parseUsageSummary(makeUsagePayload("7d", 0, 0));
+  assert.ok(empty7d);
+  const snapshot = parseSettingsSnapshot(structuredClone(baseSnapshot));
+  assert.ok(snapshot);
+  const usagePanel = env.document.createElement("div");
+  const state: AppState = {
+    connected: true,
+    standalone: false,
+    hydratedFromInitialResult: true,
+    initialTabApplied: true,
+    tabPinnedByUser: false,
+    activeTab: "usage",
+    snapshot,
+    snapshotEpoch: 1,
+    loadError: null,
+    refreshing: false,
+    saving: false,
+    testing: false,
+    clearing: false,
+    updatingIntegration: false,
+    reopenBusy: false,
+    unhealthyStreak: 0,
+    apiKeyDraft: "",
+    geminiKeyEditOpen: false,
+    clearConfirmOpen: false,
+    disableProxyConfirmOpen: false,
+    advOpen: false,
+    keyFeedback: null,
+    modelFeedback: null,
+    advFeedback: null,
+    catalogRefreshReminder: null,
+    codexBusy: false,
+    codexTesting: false,
+    codexAuthorizeUrl: null,
+    codexManualFallbackOpen: false,
+    codexManualInputDraft: "",
+    codexSignOutConfirmOpen: false,
+    codexFeedback: null,
+    codexModelFeedback: null,
+    ollamaApiKeyDraft: "",
+    ollamaKeyEditOpen: false,
+    ollamaClearConfirmOpen: false,
+    ollamaSaving: false,
+    ollamaTesting: false,
+    ollamaClearing: false,
+    ollamaKeyFeedback: null,
+    ollamaModelFeedback: null,
+    openrouterApiKeyDraft: "",
+    openrouterKeyEditOpen: false,
+    openrouterClearConfirmOpen: false,
+    openrouterSaving: false,
+    openrouterTesting: false,
+    openrouterClearing: false,
+    openrouterKeyFeedback: null,
+    openrouterModelFeedback: null,
+    openrouterKeyStatus: null,
+    openrouterKeyStaleError: null,
+    openrouterCatalog: null,
+    openrouterCatalogTotalCount: 0,
+    openrouterCatalogCodingReadyCount: 0,
+    openrouterCatalogLoading: false,
+    openrouterCatalogError: null,
+    openrouterCatalogNote: null,
+    openrouterZdrFetched: false,
+    openrouterZdrError: null,
+    openrouterZdrSaving: false,
+    opencodeGoBusy: false,
+    openCodeGoConfigured: false,
+    usageRange: "7d",
+    usageUnit: "usd",
+    usageGroup: "model",
+    usageSummary: empty7d,
+    usageLoading: false,
+    usageError: null,
+    usageEpoch: 0,
+    toastMessage: null,
+  };
+
+  const loader = createUsageLoader({
+    state,
+    usagePanel: usagePanel as unknown as HTMLElement,
+    isDestroyed: () => false,
+    callGetUsage: async () => ({ ok: false, error: "HTTP 500" }),
+    renderActiveTab: () => {},
+  });
+
+  await loader.load("7d", true);
+  assert.equal(state.usageError, "HTTP 500");
+  assert.equal(state.usageSummary, null);
+
+  const viewHost = env.document.createElement("div");
+  viewHost.append(buildUsageView(state, loader.actions) as unknown as FakeElement);
+  assert.ok(viewHost.textContent.includes("Unable to load usage history"));
+  assert.equal(viewHost.textContent.includes("No usage recorded yet"), false);
+  assert.ok(viewHost.querySelector('button[data-usage-ctrl="retry"]') !== null);
+});
+
+test("populated stale banner surfaces Retry on silent refresh error and clears on 200 OK recovery", async (t) => {
+  const app = await mountUsageApp(t);
+  app.root.querySelector("#tab-usage")!.click();
+  await app.resolveNextUsage("7d", Response.json(makeUsagePayload("7d", 3, 3500)));
+
+  rangeBtn(app.usagePanel, "1d").click();
+  await app.resolveNextUsage("1d", Response.json(makeUsagePayload("1d", 1, 1000)));
+
+  rangeBtn(app.usagePanel, "7d").click();
+  await app.resolveNextUsage("7d", new Response("upstream timeout", { status: 503 }));
+
+  const staleBanner = app.usagePanel.querySelector(".usage-stale-banner");
+  assert.ok(staleBanner !== null, "Expected .usage-stale-banner after failed silent revalidation");
+  assert.equal(staleBanner.querySelector(".tag-warn")?.textContent, "Stale");
+  assert.ok(app.usagePanel.textContent.includes("3 calls"));
+  assert.equal(app.usagePanel.textContent.includes("Unable to load usage history"), false);
+
+  const retryBtn = staleBanner.querySelector('button[data-usage-ctrl="retry"]');
+  assert.ok(retryBtn !== null);
+  retryBtn.click();
+
+  await app.resolveNextUsage("7d", Response.json(makeUsagePayload("7d", 5, 5000)));
+  assert.equal(app.usagePanel.querySelector(".usage-stale-banner"), null);
+  assert.ok(app.usagePanel.textContent.includes("5 calls"));
 });

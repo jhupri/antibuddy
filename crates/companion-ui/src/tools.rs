@@ -12,32 +12,147 @@ use companion_core::ollama_quota::OllamaQuotaStore;
 #[cfg(feature = "sqlite")]
 use companion_core::openrouter_quota::OpenRouterQuotaStore;
 use companion_core::{
-    ApiKey, AuthStore, Config, CoreError, CustomAuthStore, CustomCredentials,
-    CustomProviderDialect, DEFAULT_TIMEOUT_SECS, GeminiCredentials, OllamaCredentials,
-    OpenRouterCredentials, SecretString, SessionUsage, UsageRange, UsageSummary, WakeDetector,
-    validate_base_url, validate_custom_api_key, validate_custom_provider_id,
-    validate_openrouter_api_key, validate_trimmed_ascii_field, validate_upstream_url,
+    ApiKey, AuthStore, CanonicalModelRef, Config, CoreError, CustomAuthStore, CustomCredentials,
+    CustomProviderDialect, DEFAULT_OPENROUTER_BASE_URL, DEFAULT_TIMEOUT_SECS, GeminiCredentials,
+    OllamaCredentials, OpenRouterCredentials, ProviderId, SecretString, SessionUsage, UsageRange,
+    UsageSummary, WakeDetector, encode_routing_slug,
+    redaction::{RedactedOpenRouterAccountConfig, RedactedProviderAccountConfig},
+    validate_base_url, validate_custom_api_key, validate_custom_model_id,
+    validate_custom_provider_id, validate_openrouter_api_key, validate_trimmed_ascii_field,
+    validate_upstream_url,
 };
 use companion_providers::{
-    CodexAuth, CodexProvider, DEFAULT_LOCAL_OLLAMA_CATALOG_TTL,
-    DEFAULT_LOCAL_OLLAMA_DISCOVERY_TIMEOUT, GeminiProvider, LocalOllamaCatalogCache,
-    OllamaProvider, OpenRouterProvider, ProviderAdapter, probe_custom_provider_connection,
+    CodexAuth, CodexProvider, CustomAnthropicProvider, CustomModelDiscoveryRequest,
+    CustomOpenAiProvider, DEFAULT_LOCAL_OLLAMA_CATALOG_TTL, DEFAULT_LOCAL_OLLAMA_DISCOVERY_TIMEOUT,
+    ForwardRequest, GeminiProvider, LocalOllamaCatalogCache, OllamaProvider, OpenRouterProvider,
+    ProviderAdapter, discover_custom_models, probe_custom_provider_connection,
 };
 #[cfg(feature = "sqlite")]
 use companion_providers::{CodexQuotaPublisher, OllamaQuotaError};
 
+use crate::openrouter::resolve_default_openrouter_auth;
 use crate::server::{CompanionUiServer, LoadedCodexAuth, LoadedConfigAndAuth};
 use crate::types::{
-    ApiKeyPatch, GetOllamaLocalModelsArgs, GetOllamaLocalModelsResult, SaveSettingsArgs,
-    SettingsSnapshot, SplitSettingsPatch, StartCodexLoginPayload, TestConnectionArgs,
-    TestConnectionPayload, TestConnectionProvider,
+    ApiKeyPatch, DiscoverCustomProviderModelsArgs, DiscoverCustomProviderModelsResult,
+    GetOllamaLocalModelsArgs, GetOllamaLocalModelsResult, ModelInferenceTestArgs,
+    ModelInferenceTestPayload, SaveSettingsArgs, SettingsSnapshot, SplitSettingsPatch,
+    StartCodexLoginPayload, TestConnectionArgs, TestConnectionPayload, TestConnectionProvider,
 };
+
+enum ValidatedCustomKeyOp {
+    Clear,
+    Set(CustomCredentials),
+}
+
+type ValidatedCustomKeyOps = Vec<(String, Option<ValidatedCustomKeyOp>)>;
+type AccountCredentialState<C> = (HashMap<String, C>, HashMap<String, Option<C>>);
+
+fn validate_custom_account_ops(
+    items: Option<Vec<(String, Option<ApiKeyPatch>)>>,
+) -> Result<Option<ValidatedCustomKeyOps>, String> {
+    items
+        .map(|items| {
+            items
+                .into_iter()
+                .map(|(id, patch)| {
+                    let op = match patch {
+                        Some(ApiKeyPatch::Clear) => Some(ValidatedCustomKeyOp::Clear),
+                        Some(ApiKeyPatch::Set(raw)) => Some(ValidatedCustomKeyOp::Set(
+                            CustomCredentials::parse(&raw).map_err(|e| e.to_string())?,
+                        )),
+                        None => None,
+                    };
+                    Ok((id, op))
+                })
+                .collect::<Result<Vec<_>, String>>()
+        })
+        .transpose()
+}
 
 pub(crate) const MAX_TEST_CONNECTION_TIMEOUT_SECS: u64 = 15;
 #[cfg(feature = "sqlite")]
 pub const DEFAULT_OLLAMA_BALANCE_TTL_MS: u64 = 120_000;
 #[cfg(feature = "sqlite")]
 const MAX_OLLAMA_RETRY_AFTER_MS: u64 = 86_400_000;
+
+fn inference_account_missing() -> ModelInferenceTestPayload {
+    ModelInferenceTestPayload {
+        ok: false,
+        latency_ms: None,
+        message: "Provider account was not found".to_string(),
+    }
+}
+
+fn attach_account_redaction(
+    cfg: &Config,
+    auth_store: &dyn AuthStore,
+    snapshot: &mut SettingsSnapshot,
+) {
+    snapshot.config.providers.magpie_accounts = cfg
+        .providers
+        .magpie_accounts
+        .iter()
+        .map(|account| {
+            let hint = auth_store
+                .load_magpie_account(&account.id)
+                .ok()
+                .flatten()
+                .and_then(|creds| creds.api_key_hint());
+            RedactedProviderAccountConfig {
+                id: account.id.clone(),
+                name: account.name.clone(),
+                base_url: account.base_url.clone(),
+                enabled_models: account.enabled_models.clone(),
+                timeout_secs: account.timeout_secs,
+                api_key_configured: hint.is_some(),
+                api_key_hint: hint,
+            }
+        })
+        .collect();
+    snapshot.config.providers.openrouter_accounts = cfg
+        .providers
+        .openrouter_accounts
+        .iter()
+        .map(|account| {
+            let hint = auth_store
+                .load_openrouter_account(&account.id)
+                .ok()
+                .flatten()
+                .and_then(|creds| creds.api_key_hint());
+            RedactedOpenRouterAccountConfig {
+                id: account.id.clone(),
+                name: account.name.clone(),
+                base_url: account.base_url.clone(),
+                enabled_models: account.enabled_models.clone(),
+                timeout_secs: account.timeout_secs,
+                zdr_only: account.zdr_only,
+                api_key_configured: hint.is_some(),
+                api_key_hint: hint,
+            }
+        })
+        .collect();
+    snapshot.config.providers.tokens_bd_accounts = cfg
+        .providers
+        .tokens_bd_accounts
+        .iter()
+        .map(|account| {
+            let hint = auth_store
+                .load_tokens_bd_account(&account.id)
+                .ok()
+                .flatten()
+                .and_then(|creds| creds.api_key_hint());
+            RedactedProviderAccountConfig {
+                id: account.id.clone(),
+                name: account.name.clone(),
+                base_url: account.base_url.clone(),
+                enabled_models: account.enabled_models.clone(),
+                timeout_secs: account.timeout_secs,
+                api_key_configured: hint.is_some(),
+                api_key_hint: hint,
+            }
+        })
+        .collect();
+}
 
 pub(crate) fn current_epoch_ms() -> u64 {
     u64::try_from(
@@ -91,6 +206,78 @@ fn restore_openrouter_creds(
     }
 }
 
+enum AccountKeyOperation<C> {
+    Clear,
+    Set(C),
+}
+
+fn restore_account_credentials<C: Clone>(
+    ids: &[String],
+    previous: &HashMap<String, Option<C>>,
+    mut save: impl FnMut(&str, &C) -> Result<(), CoreError>,
+    mut clear: impl FnMut(&str) -> Result<(), CoreError>,
+) {
+    for id in ids {
+        match previous.get(id).and_then(Option::as_ref) {
+            Some(creds) => {
+                let _ = save(id, creds);
+            }
+            None => {
+                let _ = clear(id);
+            }
+        }
+    }
+}
+
+fn apply_account_key_operations<C: Clone>(
+    old_ids: &[String],
+    active_ids: &[String],
+    operations: &[(String, Option<AccountKeyOperation<C>>)],
+    mut load: impl FnMut(&str) -> Result<Option<C>, CoreError>,
+    mut save: impl FnMut(&str, &C) -> Result<(), CoreError>,
+    mut clear: impl FnMut(&str) -> Result<(), CoreError>,
+) -> Result<AccountCredentialState<C>, CoreError> {
+    let mut all_ids = HashSet::new();
+    all_ids.extend(old_ids.iter().cloned());
+    all_ids.extend(active_ids.iter().cloned());
+    let mut previous = HashMap::with_capacity(all_ids.len());
+    for id in &all_ids {
+        previous.insert(id.clone(), load(id)?);
+    }
+    let mut completed = Vec::new();
+    for id in &all_ids {
+        let result = if !active_ids.contains(id) {
+            clear(id)
+        } else {
+            match operations
+                .iter()
+                .find(|(op_id, _)| op_id == id)
+                .and_then(|(_, op)| op.as_ref())
+            {
+                Some(AccountKeyOperation::Clear) => clear(id),
+                Some(AccountKeyOperation::Set(creds)) => save(id, creds),
+                None => Ok(()),
+            }
+        };
+        if let Err(err) = result {
+            restore_account_credentials(&completed, &previous, &mut save, &mut clear);
+            return Err(err);
+        }
+        if !active_ids.contains(id)
+            || operations
+                .iter()
+                .any(|(op_id, op)| op_id == id && op.is_some())
+        {
+            completed.push(id.clone());
+        }
+    }
+    let current = active_ids
+        .iter()
+        .filter_map(|id| load(id).ok().flatten().map(|creds| (id.clone(), creds)))
+        .collect();
+    Ok((current, previous))
+}
+
 #[cfg(feature = "sqlite")]
 fn persist_ollama_balance_outcome(
     config_path: &std::path::Path,
@@ -140,7 +327,7 @@ impl CompanionUiServer {
         conversation_id: Option<&str>,
     ) -> Result<SettingsSnapshot, String> {
         let loaded = self.load_config_and_auth_blocking().await?;
-        Ok(self
+        let mut snapshot = self
             .build_snapshot_with_all_auth_and_session(
                 &loaded.cfg,
                 loaded.gemini_creds.as_ref(),
@@ -151,7 +338,9 @@ impl CompanionUiServer {
                 None,
                 conversation_id,
             )
-            .await)
+            .await;
+        attach_account_redaction(&loaded.cfg, self.auth_store.as_ref(), &mut snapshot);
+        Ok(snapshot)
     }
 
     pub async fn save_settings_snapshot(
@@ -171,9 +360,9 @@ impl CompanionUiServer {
             Clear,
             Set(OpenRouterCredentials),
         }
-        enum ValidatedCustomKeyOp {
+        enum ValidatedOpenRouterAccountKeyOp {
             Clear,
-            Set(CustomCredentials),
+            Set(OpenRouterCredentials),
         }
 
         let SplitSettingsPatch {
@@ -182,6 +371,9 @@ impl CompanionUiServer {
             ollama_api_key,
             openrouter_api_key,
             custom_api_keys,
+            magpie_api_keys,
+            openrouter_account_api_keys,
+            tokens_bd_api_keys,
             has_config_changes,
         } = args.into_config_and_auth_patches()?;
 
@@ -210,6 +402,31 @@ impl CompanionUiServer {
             None => None,
         };
 
+        let magpie_key_ops = validate_custom_account_ops(magpie_api_keys)?;
+        let tokens_bd_key_ops = validate_custom_account_ops(tokens_bd_api_keys)?;
+        let openrouter_account_key_ops = openrouter_account_api_keys
+            .map(|items| {
+                items
+                    .into_iter()
+                    .map(|(id, patch)| {
+                        let op = match patch {
+                            Some(ApiKeyPatch::Clear) => {
+                                Some(ValidatedOpenRouterAccountKeyOp::Clear)
+                            }
+                            Some(ApiKeyPatch::Set(raw)) => {
+                                Some(ValidatedOpenRouterAccountKeyOp::Set(
+                                    OpenRouterCredentials::parse(&raw)
+                                        .map_err(|e| e.to_string())?,
+                                ))
+                            }
+                            None => None,
+                        };
+                        Ok((id, op))
+                    })
+                    .collect::<Result<Vec<_>, String>>()
+            })
+            .transpose()?;
+
         let custom_key_ops: Option<Vec<(String, Option<ValidatedCustomKeyOp>)>> =
             match custom_api_keys {
                 Some(items) => {
@@ -237,12 +454,48 @@ impl CompanionUiServer {
                 let (mut cfg, migrated) = Config::load_or_default_with_migrated(&config_path)
                     .map_err(|err| err.to_string())?;
                 let prev_ollama_base_url = cfg.providers.ollama.base_url.clone();
-                let prev_openrouter_base_url = cfg.providers.openrouter.base_url.clone();
+                let prev_openrouter_default_base_url = cfg
+                    .providers
+                    .openrouter_accounts
+                    .iter()
+                    .find(|account| account.id == "openrouter")
+                    .map(|account| account.base_url.clone())
+                    .unwrap_or_else(|| cfg.providers.openrouter.base_url.clone());
+                let old_magpie_ids: Vec<String> = cfg
+                    .providers
+                    .magpie_accounts
+                    .iter()
+                    .map(|a| a.id.clone())
+                    .collect();
+                let old_openrouter_account_ids: Vec<String> = cfg
+                    .providers
+                    .openrouter_accounts
+                    .iter()
+                    .map(|a| a.id.clone())
+                    .collect();
+                let old_tokens_bd_ids: Vec<String> = cfg
+                    .providers
+                    .tokens_bd_accounts
+                    .iter()
+                    .map(|a| a.id.clone())
+                    .collect();
                 cfg.apply_patch(config_patch)
                     .map_err(|err| err.to_string())?;
                 let ollama_base_url_changed = cfg.providers.ollama.base_url != prev_ollama_base_url;
+                let has_default_openrouter_account = cfg
+                    .providers
+                    .openrouter_accounts
+                    .iter()
+                    .any(|account| account.id == "openrouter");
+                let new_openrouter_default_base_url = cfg
+                    .providers
+                    .openrouter_accounts
+                    .iter()
+                    .find(|account| account.id == "openrouter")
+                    .map(|account| account.base_url.clone())
+                    .unwrap_or_else(|| cfg.providers.openrouter.base_url.clone());
                 let openrouter_base_url_changed =
-                    cfg.providers.openrouter.base_url != prev_openrouter_base_url;
+                    new_openrouter_default_base_url != prev_openrouter_default_base_url;
 
                 // Validate untouched auth files upfront before mutating disk so corrupt/symlinked
                 // auth files fail closed atomically without partial mutations across providers.
@@ -260,9 +513,9 @@ impl CompanionUiServer {
                 };
                 let existing_openrouter = if openrouter_key_op.is_none() {
                     Some(
-                        auth_store
-                            .load_openrouter()
-                            .map_err(|err| err.to_string())?,
+                        resolve_default_openrouter_auth(&cfg, auth_store.as_ref())
+                            .map_err(|err| err.to_string())?
+                            .0,
                     )
                 } else {
                     None
@@ -291,6 +544,10 @@ impl CompanionUiServer {
                     } else {
                         None
                     };
+                let prev_default_openrouter_creds =
+                    resolve_default_openrouter_auth(&cfg, auth_store.as_ref())
+                        .ok()
+                        .and_then(|(creds, _)| creds);
                 let ollama_key_changed = match (&ollama_key_op, &prev_ollama_loaded) {
                     (Some(ValidatedOllamaKeyOp::Clear), _) => true,
                     (Some(ValidatedOllamaKeyOp::Set(new_creds)), Some(Some(old_creds))) => {
@@ -299,14 +556,27 @@ impl CompanionUiServer {
                     (Some(ValidatedOllamaKeyOp::Set(_)), _) => true,
                     (None, _) => false,
                 };
-                let openrouter_key_changed = match (&openrouter_key_op, &prev_openrouter_loaded) {
-                    (Some(ValidatedOpenRouterKeyOp::Clear), _) => true,
-                    (Some(ValidatedOpenRouterKeyOp::Set(new_creds)), Some(Some(old_creds))) => {
-                        old_creds.api_key.expose() != new_creds.api_key.expose()
-                    }
-                    (Some(ValidatedOpenRouterKeyOp::Set(_)), _) => true,
-                    (None, _) => false,
-                };
+                let default_openrouter_account_op_changed = openrouter_account_key_ops
+                    .as_ref()
+                    .and_then(|ops| ops.iter().find(|(id, _)| id == "openrouter"))
+                    .is_some_and(|(_, op)| match (op, &prev_default_openrouter_creds) {
+                        (Some(ValidatedOpenRouterAccountKeyOp::Clear), _) => true,
+                        (
+                            Some(ValidatedOpenRouterAccountKeyOp::Set(new_creds)),
+                            Some(old_creds),
+                        ) => old_creds.api_key.expose() != new_creds.api_key.expose(),
+                        (Some(ValidatedOpenRouterAccountKeyOp::Set(_)), None) => true,
+                        (None, _) => false,
+                    });
+                let openrouter_key_changed =
+                    match (&openrouter_key_op, &prev_default_openrouter_creds) {
+                        (Some(ValidatedOpenRouterKeyOp::Clear), _) => true,
+                        (Some(ValidatedOpenRouterKeyOp::Set(new_creds)), Some(old_creds)) => {
+                            old_creds.api_key.expose() != new_creds.api_key.expose()
+                        }
+                        (Some(ValidatedOpenRouterKeyOp::Set(_)), None) => true,
+                        (None, _) => default_openrouter_account_op_changed,
+                    };
 
                 let gemini_creds = match gemini_key_op {
                     Some(ValidatedGeminiKeyOp::Set(creds)) => {
@@ -340,6 +610,20 @@ impl CompanionUiServer {
                     None => existing_ollama.flatten(),
                 };
 
+                let default_openrouter_cleared_by_account_op = openrouter_account_key_ops
+                    .as_ref()
+                    .and_then(|ops| ops.iter().find(|(id, _)| id == "openrouter"))
+                    .is_some_and(|(_, op)| {
+                        matches!(op, Some(ValidatedOpenRouterAccountKeyOp::Clear))
+                    });
+                let legacy_openrouter_mirror_op = match &openrouter_key_op {
+                    Some(ValidatedOpenRouterKeyOp::Clear) => Some(AccountKeyOperation::Clear),
+                    Some(ValidatedOpenRouterKeyOp::Set(creds)) => {
+                        Some(AccountKeyOperation::Set(creds.clone()))
+                    }
+                    None => None,
+                };
+
                 let openrouter_creds = match openrouter_key_op {
                     Some(ValidatedOpenRouterKeyOp::Set(creds)) => {
                         if let Err(err) = auth_store.save_openrouter(&creds) {
@@ -360,14 +644,188 @@ impl CompanionUiServer {
                     None => existing_openrouter.flatten(),
                 };
 
+                let magpie_ops: Vec<_> = magpie_key_ops
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|(id, op)| {
+                        (
+                            id,
+                            op.map(|op| match op {
+                                ValidatedCustomKeyOp::Clear => AccountKeyOperation::Clear,
+                                ValidatedCustomKeyOp::Set(creds) => AccountKeyOperation::Set(creds),
+                            }),
+                        )
+                    })
+                    .collect();
+                let mut openrouter_account_ops: Vec<_> = openrouter_account_key_ops
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|(id, op)| {
+                        (
+                            id,
+                            op.map(|op| match op {
+                                ValidatedOpenRouterAccountKeyOp::Clear => {
+                                    AccountKeyOperation::Clear
+                                }
+                                ValidatedOpenRouterAccountKeyOp::Set(creds) => {
+                                    AccountKeyOperation::Set(creds)
+                                }
+                            }),
+                        )
+                    })
+                    .collect();
+                if has_default_openrouter_account
+                    && let Some(mirror_op) = legacy_openrouter_mirror_op
+                    && !openrouter_account_ops
+                        .iter()
+                        .any(|(id, op)| id == "openrouter" && op.is_some())
+                {
+                    if let Some((_, existing_slot)) = openrouter_account_ops
+                        .iter_mut()
+                        .find(|(id, _)| id == "openrouter")
+                    {
+                        *existing_slot = Some(mirror_op);
+                    } else {
+                        openrouter_account_ops.push(("openrouter".to_string(), Some(mirror_op)));
+                    }
+                }
+                let tokens_bd_ops: Vec<_> = tokens_bd_key_ops
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|(id, op)| {
+                        (
+                            id,
+                            op.map(|op| match op {
+                                ValidatedCustomKeyOp::Clear => AccountKeyOperation::Clear,
+                                ValidatedCustomKeyOp::Set(creds) => AccountKeyOperation::Set(creds),
+                            }),
+                        )
+                    })
+                    .collect();
+                let magpie_ids: Vec<String> = cfg
+                    .providers
+                    .magpie_accounts
+                    .iter()
+                    .map(|a| a.id.clone())
+                    .collect();
+                let openrouter_account_ids: Vec<String> = cfg
+                    .providers
+                    .openrouter_accounts
+                    .iter()
+                    .map(|a| a.id.clone())
+                    .collect();
+                let tokens_bd_ids: Vec<String> = cfg
+                    .providers
+                    .tokens_bd_accounts
+                    .iter()
+                    .map(|a| a.id.clone())
+                    .collect();
+
+                let (_magpie_creds, magpie_previous) = apply_account_key_operations(
+                    &old_magpie_ids,
+                    &magpie_ids,
+                    &magpie_ops,
+                    |id| auth_store.load_magpie_account(id),
+                    |id, creds| auth_store.save_magpie_account(id, creds),
+                    |id| auth_store.clear_magpie_account(id),
+                )
+                .map_err(|err| err.to_string())?;
+                let (_openrouter_account_creds, openrouter_account_previous) =
+                    match apply_account_key_operations(
+                        &old_openrouter_account_ids,
+                        &openrouter_account_ids,
+                        &openrouter_account_ops,
+                        |id| auth_store.load_openrouter_account(id),
+                        |id, creds| auth_store.save_openrouter_account(id, creds),
+                        |id| auth_store.clear_openrouter_account(id),
+                    ) {
+                        Ok(result) => result,
+                        Err(err) => {
+                            restore_account_credentials(
+                                &magpie_previous.keys().cloned().collect::<Vec<_>>(),
+                                &magpie_previous,
+                                |id, creds| auth_store.save_magpie_account(id, creds),
+                                |id| auth_store.clear_magpie_account(id),
+                            );
+                            return Err(err.to_string());
+                        }
+                    };
+                let (_tokens_bd_creds, tokens_bd_previous) = match apply_account_key_operations(
+                    &old_tokens_bd_ids,
+                    &tokens_bd_ids,
+                    &tokens_bd_ops,
+                    |id| auth_store.load_tokens_bd_account(id),
+                    |id, creds| auth_store.save_tokens_bd_account(id, creds),
+                    |id| auth_store.clear_tokens_bd_account(id),
+                ) {
+                    Ok(result) => result,
+                    Err(err) => {
+                        restore_account_credentials(
+                            &magpie_previous.keys().cloned().collect::<Vec<_>>(),
+                            &magpie_previous,
+                            |id, creds| auth_store.save_magpie_account(id, creds),
+                            |id| auth_store.clear_magpie_account(id),
+                        );
+                        restore_account_credentials(
+                            &openrouter_account_previous
+                                .keys()
+                                .cloned()
+                                .collect::<Vec<_>>(),
+                            &openrouter_account_previous,
+                            |id, creds| auth_store.save_openrouter_account(id, creds),
+                            |id| auth_store.clear_openrouter_account(id),
+                        );
+                        return Err(err.to_string());
+                    }
+                };
+
                 if (has_config_changes || migrated)
                     && let Err(err) = cfg.save_secure(&config_path)
                 {
                     restore_gemini_creds(auth_store.as_ref(), prev_gemini_for_rollback);
                     restore_ollama_creds(auth_store.as_ref(), prev_ollama_loaded);
                     restore_openrouter_creds(auth_store.as_ref(), prev_openrouter_loaded);
+                    restore_account_credentials(
+                        &magpie_previous.keys().cloned().collect::<Vec<_>>(),
+                        &magpie_previous,
+                        |id, creds| auth_store.save_magpie_account(id, creds),
+                        |id| auth_store.clear_magpie_account(id),
+                    );
+                    restore_account_credentials(
+                        &openrouter_account_previous
+                            .keys()
+                            .cloned()
+                            .collect::<Vec<_>>(),
+                        &openrouter_account_previous,
+                        |id, creds| auth_store.save_openrouter_account(id, creds),
+                        |id| auth_store.clear_openrouter_account(id),
+                    );
+                    restore_account_credentials(
+                        &tokens_bd_previous.keys().cloned().collect::<Vec<_>>(),
+                        &tokens_bd_previous,
+                        |id, creds| auth_store.save_tokens_bd_account(id, creds),
+                        |id| auth_store.clear_tokens_bd_account(id),
+                    );
                     return Err(err.to_string());
                 }
+
+                if default_openrouter_cleared_by_account_op {
+                    auth_store
+                        .clear_openrouter()
+                        .map_err(|err| err.to_string())?;
+                }
+                if has_default_openrouter_account {
+                    auth_store
+                        .migrate_legacy_openrouter_account()
+                        .map_err(|err| err.to_string())?;
+                }
+                let openrouter_creds = if has_default_openrouter_account {
+                    resolve_default_openrouter_auth(&cfg, auth_store.as_ref())
+                        .map_err(|err| err.to_string())?
+                        .0
+                } else {
+                    openrouter_creds
+                };
 
                 let custom_creds = if let Some(auth_dir) = auth_store.auth_dir() {
                     let custom_store = CustomAuthStore::new(auth_dir.to_path_buf())
@@ -455,7 +913,7 @@ impl CompanionUiServer {
                 .lock()
                 .unwrap_or_else(|e| e.into_inner()) = None;
         }
-        Ok(self
+        let mut snapshot = self
             .build_snapshot_with_all_auth_and_session(
                 &loaded.cfg,
                 loaded.gemini_creds.as_ref(),
@@ -466,7 +924,312 @@ impl CompanionUiServer {
                 None,
                 conversation_id,
             )
-            .await)
+            .await;
+        attach_account_redaction(&loaded.cfg, self.auth_store.as_ref(), &mut snapshot);
+        Ok(snapshot)
+    }
+
+    /// Sends one minimal request to a configured model. Prompt and response stay in flight only.
+    pub async fn test_model_inference(
+        &self,
+        args: ModelInferenceTestArgs,
+    ) -> Result<ModelInferenceTestPayload, String> {
+        let loaded = self.load_config_and_auth_blocking().await?;
+        validate_custom_provider_id(&args.account_id)
+            .map_err(|_| "Invalid provider account".to_string())?;
+        validate_custom_model_id(&args.model).map_err(|_| "Invalid model ID".to_string())?;
+        let draft_base_url = match args.base_url.as_deref().map(str::trim) {
+            Some("") | None => None,
+            Some(url) => {
+                validate_base_url(url).map_err(|err| err.to_string())?;
+                Some(url.to_string())
+            }
+        };
+        let draft_key = match args.api_key.as_deref().map(str::trim) {
+            Some("") | None => None,
+            Some(raw) => {
+                let clean = validate_custom_api_key(raw).map_err(|err| err.to_string())?;
+                Some(SecretString::new(clean))
+            }
+        };
+        let (config, key, dialect) = match args.provider {
+            TestConnectionProvider::Custom => {
+                let stored = loaded
+                    .cfg
+                    .providers
+                    .custom
+                    .iter()
+                    .find(|item| item.id == args.account_id);
+                let mut config = match stored {
+                    Some(config) => config.clone(),
+                    None => {
+                        let Some(base_url) = draft_base_url.clone() else {
+                            return Ok(inference_account_missing());
+                        };
+                        companion_core::CustomProviderConfig {
+                            id: args.account_id.clone(),
+                            name: args.account_id.clone(),
+                            dialect: args.dialect.unwrap_or(CustomProviderDialect::OpenAi),
+                            base_url,
+                            enabled_models: vec![args.model.clone()],
+                            timeout_secs: DEFAULT_TIMEOUT_SECS,
+                        }
+                    }
+                };
+                if let Some(base_url) = draft_base_url {
+                    config.base_url = base_url;
+                }
+                if let Some(dialect) = args.dialect {
+                    config.dialect = dialect;
+                }
+                let key = draft_key.or_else(|| {
+                    loaded
+                        .custom_creds
+                        .get(&args.account_id)
+                        .map(|creds| creds.api_key.clone())
+                });
+                let dialect = config.dialect;
+                (config, key, dialect)
+            }
+            TestConnectionProvider::Magpie => {
+                let account = loaded
+                    .cfg
+                    .providers
+                    .magpie_accounts
+                    .iter()
+                    .find(|item| item.id == args.account_id);
+                if account.is_none() && draft_base_url.is_none() && draft_key.is_none() {
+                    return Ok(inference_account_missing());
+                }
+                let stored_key = if draft_key.is_none() {
+                    self.auth_store
+                        .load_magpie_account(&args.account_id)
+                        .map_err(|_| "Provider credentials could not be loaded".to_string())?
+                        .map(|creds| creds.api_key)
+                } else {
+                    None
+                };
+                let base_url = draft_base_url
+                    .or_else(|| account.map(|a| a.base_url.clone()))
+                    .unwrap_or_else(|| companion_core::config::DEFAULT_MAGPIE_BASE_URL.to_string());
+                (
+                    companion_core::CustomProviderConfig {
+                        id: args.account_id.clone(),
+                        name: account
+                            .map(|a| a.name.clone())
+                            .unwrap_or_else(|| args.account_id.clone()),
+                        dialect: CustomProviderDialect::OpenAi,
+                        base_url,
+                        enabled_models: account
+                            .map(|a| a.enabled_models.clone())
+                            .unwrap_or_else(|| vec![args.model.clone()]),
+                        timeout_secs: account
+                            .map(|a| a.timeout_secs)
+                            .unwrap_or(DEFAULT_TIMEOUT_SECS),
+                    },
+                    draft_key.or(stored_key),
+                    CustomProviderDialect::OpenAi,
+                )
+            }
+            TestConnectionProvider::TokensBd => {
+                let account = loaded
+                    .cfg
+                    .providers
+                    .tokens_bd_accounts
+                    .iter()
+                    .find(|item| item.id == args.account_id);
+                if account.is_none() && draft_base_url.is_none() && draft_key.is_none() {
+                    return Ok(inference_account_missing());
+                }
+                let stored_key = if draft_key.is_none() {
+                    self.auth_store
+                        .load_tokens_bd_account(&args.account_id)
+                        .map_err(|_| "Provider credentials could not be loaded".to_string())?
+                        .map(|creds| creds.api_key)
+                } else {
+                    None
+                };
+                let base_url = draft_base_url
+                    .or_else(|| account.map(|a| a.base_url.clone()))
+                    .unwrap_or_else(|| {
+                        companion_core::config::DEFAULT_TOKENS_BD_BASE_URL.to_string()
+                    });
+                (
+                    companion_core::CustomProviderConfig {
+                        id: args.account_id.clone(),
+                        name: account
+                            .map(|a| a.name.clone())
+                            .unwrap_or_else(|| args.account_id.clone()),
+                        dialect: CustomProviderDialect::OpenAi,
+                        base_url,
+                        enabled_models: account
+                            .map(|a| a.enabled_models.clone())
+                            .unwrap_or_else(|| vec![args.model.clone()]),
+                        timeout_secs: account
+                            .map(|a| a.timeout_secs)
+                            .unwrap_or(DEFAULT_TIMEOUT_SECS),
+                    },
+                    draft_key.or(stored_key),
+                    CustomProviderDialect::OpenAi,
+                )
+            }
+            TestConnectionProvider::OpenRouter => {
+                let account = loaded
+                    .cfg
+                    .providers
+                    .openrouter_accounts
+                    .iter()
+                    .find(|item| item.id == args.account_id);
+                let legacy_fallback = account.is_none() && args.account_id == "openrouter";
+                if account.is_none()
+                    && !legacy_fallback
+                    && draft_base_url.is_none()
+                    && draft_key.is_none()
+                {
+                    return Ok(inference_account_missing());
+                }
+                let stored_key = if draft_key.is_none() {
+                    let per_account = self
+                        .auth_store
+                        .load_openrouter_account(&args.account_id)
+                        .map_err(|_| "Provider credentials could not be loaded".to_string())?
+                        .map(|creds| creds.api_key);
+                    per_account.or_else(|| {
+                        if legacy_fallback {
+                            loaded.openrouter_creds.map(|creds| creds.api_key)
+                        } else {
+                            None
+                        }
+                    })
+                } else {
+                    None
+                };
+                let base_url = draft_base_url
+                    .or_else(|| account.map(|a| a.base_url.clone()))
+                    .unwrap_or_else(|| {
+                        if legacy_fallback {
+                            loaded.cfg.providers.openrouter.base_url.clone()
+                        } else {
+                            DEFAULT_OPENROUTER_BASE_URL.to_string()
+                        }
+                    });
+                (
+                    companion_core::CustomProviderConfig {
+                        id: args.account_id.clone(),
+                        name: account
+                            .map(|a| a.name.clone())
+                            .unwrap_or_else(|| args.account_id.clone()),
+                        dialect: CustomProviderDialect::OpenAi,
+                        base_url,
+                        enabled_models: account
+                            .map(|a| a.enabled_models.clone())
+                            .unwrap_or_else(|| vec![args.model.clone()]),
+                        timeout_secs: account
+                            .map(|a| a.timeout_secs)
+                            .unwrap_or(loaded.cfg.providers.openrouter.timeout_secs),
+                    },
+                    draft_key.or(stored_key),
+                    CustomProviderDialect::OpenAi,
+                )
+            }
+            _ => {
+                return Ok(ModelInferenceTestPayload {
+                    ok: false,
+                    latency_ms: None,
+                    message: "Model inference check is not available for this provider yet"
+                        .to_string(),
+                });
+            }
+        };
+        let mut bounded_config = config.clone();
+        bounded_config.timeout_secs = bounded_config
+            .timeout_secs
+            .clamp(1, MAX_TEST_CONNECTION_TIMEOUT_SECS);
+        let provider: Box<dyn ProviderAdapter> = match dialect {
+            CustomProviderDialect::OpenAi => Box::new(
+                CustomOpenAiProvider::from_config(
+                    &bounded_config,
+                    key,
+                    Arc::new(WakeDetector::default()),
+                )
+                .map_err(|_| "Provider request could not be prepared".to_string())?,
+            ),
+            CustomProviderDialect::Anthropic => Box::new(
+                CustomAnthropicProvider::from_config(
+                    &bounded_config,
+                    key,
+                    Arc::new(WakeDetector::default()),
+                )
+                .map_err(|_| "Provider request could not be prepared".to_string())?,
+            ),
+        };
+        let model = encode_routing_slug(
+            &CanonicalModelRef {
+                provider: ProviderId::Custom,
+                upstream_model: format!("{}/{}", config.id, args.model),
+                account_id: Some(config.id.clone()),
+            },
+            None,
+        );
+        let body = serde_json::to_vec(&serde_json::json!({
+            "contents": [{ "role": "user", "parts": [{ "text": "Reply with OK." }] }],
+            "generationConfig": { "maxOutputTokens": 1 }
+        }))
+        .map_err(|_| "Provider request could not be prepared".to_string())?;
+        let started = std::time::Instant::now();
+        let response = provider
+            .forward_gemini(ForwardRequest {
+                path_and_query: format!("/v1beta/models/{model}:generateContent"),
+                body: body.into(),
+                content_type: Some("application/json".to_string()),
+                api_key_override: None,
+                conversation_id: None,
+            })
+            .await;
+        let response =
+            match response {
+                Ok(response) if (200..300).contains(&response.status) => response,
+                _ => return Ok(ModelInferenceTestPayload {
+                    ok: false,
+                    latency_ms: None,
+                    message:
+                        "Model inference request failed; check the provider settings and model ID"
+                            .to_string(),
+                }),
+            };
+        use futures_util::StreamExt;
+        let mut stream = response.stream;
+        while let Some(chunk) = stream.next().await {
+            if chunk.is_err() {
+                return Ok(ModelInferenceTestPayload {
+                    ok: false,
+                    latency_ms: None,
+                    message: "Model inference response failed".to_string(),
+                });
+            }
+        }
+        Ok(ModelInferenceTestPayload {
+            ok: true,
+            latency_ms: Some(u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX)),
+            message: "Model responded successfully".to_string(),
+        })
+    }
+
+    /// Discovers custom provider model IDs from the current unsaved form values.
+    /// The API key is used only for this request and is never persisted or returned.
+    pub async fn discover_custom_provider_models(
+        &self,
+        args: DiscoverCustomProviderModelsArgs,
+    ) -> Result<DiscoverCustomProviderModelsResult, String> {
+        let result = discover_custom_models(CustomModelDiscoveryRequest {
+            dialect: args.dialect,
+            base_url: args.base_url,
+            api_key: args.api_key,
+        })
+        .await?;
+        Ok(DiscoverCustomProviderModelsResult {
+            models: result.models,
+        })
     }
 
     pub async fn test_connection_payload(
@@ -748,10 +1511,139 @@ impl CompanionUiServer {
                 }
             }
             TestConnectionProvider::OpenRouter => {
+                let draft_base_url = match args.base_url.as_deref().map(str::trim) {
+                    Some("") | None => None,
+                    Some(url) => {
+                        validate_base_url(url).map_err(|err| err.to_string())?;
+                        Some(url.to_string())
+                    }
+                };
+                let draft_credentials = match args.api_key.as_deref().map(str::trim) {
+                    Some("") | None => None,
+                    Some(raw) => {
+                        Some(OpenRouterCredentials::parse(raw).map_err(|err| err.to_string())?)
+                    }
+                };
+                let is_draft_probe = draft_base_url.is_some() || draft_credentials.is_some();
+                let account_id = args.account_id.as_deref().or_else(|| {
+                    cfg.providers
+                        .openrouter_accounts
+                        .iter()
+                        .find(|account| account.id == "openrouter")
+                        .map(|account| account.id.as_str())
+                });
+                if let Some(account_id) = account_id {
+                    if validate_custom_provider_id(account_id).is_err() {
+                        return Ok(TestConnectionPayload {
+                            ok: false,
+                            message: "Invalid provider account".to_string(),
+                        });
+                    }
+                    let account = cfg
+                        .providers
+                        .openrouter_accounts
+                        .iter()
+                        .find(|account| account.id == account_id);
+                    if account.is_none() && !is_draft_probe {
+                        return Ok(TestConnectionPayload {
+                            ok: false,
+                            message: "OpenRouter account was not found".to_string(),
+                        });
+                    }
+                    let credentials = if draft_credentials.is_some() {
+                        draft_credentials
+                    } else {
+                        let mut saved = self
+                            .auth_store
+                            .load_openrouter_account(account_id)
+                            .map_err(|_| "Provider credentials could not be loaded".to_string())?;
+                        if saved.is_none() && account_id == "openrouter" {
+                            saved = openrouter_creds.clone();
+                        }
+                        saved
+                    };
+                    let timeout_secs = account
+                        .map(|a| a.timeout_secs)
+                        .unwrap_or(cfg.providers.openrouter.timeout_secs);
+                    let timeout = self
+                        .options
+                        .test_connection_timeout_override
+                        .unwrap_or_else(|| {
+                            Duration::from_secs(
+                                timeout_secs.clamp(1, MAX_TEST_CONNECTION_TIMEOUT_SECS),
+                            )
+                        });
+                    let base_url = draft_base_url
+                        .or_else(|| account.map(|a| a.base_url.clone()))
+                        .unwrap_or_else(|| DEFAULT_OPENROUTER_BASE_URL.to_string());
+                    let config = companion_core::OpenRouterConfig {
+                        base_url: base_url.clone(),
+                        enabled_models: account
+                            .map(|a| a.enabled_models.clone())
+                            .unwrap_or_default(),
+                        timeout_secs,
+                        zdr_only: account.map(|a| a.zdr_only).unwrap_or(false),
+                    };
+                    let provider = match OpenRouterProvider::from_config_with_timeout(
+                        &config,
+                        credentials.as_ref(),
+                        timeout,
+                    ) {
+                        Ok(provider) => provider,
+                        Err(err) => {
+                            return Ok(TestConnectionPayload {
+                                ok: false,
+                                message: err.to_string(),
+                            });
+                        }
+                    };
+                    let is_default_account = account_id == "openrouter";
+                    let now_ms = current_epoch_ms();
+                    let key_result = provider.fetch_key_info().await;
+                    let payload = match &key_result {
+                        Ok(_) => {
+                            if is_default_account && !is_draft_probe {
+                                self.openrouter_key_error_streak.store(0, Ordering::Relaxed);
+                            }
+                            TestConnectionPayload {
+                                ok: true,
+                                message: "Connected · OpenRouter".to_string(),
+                            }
+                        }
+                        Err(err) => TestConnectionPayload {
+                            ok: false,
+                            message: err.to_string(),
+                        },
+                    };
+                    #[cfg(feature = "sqlite")]
+                    if !is_draft_probe
+                        && is_default_account
+                        && let Some(ref creds) = credentials
+                    {
+                        let finish_ms = current_epoch_ms().max(now_ms);
+                        let next_allowed = self.next_openrouter_poll_at_ms(finish_ms, &key_result);
+                        self.persist_openrouter_key_result(
+                            creds,
+                            &base_url,
+                            next_allowed,
+                            key_result.map_err(|e| e.to_string()),
+                            "test_connection",
+                        )
+                        .await;
+                    }
+                    #[cfg(not(feature = "sqlite"))]
+                    let _ = now_ms;
+                    return Ok(payload);
+                }
+                let effective_creds = draft_credentials.or(openrouter_creds);
+                let mut probe_cfg = cfg.providers.openrouter.clone();
+                if let Some(url) = draft_base_url {
+                    probe_cfg.base_url = url;
+                }
                 let timeout = self.openrouter_probe_timeout(&cfg);
                 let provider = match OpenRouterProvider::from_config_with_timeout(
-                    &cfg.providers.openrouter,
-                    openrouter_creds.as_ref(),
+                    &probe_cfg,
+                    effective_creds.as_ref(),
                     timeout,
                 ) {
                     Ok(provider) => provider,
@@ -767,7 +1659,9 @@ impl CompanionUiServer {
                 let key_result = provider.fetch_key_info().await;
                 let payload = match &key_result {
                     Ok(_) => {
-                        self.openrouter_key_error_streak.store(0, Ordering::Relaxed);
+                        if !is_draft_probe {
+                            self.openrouter_key_error_streak.store(0, Ordering::Relaxed);
+                        }
                         TestConnectionPayload {
                             ok: true,
                             message: "Connected \u{00b7} OpenRouter".to_string(),
@@ -780,12 +1674,12 @@ impl CompanionUiServer {
                 };
 
                 #[cfg(feature = "sqlite")]
-                if let Some(ref creds) = openrouter_creds {
+                if !is_draft_probe && let Some(ref creds) = effective_creds {
                     let finish_ms = current_epoch_ms().max(now_ms);
                     let next_allowed = self.next_openrouter_poll_at_ms(finish_ms, &key_result);
                     self.persist_openrouter_key_result(
                         creds,
-                        &cfg.providers.openrouter.base_url,
+                        &probe_cfg.base_url,
                         next_allowed,
                         key_result.map_err(|e| e.to_string()),
                         "test_connection",
@@ -796,6 +1690,139 @@ impl CompanionUiServer {
                 let _ = now_ms;
 
                 Ok(payload)
+            }
+            TestConnectionProvider::Magpie | TestConnectionProvider::TokensBd => {
+                let draft_base_url = match args.base_url.as_deref().map(str::trim) {
+                    Some("") | None => None,
+                    Some(url) => {
+                        validate_base_url(url).map_err(|err| err.to_string())?;
+                        Some(url.to_string())
+                    }
+                };
+                let draft_key = match args.api_key.as_deref().map(str::trim) {
+                    Some("") | None => None,
+                    Some(raw) => {
+                        let clean = validate_custom_api_key(raw).map_err(|err| err.to_string())?;
+                        Some(SecretString::new(clean))
+                    }
+                };
+                let is_draft_probe = draft_base_url.is_some() || draft_key.is_some();
+                let account_id = args
+                    .account_id
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty());
+                if account_id.is_none() && !is_draft_probe {
+                    return Ok(TestConnectionPayload {
+                        ok: false,
+                        message: "Account ID is required".to_string(),
+                    });
+                }
+                if let Some(id) = account_id
+                    && validate_custom_provider_id(id).is_err()
+                {
+                    return Ok(TestConnectionPayload {
+                        ok: false,
+                        message: "Invalid provider account".to_string(),
+                    });
+                }
+                let (account, stored_creds, label, default_base_url) = match provider {
+                    TestConnectionProvider::Magpie => {
+                        let account = account_id.and_then(|id| {
+                            cfg.providers
+                                .magpie_accounts
+                                .iter()
+                                .find(|account| account.id == id)
+                        });
+                        if account_id.is_some() && account.is_none() && !is_draft_probe {
+                            return Ok(TestConnectionPayload {
+                                ok: false,
+                                message: "Magpie account was not found".to_string(),
+                            });
+                        }
+                        let credentials = if draft_key.is_none() {
+                            match account_id {
+                                Some(id) => {
+                                    self.auth_store.load_magpie_account(id).map_err(|_| {
+                                        "Provider credentials could not be loaded".to_string()
+                                    })?
+                                }
+                                None => None,
+                            }
+                        } else {
+                            None
+                        };
+                        (
+                            account,
+                            credentials,
+                            "Magpie",
+                            companion_core::config::DEFAULT_MAGPIE_BASE_URL,
+                        )
+                    }
+                    TestConnectionProvider::TokensBd => {
+                        let account = account_id.and_then(|id| {
+                            cfg.providers
+                                .tokens_bd_accounts
+                                .iter()
+                                .find(|account| account.id == id)
+                        });
+                        if account_id.is_some() && account.is_none() && !is_draft_probe {
+                            return Ok(TestConnectionPayload {
+                                ok: false,
+                                message: "Tokens.bd account was not found".to_string(),
+                            });
+                        }
+                        let credentials = if draft_key.is_none() {
+                            match account_id {
+                                Some(id) => {
+                                    self.auth_store.load_tokens_bd_account(id).map_err(|_| {
+                                        "Provider credentials could not be loaded".to_string()
+                                    })?
+                                }
+                                None => None,
+                            }
+                        } else {
+                            None
+                        };
+                        (
+                            account,
+                            credentials,
+                            "Tokens.bd",
+                            companion_core::config::DEFAULT_TOKENS_BD_BASE_URL,
+                        )
+                    }
+                    _ => unreachable!(),
+                };
+                let effective_base_url = draft_base_url
+                    .or_else(|| account.map(|a| a.base_url.clone()))
+                    .unwrap_or_else(|| default_base_url.to_string());
+                let effective_key = draft_key.or_else(|| stored_creds.map(|creds| creds.api_key));
+                let timeout_secs = account
+                    .map(|a| a.timeout_secs)
+                    .unwrap_or(DEFAULT_TIMEOUT_SECS);
+                let timeout = self
+                    .options
+                    .test_connection_timeout_override
+                    .unwrap_or_else(|| {
+                        Duration::from_secs(timeout_secs.clamp(1, MAX_TEST_CONNECTION_TIMEOUT_SECS))
+                    });
+                match probe_custom_provider_connection(
+                    CustomProviderDialect::OpenAi,
+                    &effective_base_url,
+                    effective_key.as_ref(),
+                    timeout,
+                )
+                .await
+                {
+                    Ok(_) => Ok(TestConnectionPayload {
+                        ok: true,
+                        message: format!("Connected · {label}"),
+                    }),
+                    Err(err) => Ok(TestConnectionPayload {
+                        ok: false,
+                        message: err.to_string(),
+                    }),
+                }
             }
             TestConnectionProvider::Custom => {
                 let stored_cfg = if let Some(ref raw_id) = args.custom_id {
@@ -1011,7 +2038,6 @@ impl CompanionUiServer {
                 let gemini_creds = auth_store.load_gemini()?;
                 let codex_auth = LoadedCodexAuth::load(auth_store.as_ref())?;
                 let ollama_creds = auth_store.load_ollama()?;
-                let openrouter_creds = auth_store.load_openrouter()?;
                 let status = if enabled {
                     companion_core::integration::enable_and_persist_with_hybrid_active(
                         &config_path,
@@ -1026,6 +2052,8 @@ impl CompanionUiServer {
                     )?
                 };
                 let updated_cfg = Config::load_or_default(&config_path)?;
+                let (openrouter_creds, _) =
+                    resolve_default_openrouter_auth(&updated_cfg, auth_store.as_ref())?;
                 Ok(LauncherIntegrationOutcome {
                     cfg: updated_cfg,
                     gemini_creds,

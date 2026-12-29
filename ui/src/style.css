@@ -129,12 +129,17 @@ input {
   --md-ref-motion-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 
   /* Tier 2: M3 Expressive System Tokens */
-  --surface-container-low: color-mix(in srgb, var(--surface) 65%, var(--bg));
+  --surface-container-lowest: color-mix(in srgb, var(--bg) 82%, black);
+  --surface-container-low: color-mix(in srgb, var(--surface) 70%, var(--bg));
   --surface-container: var(--surface);
   --surface-container-high: var(--surface-2);
-  --primary-container: color-mix(in srgb, var(--brand) 16%, var(--surface));
-  --secondary-container: color-mix(in srgb, var(--seg-out) 14%, var(--surface));
-  --tertiary-container: color-mix(in srgb, var(--seg-new) 14%, var(--surface));
+  --surface-container-highest: color-mix(in srgb, var(--surface-2) 86%, var(--fg));
+  --primary-container: color-mix(in srgb, var(--brand) 18%, var(--surface));
+  --secondary-container: color-mix(in srgb, var(--seg-out) 16%, var(--surface));
+  --tertiary-container: color-mix(in srgb, var(--seg-new) 16%, var(--surface));
+  --ok-container: color-mix(in srgb, var(--ok) 15%, var(--surface));
+  --warn-container: color-mix(in srgb, var(--warn) 15%, var(--surface));
+  --err-container: color-mix(in srgb, var(--err) 15%, var(--surface));
 
   --md-sys-color-surface: var(--bg);
   --md-sys-color-surface-container-low: var(--surface-container-low);
@@ -780,7 +785,6 @@ input {
 
 @container antibuddy (min-width: 720px) {
   .pane-scroll {
-    max-width: 1120px;
     width: 100%;
     margin-inline: auto;
   }
@@ -788,17 +792,9 @@ input {
   #panel-monitor,
   #panel-usage {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     gap: 12px;
     align-items: start;
-  }
-
-  #panel-monitor > .empty-card,
-  #panel-monitor > section.card:only-child,
-  #panel-usage > .usage-ctrl-bar,
-  #panel-usage > .empty-card,
-  #panel-usage > section.card:only-child {
-    grid-column: 1 / -1;
   }
 }
 
@@ -1041,26 +1037,51 @@ input {
 .add-provider-pills {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 
 .add-provider-pill {
   appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   border: 1px solid var(--md-sys-color-outline-variant);
-  background: var(--md-sys-color-surface-container);
+  background: var(--md-sys-color-surface-container-high);
   color: var(--fg);
   border-radius: var(--md-sys-shape-corner-full);
-  padding: 5px 12px;
+  padding: 6px 13px;
   font-size: 0.75rem;
-  font-weight: 550;
+  font-weight: 600;
   cursor: pointer;
   transition:
     background var(--md-sys-motion-duration-short) ease,
     border-color var(--md-sys-motion-duration-short) ease,
+    color var(--md-sys-motion-duration-short) ease,
     transform var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-expressive);
 }
 
-.add-provider-pill:hover {
+.add-provider-pill:nth-child(4n + 1) {
+  border-color: color-mix(in srgb, var(--brand) 36%, var(--md-sys-color-outline-variant));
+  background: color-mix(in srgb, var(--brand) 12%, var(--md-sys-color-surface-container));
+}
+
+.add-provider-pill:nth-child(4n + 2) {
+  border-color: color-mix(in srgb, var(--ok) 36%, var(--md-sys-color-outline-variant));
+  background: color-mix(in srgb, var(--ok) 11%, var(--md-sys-color-surface-container));
+}
+
+.add-provider-pill:nth-child(4n + 3) {
+  border-color: color-mix(in srgb, var(--seg-out) 38%, var(--md-sys-color-outline-variant));
+  background: color-mix(in srgb, var(--seg-out) 11%, var(--md-sys-color-surface-container));
+}
+
+.add-provider-pill:nth-child(4n + 4) {
+  border-color: color-mix(in srgb, var(--seg-new) 38%, var(--md-sys-color-outline-variant));
+  background: color-mix(in srgb, var(--seg-new) 11%, var(--md-sys-color-surface-container));
+}
+
+.add-provider-pill:hover,
+.add-provider-pill:focus-visible {
   background: var(--md-sys-color-primary-container);
   border-color: var(--md-sys-color-primary);
   transform: translateY(-1px);
@@ -1144,7 +1165,89 @@ input {
 }
 
 .prov-card {
-  padding: 10px 12px;
+  padding: 11px 13px;
+  background: var(--md-sys-color-surface-container);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-extra-large);
+  transition:
+    background var(--md-sys-motion-duration-short) ease,
+    border-color var(--md-sys-motion-duration-short) ease,
+    box-shadow var(--md-sys-motion-duration-short) ease;
+}
+
+.prov-card.is-connected {
+  border-color: color-mix(in srgb, var(--ok) 48%, var(--md-sys-color-outline-variant));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--ok) 11%, var(--md-sys-color-surface-container)) 0%,
+    var(--md-sys-color-surface-container) 100%
+  );
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ok) 22%, transparent);
+}
+
+.prov-card.is-connected .prov-inline-status.ok,
+.prov-card.is-connected .tag-ok {
+  color: var(--ok);
+  background: var(--ok-container);
+  border: 1px solid color-mix(in srgb, var(--ok) 42%, transparent);
+  border-radius: var(--md-sys-shape-corner-full);
+  padding: 2px 8px;
+  font-weight: 600;
+}
+
+.prov-card.is-collapsed {
+  padding: 9px 13px;
+}
+
+.prov-card.is-collapsed .prov-account-body {
+  display: none;
+}
+
+.prov-collapsed-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+  font-size: 0.75rem;
+  color: var(--fg-2);
+}
+
+.test-credit-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 8px 11px;
+  border-radius: var(--md-sys-shape-corner-large);
+  background: var(--warn-container);
+  border: 1px solid color-mix(in srgb, var(--warn) 42%, transparent);
+  color: var(--fg);
+  font-size: 0.71875rem;
+  line-height: 1.4;
+}
+
+.magpie-install-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  margin-top: 8px;
+  padding: 9px 11px;
+  border-radius: var(--md-sys-shape-corner-large);
+  background: var(--md-sys-color-surface-container-low);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  font-size: 0.71875rem;
+  color: var(--fg-2);
+}
+
+.magpie-install-row a {
+  color: var(--brand);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .prov-hdr {
@@ -1347,6 +1450,114 @@ input {
 /* =====================================================================
  * Monitor & Usage Components
  * ===================================================================== */
+.monitor-active-session {
+  border-color: color-mix(in srgb, var(--brand) 36%, var(--line));
+  border-top: 2px solid var(--brand);
+  background:
+    radial-gradient(
+      120% 80% at 100% 0%,
+      color-mix(in srgb, var(--brand) 12%, transparent) 0%,
+      transparent 60%
+    ),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--brand) 6%, var(--surface)) 0%,
+      var(--md-sys-color-surface-container-low) 100%
+    );
+}
+
+.monitor-active-session .mon-donut-card {
+  border-color: color-mix(in srgb, var(--seg-new) 34%, var(--line));
+  background:
+    radial-gradient(
+      90% 90% at 0% 0%,
+      color-mix(in srgb, var(--seg-new) 10%, transparent) 0%,
+      transparent 65%
+    ),
+    var(--md-sys-color-surface-container-high);
+}
+
+.mon-flow-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-bottom: 10px;
+  padding: 6px 10px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: var(--md-sys-color-surface-container-lowest);
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.mon-health-chip,
+.mon-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border-radius: var(--md-sys-shape-corner-full);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--fg-2);
+  background: var(--md-sys-color-surface-container-high);
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.mon-status-pill {
+  margin-bottom: 8px;
+}
+
+.mon-health-chip.ok,
+.mon-status-pill.ok {
+  color: var(--ok);
+  background: var(--ok-container);
+  border-color: color-mix(in srgb, var(--ok) 44%, transparent);
+}
+
+.mon-health-chip.warn,
+.mon-status-pill.warn {
+  color: var(--warn);
+  background: var(--warn-container);
+  border-color: color-mix(in srgb, var(--warn) 44%, transparent);
+}
+
+.mon-flow-stats {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mon-flow-stat {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--fg-2);
+  padding: 2px 8px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: var(--md-sys-color-surface-container);
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.mon-donut-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.mon-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: var(--md-sys-shape-corner-full);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  background: var(--md-sys-color-primary-container);
+  color: var(--fg);
+  border: 1px solid color-mix(in srgb, var(--brand) 36%, transparent);
+}
+
 .mon-model-hdr {
   display: flex;
   align-items: center;
@@ -1656,7 +1867,14 @@ input {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  padding: 3px 7px;
+  border-radius: 10px;
   font-size: 0.75rem;
+  transition: background var(--md-sys-motion-duration-short) ease;
+}
+
+.mon-donut-stat:hover {
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
 }
 
 .mon-donut-stat-lbl {
@@ -2159,6 +2377,54 @@ input {
 .empty-card {
   text-align: left;
   padding: 16px 14px;
+}
+
+.usage-error-card {
+  border-color: color-mix(in srgb, var(--err) 40%, var(--md-sys-color-outline-variant));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--err) 8%, var(--md-sys-color-surface-container)) 0%,
+    var(--md-sys-color-surface-container) 100%
+  );
+}
+
+.usage-err-actions {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.usage-stale-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  padding: 9px 12px;
+  border-radius: var(--md-sys-shape-corner-large);
+  background: var(--warn-container);
+  border: 1px solid color-mix(in srgb, var(--warn) 42%, transparent);
+  font-size: 0.75rem;
+  color: var(--fg);
+}
+
+.usage-stale-msg {
+  flex: 1 1 180px;
+  min-width: 0;
+  color: var(--fg-2);
+}
+
+.tag-warn {
+  color: var(--warn);
+  background: var(--warn-container);
+  border: 1px solid color-mix(in srgb, var(--warn) 44%, transparent);
+}
+
+.tag-err {
+  color: var(--err);
+  background: var(--err-container);
+  border: 1px solid color-mix(in srgb, var(--err) 44%, transparent);
 }
 
 .empty-title {
@@ -4279,6 +4545,8 @@ legend.field-lbl {
   .inp,
   .btn,
   .m-chip,
+  .prov-card,
+  .mon-donut-stat,
   .add-provider-pill,
   .adv-chev,
   .pr-row,

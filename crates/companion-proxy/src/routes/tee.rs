@@ -21,6 +21,8 @@ pub(super) enum UsageOrigin {
     OllamaProxy,
     OllamaLocalProxy,
     OpenRouterProxy,
+    MagpieProxy,
+    TokensBdProxy,
     OpenCodeGoProxy,
     CustomProxy,
     AntigravityBuiltin,
@@ -34,6 +36,8 @@ impl UsageOrigin {
             Self::OllamaProxy => "ollama",
             Self::OllamaLocalProxy => "ollama-local",
             Self::OpenRouterProxy => "openrouter",
+            Self::MagpieProxy => "magpie",
+            Self::TokensBdProxy => "tokens-bd",
             Self::OpenCodeGoProxy => "opencode-go",
             Self::CustomProxy => "custom",
             Self::AntigravityBuiltin => "antigravity",
@@ -47,6 +51,8 @@ impl UsageOrigin {
             | Self::OllamaProxy
             | Self::OllamaLocalProxy
             | Self::OpenRouterProxy
+            | Self::MagpieProxy
+            | Self::TokensBdProxy
             | Self::OpenCodeGoProxy
             | Self::CustomProxy => "proxy",
             Self::AntigravityBuiltin => "builtin",
@@ -294,7 +300,9 @@ impl Stream for UsageTeeStream {
                             UsageOrigin::OpenCodeGoProxy => {
                                 UsageEvent::from_opencode_go(&this.model, &usage, latency_ms)
                             }
-                            UsageOrigin::CustomProxy => {
+                            UsageOrigin::CustomProxy
+                            | UsageOrigin::MagpieProxy
+                            | UsageOrigin::TokensBdProxy => {
                                 UsageEvent::from_custom(&this.model, &usage, latency_ms)
                             }
                             UsageOrigin::AntigravityBuiltin => {

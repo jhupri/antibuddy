@@ -156,6 +156,33 @@ describe("sidecar transport helpers", () => {
     }
   });
 
+  it("allows custom provider model discovery with transient unsaved connection fields", async () => {
+    const requests: Array<{ url: string; body: Record<string, unknown> }> = [];
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      requests.push({ url: String(input), body: JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown> });
+      return new Response(JSON.stringify({ models: ["model-a", "model-b"] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }) as typeof fetch;
+    try {
+      const result = await callSidecarApi(
+        { token: "tok-custom", conversationId: null },
+        "get_custom_provider_models",
+        { dialect: "anthropic", base_url: "https://example.test/v1", api_key: "transient-key" },
+        (raw) => raw && typeof raw === "object" ? raw as { models: string[] } : null,
+      );
+      assert.deepEqual(result, { ok: true, data: { models: ["model-a", "model-b"] } });
+      assert.equal(requests[0].url, "/_api/get_custom_provider_models");
+      assert.deepEqual(requests[0].body, {
+        dialect: "anthropic", base_url: "https://example.test/v1", api_key: "transient-key",
+      });
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  });
+
   it("propagates HTTP status codes (401, 503) and networkError on failed sidecar calls", async () => {
     const origFetch = globalThis.fetch;
     const ctx = { token: "tok-status", conversationId: null };

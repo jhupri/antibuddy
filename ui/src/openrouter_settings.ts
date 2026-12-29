@@ -29,7 +29,7 @@ import {
   type ApiKeyProviderActions,
   type ModelChipItem,
 } from "./provider_card.ts";
-import type { AppState, OpenRouterModelInfo } from "./types.ts";
+import type { AppState, OpenRouterAccountPatch, OpenRouterModelInfo, RedactedOpenRouterAccountConfig } from "./types.ts";
 
 export const OPENROUTER_KEY_PORTAL_URL = "https://openrouter.ai/keys";
 export const OPENROUTER_KEY_PORTAL_DISPLAY = "openrouter.ai/keys";
@@ -40,6 +40,9 @@ export const ZDR_SUBTITLE_ON = "Enforces ZDR on requests \u00b7 blocks non-ZDR m
 export interface OpenRouterSettingsActions extends ApiKeyProviderActions {
   onToggleZdr: (enabled: boolean) => void;
   onRefreshCatalog: () => void;
+  onSaveOpenRouterAccounts: (accounts: OpenRouterAccountPatch[]) => Promise<boolean>;
+  onTestOpenRouterModel: (accountId: string, model: string) => Promise<{ ok: boolean; latency_ms?: number | null; message: string }>;
+  onTestOpenRouterConnection?: (args: import("./types.ts").TestConnectionArgs) => Promise<{ ok: boolean; message: string }>;
 }
 
 export interface OpenRouterSettingsController {
@@ -91,6 +94,117 @@ export function createOpenRouterSettingsCard(
     "Save an OpenRouter API key to activate 6 curated frontier coding models and browse coding-ready models.",
   );
   card.append(unconfiguredNoteEl);
+
+  const accountSection = el("section", "divider openrouter-accounts");
+  const accountTitle = el("h3", "prov-title", "Named OpenRouter accounts");
+  const accountNote = el("p", "status-line", "Model inference tests may consume provider credits.");
+  const accountList = el("div", "provider-accounts-list");
+  const addAccount = el("button", "btn btn-secondary", "Add account");
+  addAccount.type = "button";
+  addAccount.setAttribute("data-openrouter-account-add", "");
+  const accountDrafts = new Map<string, { patch: OpenRouterAccountPatch; key: string; feedback: string }>();
+  const accountCards = new Map<string, HTMLElement>();
+  const accountCollapsed = new Map<string, boolean>();
+  const accountConnected = new Map<string, boolean>();
+  const renderAccount = (id: string, saved?: RedactedOpenRouterAccountConfig): void => {
+    accountCards.get(id)?.remove();
+    const draft = accountDrafts.get(id);
+    if (!draft) return;
+    let isSaved = Boolean(saved);
+    const section = el("section", "prov-card provider-account-card");
+    section.setAttribute("data-openrouter-account", "");
+    section.setAttribute("data-account-id", id);
+    section.classList.toggle("is-connected", accountConnected.get(id) === true);
+    const collapsed = accountCollapsed.get(id) === true;
+    section.classList.toggle("is-collapsed", collapsed);
+    const summary = el("div", "prov-collapsed-summary");
+    const summaryName = el("strong", null, draft.patch.name || "OpenRouter account");
+    const summaryHealth = el("span", "tag", accountConnected.get(id) === true ? "Connected" : "Not tested");
+    if (accountConnected.get(id) === true) summaryHealth.classList.add("tag-ok");
+    const summaryCount = el("span", "muted", `${draft.patch.enabled_models.length} enabled ${draft.patch.enabled_models.length === 1 ? "model" : "models"}`);
+    const toggle = el("button", "btn btn-sm btn-ghost", collapsed ? "Expand" : "Collapse");
+    toggle.type = "button";
+    toggle.setAttribute("aria-expanded", String(!collapsed));
+    toggle.addEventListener("click", () => { accountCollapsed.set(id, !collapsed); renderAccount(id, saved); accountCards.get(id)?.querySelector("button")?.focus(); });
+    summary.append(summaryName, summaryHealth, summaryCount, toggle);
+    section.append(summary);
+    if (collapsed) { accountCards.set(id, section); accountList.append(section); return; }
+    const name = el("input", "text-input") as HTMLInputElement;
+    name.value = draft.patch.name; name.setAttribute("aria-label", "OpenRouter account name"); name.setAttribute("data-account-name", "");
+    const baseUrl = el("input", "text-input") as HTMLInputElement;
+    baseUrl.type = "url"; baseUrl.value = draft.patch.base_url; baseUrl.setAttribute("aria-label", "OpenRouter account base URL");
+    const key = el("input", "text-input") as HTMLInputElement;
+    key.type = "password"; key.value = draft.key; key.setAttribute("aria-label", "OpenRouter account API key"); key.setAttribute("data-account-key", "");
+    const models = el("input", "text-input") as HTMLInputElement;
+    models.value = draft.patch.enabled_models.join(", "); models.setAttribute("aria-label", "OpenRouter enabled models"); models.setAttribute("data-account-model", "");
+    const testModel = el("input", "text-input") as HTMLInputElement;
+    testModel.placeholder = "Model ID to test"; testModel.setAttribute("aria-label", "OpenRouter model to test"); testModel.setAttribute("data-account-test-model", "");
+    const zdr = el("input") as HTMLInputElement; zdr.type = "checkbox"; zdr.checked = draft.patch.zdr_only;
+    const zdrLabel = el("label", null, "Require ZDR"); zdrLabel.append(zdr);
+    const status = el("p", "status-line", draft.feedback);
+    for (const input of [name, baseUrl, key, models]) input.addEventListener("input", () => {
+      draft.patch.name = name.value; draft.patch.base_url = baseUrl.value;
+      draft.patch.enabled_models = models.value.split(",").map((m) => m.trim()).filter(Boolean); draft.key = key.value;
+      if (accountConnected.get(id)) {
+        accountConnected.set(id, false);
+        section.classList.remove("is-connected");
+        summaryHealth.className = "tag";
+        summaryHealth.textContent = "Not tested";
+      }
+    });
+    zdr.addEventListener("change", () => { draft.patch.zdr_only = zdr.checked; });
+    const save = el("button", "btn btn-primary", "Save account"); save.type = "button"; save.setAttribute("data-account-save", "");
+    save.addEventListener("click", async () => {
+      const patch = { ...draft.patch, name: name.value.trim(), base_url: baseUrl.value.trim(), enabled_models: models.value.split(",").map((m) => m.trim()).filter(Boolean), zdr_only: zdr.checked };
+      if (!patch.name || !patch.base_url) { draft.feedback = "Name and base URL are required"; status.textContent = draft.feedback; return; }
+      if (key.value.trim()) patch.api_key = { set: key.value.trim() };
+      const accounts = [...accountDrafts.values()].map((entry) => entry.patch.id === id ? patch : entry.patch);
+      const ok = await actions.onSaveOpenRouterAccounts(accounts);
+      isSaved = ok;
+      draft.feedback = ok ? "Account saved" : "Account could not be saved";
+      status.textContent = draft.feedback;
+    });
+    const creditNote = el("p", "test-credit-note", "Running a model test consumes provider credits.");
+    const test = el("button", "btn btn-secondary", "Test model"); test.type = "button"; test.setAttribute("data-account-test", "");
+    test.addEventListener("click", async () => {
+      const model = testModel.value.trim(); if (!model) { draft.feedback = "Enter a model ID to test"; status.textContent = draft.feedback; return; }
+      if (!isSaved || (saved && (name.value.trim() !== saved.name || baseUrl.value.trim() !== saved.base_url || JSON.stringify(models.value.split(",").map((value) => value.trim()).filter(Boolean)) !== JSON.stringify(saved.enabled_models) || zdr.checked !== saved.zdr_only || Boolean(key.value.trim())))) {
+        draft.feedback = isSaved ? "Save account changes before testing this model" : "Save this account before testing a model";
+        status.textContent = draft.feedback;
+        return;
+      }
+      const result = await actions.onTestOpenRouterModel(id, model);
+      draft.feedback = result.latency_ms == null ? result.message : `${result.message} (${result.latency_ms} ms)`;
+      status.textContent = draft.feedback;
+    });
+    const testConnection = el("button", "btn btn-secondary", "Test connection");
+    testConnection.type = "button";
+    testConnection.addEventListener("click", async () => {
+      const result = actions.onTestOpenRouterConnection
+        ? await actions.onTestOpenRouterConnection({ provider: "openrouter", account_id: id, base_url: baseUrl.value.trim(), api_key: key.value.trim() || undefined })
+        : { ok: false, message: "Connection test unavailable" };
+      accountConnected.set(id, result.ok);
+      draft.feedback = result.message;
+      renderAccount(id, saved);
+    });
+    const remove = el("button", "btn btn-ghost", "Remove"); remove.type = "button"; remove.setAttribute("data-account-remove", "");
+    remove.addEventListener("click", async () => {
+      if (isSaved && remove.getAttribute("data-confirm") !== "yes") { remove.setAttribute("data-confirm", "yes"); remove.textContent = "Confirm remove"; status.textContent = `Remove ${draft.patch.name}?`; return; }
+      const accounts = [...accountDrafts.values()].filter((entry) => entry.patch.id !== id).map((entry) => entry.patch);
+      if (isSaved && !await actions.onSaveOpenRouterAccounts(accounts)) { status.textContent = "Account could not be removed"; return; }
+      accountDrafts.delete(id); section.remove(); accountCards.delete(id);
+    });
+    section.append(name, baseUrl, key, models, zdrLabel, testModel, save, testConnection, test, creditNote, remove, status);
+    accountCards.set(id, section); accountList.append(section);
+  };
+  addAccount.addEventListener("click", () => {
+    const id = `openrouter-${Date.now().toString(36)}`;
+    const patch: OpenRouterAccountPatch = { id, name: "", base_url: "https://openrouter.ai/api/v1", enabled_models: [], timeout_secs: 120, zdr_only: false };
+    accountDrafts.set(id, { patch, key: "", feedback: "" }); renderAccount(id);
+  });
+  accountSection.classList.add("prov-card");
+  accountSection.append(accountTitle, accountNote, accountList, addAccount);
+  card.append(accountSection);
 
   // 6-State Spend & Credit Limit Strip
   const limitsView = createOpenRouterLimitsView();
@@ -230,6 +344,17 @@ export function createOpenRouterSettingsCard(
     const snap = state.snapshot;
     const orCfg = snap?.config.providers.openrouter;
     const configured = orCfg?.api_key_configured === true;
+    const savedAccounts = snap?.config.providers.openrouter_accounts ?? [];
+    for (const saved of savedAccounts) {
+      if (!accountDrafts.has(saved.id)) {
+        accountDrafts.set(saved.id, { patch: { id: saved.id, name: saved.name, base_url: saved.base_url, enabled_models: [...saved.enabled_models], timeout_secs: saved.timeout_secs, zdr_only: saved.zdr_only }, key: "", feedback: "" });
+        if (!accountCollapsed.has(saved.id)) accountCollapsed.set(saved.id, true);
+        renderAccount(saved.id, saved);
+      } else if (!accountCards.has(saved.id)) {
+        renderAccount(saved.id, saved);
+      }
+    }
+    for (const id of accountDrafts.keys()) if (!savedAccounts.some((saved) => saved.id === id) && !accountCards.has(id)) renderAccount(id);
     const apiKeyHint = orCfg?.api_key_hint ?? null;
     const zdrOnly = orCfg?.zdr_only === true;
     const enabledList = dedupeNormalizedModelIds(

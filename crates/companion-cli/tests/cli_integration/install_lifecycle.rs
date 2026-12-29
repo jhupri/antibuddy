@@ -584,7 +584,13 @@ fn install_and_uninstall_respect_explicit_config_flag_and_fail_closed_on_invalid
         ])
         .output()
         .expect("run uninstall purge");
-    assert_eq!(uninstall_purge.status.code(), Some(0));
+    assert_eq!(
+        uninstall_purge.status.code(),
+        Some(0),
+        "uninstall --purge failed: stdout={} stderr={}",
+        String::from_utf8_lossy(&uninstall_purge.stdout),
+        String::from_utf8_lossy(&uninstall_purge.stderr)
+    );
     let purge_rep: Value =
         serde_json::from_slice(&uninstall_purge.stdout).expect("parse purge json");
     assert!(

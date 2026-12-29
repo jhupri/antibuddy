@@ -5,6 +5,7 @@ import { setImmediate } from "node:timers/promises";
 import { mountApp } from "../src/app.ts";
 import { destroyQuotaPopover } from "../src/codex_limits.ts";
 import { createTooltipController } from "../src/dom.ts";
+import { createModelChipStrip } from "../src/provider_card.ts";
 import { computeMonitorSignature } from "../src/monitor.ts";
 import { createOpenRouterLimitsView } from "../src/openrouter_limits.ts";
 import {
@@ -622,6 +623,39 @@ describe("createOpenRouterLimitsView 6-state responsive spend strip", () => {
   });
 });
 
+describe("createModelChipStrip", () => {
+  it("renders duplicate route IDs once and toggles that route independently", () => {
+    const toggled: string[] = [];
+    const tooltip = createTooltipController(env.document.body as unknown as HTMLElement);
+    const ctrl = createModelChipStrip({
+      ariaLabel: "Models",
+      tooltip,
+      feedbackPlacement: "count",
+      onToggleModel: (id) => { toggled.push(id); },
+      onRestoreDefaultModels: () => {},
+    });
+    ctrl.update({
+      visible: true,
+      items: [
+        { id: "route-a", label: "Route A", tooltip: { kind: "info", content: { title: "A", desc: "" } } },
+        { id: "route-a", label: "Duplicate Route A", tooltip: { kind: "info", content: { title: "A duplicate", desc: "" } } },
+        { id: "route-b", label: "Route B", tooltip: { kind: "info", content: { title: "B", desc: "" } } },
+      ],
+      enabledIds: new Set(["route-a"]),
+      canCall: true,
+      writeBusy: false,
+    });
+
+    const chips = ctrl.chipStrip.querySelectorAll(".m-chip");
+    assert.equal(chips.length, 2);
+    assert.equal(chips[0]?.textContent, "Route A");
+    chips[0]?.dispatchEvent(new FakeEvent("click") as unknown as Event);
+    assert.deepEqual(toggled, ["route-a"]);
+    ctrl.destroy();
+    tooltip.destroy();
+  });
+});
+
 describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Option A+ tray", () => {
   const makeCardHarness = () => {
     const calls: string[] = [];
@@ -639,6 +673,8 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
       onToggleModel: (id) => calls.push(`toggleModel:${id}`),
       onRestoreDefaultModels: () => calls.push("restoreDefaults"),
       onRefreshCatalog: () => calls.push("refreshCatalog"),
+      onSaveOpenRouterAccounts: async (accounts) => { calls.push(`saveAccounts:${accounts[0]?.id}:${accounts[0]?.enabled_models[0]}`); return true; },
+      onTestOpenRouterModel: async (accountId, model) => { calls.push(`testAccount:${accountId}:${model}`); return { ok: true, message: "Inference test passed" }; },
     };
     const scroll = env.document.createElement("main");
     scroll.className = "pane-scroll";
@@ -655,6 +691,57 @@ describe("createOpenRouterSettingsCard ZDR switch, non-destructive warnings & Op
       tooltip,
     };
   };
+
+  it("does not inference-test an unsaved OpenRouter account", async () => {
+    const { ctrl, root, calls } = makeCardHarness();
+    ctrl.update(makeState(), false);
+    (root.querySelector("[data-openrouter-account-add]") as FakeElement).click();
+    const accountCard = root.querySelector("[data-openrouter-account]") as FakeElement;
+    const testModel = accountCard.querySelector("[data-account-test-model]") as FakeElement;
+    testModel.value = "vendor/model";
+    (accountCard.querySelector("[data-account-test]") as FakeElement).click();
+    await setImmediate();
+    assert.ok(!calls.some((call) => call.startsWith("testAccount:")));
+    assert.ok(accountCard.textContent.includes("Save this account before testing a model"));
+  });
+
+  it("adds, saves, removes, and inference-tests named OpenRouter accounts", async () => {
+    const { ctrl, root, calls } = makeCardHarness();
+    ctrl.update(makeState(), false);
+
+    const add = root.querySelector("[data-openrouter-account-add]") as FakeElement;
+    assert.ok(add);
+    add.click();
+    const accountCard = root.querySelector("[data-openrouter-account]") as FakeElement;
+    assert.ok(accountCard);
+    const name = accountCard.querySelector("[data-account-name]") as FakeElement;
+    const key = accountCard.querySelector("[data-account-key]") as FakeElement;
+    const model = accountCard.querySelector("[data-account-model]") as FakeElement;
+    assert.ok(name && key && model);
+    name.value = "Work Router";
+    name.dispatchEvent(new FakeEvent("input"));
+    key.value = "sk-or-v1-account-test";
+    key.dispatchEvent(new FakeEvent("input"));
+    model.value = "vendor/model";
+    model.dispatchEvent(new FakeEvent("input"));
+
+    const testModel = accountCard.querySelector("[data-account-test-model]") as FakeElement;
+    testModel.value = "vendor/model";
+    (accountCard.querySelector("[data-account-save]") as FakeElement).click();
+    await setImmediate();
+    assert.ok(calls.some((call) => call.startsWith("saveAccounts:") && call.endsWith(":vendor/model")));
+
+    (accountCard.querySelector("[data-account-test]") as FakeElement).click();
+    await setImmediate();
+    assert.ok(calls.some((call) => call.startsWith("testAccount:") && call.endsWith(":vendor/model")));
+
+    const remove = accountCard.querySelector("[data-account-remove]") as FakeElement;
+    remove.click();
+    assert.equal(remove.textContent, "Confirm remove");
+    remove.click();
+    await setImmediate();
+    assert.ok(calls.includes("saveAccounts:undefined:undefined"));
+  });
 
   it("enforces exact Tier 3 ZDR copy, (i) popover details, free-tier badge, and cold-start outage invariants", () => {
     const { ctrl, root, calls } = makeCardHarness();

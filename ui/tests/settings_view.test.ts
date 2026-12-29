@@ -849,48 +849,76 @@ describe("createSettingsView API key lifecycle, enabled_models, Advanced plan & 
     tooltip.destroy();
   });
 
-  it("hides unconfigured provider cards on Day 0 and reveals them via + Add provider pills", () => {
-    const { view, root } = makeHarness();
-    const offline = loadOfflineSnapshot();
+  it("routes Magpie and tokens.bd into account scoped setup while preserving OpenRouter and Custom", async () => {
+    const { view, root, calls } = makeHarness();
+    view.update(makeState({ snapshot: loadOfflineSnapshot() }));
 
-    view.update(makeState({ snapshot: offline }));
-    for (const id of ["gemini", "codex", "ollama", "openrouter", "opencode-go", "ollama-local"]) {
-      assert.equal(
-        root.querySelector(`[data-provider="${id}"]`)!.hidden,
-        true,
-        `${id} card should be hidden on Day 0`,
-      );
-    }
-
-    const addSec = root.querySelector(".add-provider-sec")!;
-    assert.equal(addSec.hidden, false);
-    const geminiPill = root.querySelector('[data-add-provider="gemini"]')!;
-    assert.equal(geminiPill.hidden, false);
-    assert.equal(geminiPill.textContent, "+ Google AI Studio");
-
-    geminiPill.click();
-    assert.equal(root.querySelector('[data-provider="gemini"]')!.hidden, false);
-    assert.equal(geminiPill.hidden, true);
-    assert.equal(addSec.hidden, false);
-
-    // Configured providers appear automatically without clicking a pill
-    const active = loadActiveSnapshot();
-    view.update(
-      makeState({
-        snapshot: {
-          ...active,
-          config: {
-            ...active.config,
-            providers: {
-              ...active.config.providers,
-              codex: { ...active.config.providers.codex, authenticated: true },
-            },
-          },
-        },
-      }),
+    const choices = [...root.querySelectorAll(".add-provider-pills [data-add-provider]")];
+    assert.deepEqual(
+      choices.map((button) => [button.getAttribute("data-add-provider"), button.textContent]),
+      [
+        ["magpie", "+ Magpie"],
+        ["openrouter", "+ OpenRouter"],
+        ["tokens-bd", "+ tokens.bd"],
+        ["custom", "+ Custom"],
+      ],
     );
-    assert.equal(root.querySelector('[data-provider="gemini"]')!.hidden, false);
-    assert.equal(root.querySelector('[data-provider="codex"]')!.hidden, false);
+    const magpiePill = root.querySelector('[data-add-provider="magpie"]') as unknown as HTMLButtonElement;
+    assert.equal(magpiePill.disabled, false);
+    magpiePill.click();
+    const magpieCard = root.querySelector('.provider-account-card[data-account-provider="magpie"]')!;
+    assert.ok(magpieCard);
+    assert.equal((magpieCard.querySelector('input[type="url"]') as unknown as HTMLInputElement).value, "http://127.0.0.1:3425/v1");
+    assert.equal(root.querySelector('.custom-prov-card[data-custom-provider="magpie"]'), null);
+    const magpieFetch = magpieCard.querySelector('button[data-action="fetch-account-models"]') as unknown as HTMLButtonElement;
+    assert.ok(magpieFetch, "Magpie account needs model discovery");
+    const magpieKey = magpieCard.querySelector('[aria-label="Magpie API key"]') as unknown as HTMLInputElement;
+    magpieKey.value = "magpie-test-key";
+    magpieFetch.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const magpieModelList = magpieCard.querySelector('[aria-label="Magpie enabled models"]') as unknown as HTMLInputElement;
+    assert.equal(magpieModelList.value, "discovered-model");
+    assert.ok(calls.some((call) => call === "fetchProviderModels:http://127.0.0.1:3425/v1:magpie-test-key"));
+    const magpieModel = magpieCard.querySelector('[aria-label="Magpie model to test"]') as unknown as HTMLInputElement;
+    magpieModel.value = "magpie-model";
+    magpieCard.querySelectorAll("button").find((button) => button.textContent === "Save account")!.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.ok(calls.some((call) => call.startsWith("saveAccounts:magpie:")));
+
+    const tokensPill = root.querySelector('[data-add-provider="tokens-bd"]') as unknown as HTMLButtonElement;
+    assert.equal(tokensPill.disabled, false);
+    tokensPill.click();
+    const tokensCard = root.querySelector('.provider-account-card[data-account-provider="tokens_bd"]')!;
+    assert.ok(tokensCard);
+    assert.equal((tokensCard.querySelector('input[type="url"]') as unknown as HTMLInputElement).value, "https://api.tokens.bd/v1");
+    assert.equal(root.querySelector('.custom-prov-card[data-custom-provider="tokens-bd"]'), null);
+
+    const multiAccountSnapshot = structuredClone(loadOfflineSnapshot());
+    multiAccountSnapshot.config.providers.magpie_accounts = [
+      { id: "magpie-one", name: "Primary", base_url: "http://127.0.0.1:3425/v1", enabled_models: ["one"], timeout_secs: 120, api_key_configured: true, api_key_hint: "...1111" },
+      { id: "magpie-two", name: "Secondary", base_url: "https://magpie.example/v1", enabled_models: ["two"], timeout_secs: 120, api_key_configured: true, api_key_hint: "...2222" },
+    ];
+    view.update(makeState({ snapshot: multiAccountSnapshot }));
+    const magpieCards = [...root.querySelectorAll('.provider-account-card[data-account-provider="magpie"]')];
+    assert.equal(magpieCards.length, 2, "the two saved accounts remain visible after the new account draft is saved");
+    const savedAccountCard = magpieCards.find((card) => card.querySelector('[aria-label="Magpie account name"]'))!;
+    const savedAccountUrl = savedAccountCard.querySelector('[aria-label="Magpie base URL"]') as unknown as HTMLInputElement;
+    savedAccountUrl.value = "https://edited.example/v1";
+    const savedAccountModel = savedAccountCard.querySelector('[aria-label="Magpie model to test"]') as unknown as HTMLInputElement;
+    savedAccountModel.value = "one";
+    const modelTestCallsBeforeEdit = calls.filter((call) => call.startsWith("testCustomModel:")).length;
+    savedAccountCard.querySelectorAll("button").find((button) => button.textContent === "Test model")!.click();
+    assert.equal(savedAccountCard.querySelector(".status-line")?.textContent, "Save account changes before testing this model");
+    assert.equal(calls.filter((call) => call.startsWith("testCustomModel:")).length, modelTestCallsBeforeEdit);
+
+    const openRouterPill = root.querySelector('[data-add-provider="openrouter"]')!;
+    assert.equal(openRouterPill.disabled, false);
+    openRouterPill.click();
+    assert.equal(root.querySelector('[data-provider="openrouter"]')!.hidden, false);
+    assert.equal(openRouterPill.hidden, true);
+
+    root.querySelector('[data-add-provider="custom"]')!.click();
+    assert.ok(root.querySelector(".custom-prov-card"));
   });
 
   it("supports Cancel on unconfigured expanded cards, custom model IDs on built-in providers (except Codex), and multiple custom providers", async () => {
@@ -899,16 +927,16 @@ describe("createSettingsView API key lifecycle, enabled_models, Advanced plan & 
 
     view.update(makeState({ snapshot: offline }));
 
-    // 1. Expand Ollama Cloud and then Cancel it before saving
-    const ollamaPill = root.querySelector('[data-add-provider="ollama"]')!;
-    ollamaPill.click();
-    const ollamaCard = root.querySelector('[data-provider="ollama"]')!;
-    assert.equal(ollamaCard.hidden, false);
-    const cancelOllamaBtn = root.querySelector('[data-cancel-add-provider="ollama"]')!;
-    assert.equal(cancelOllamaBtn.hidden, false);
-    cancelOllamaBtn.click();
-    assert.equal(ollamaCard.hidden, true);
-    assert.equal(ollamaPill.hidden, false);
+    // 1. Expand OpenRouter and then Cancel it before saving
+    const openRouterPill = root.querySelector('[data-add-provider="openrouter"]')!;
+    openRouterPill.click();
+    const openRouterCard = root.querySelector('[data-provider="openrouter"]')!;
+    assert.equal(openRouterCard.hidden, false);
+    const cancelOpenRouterBtn = root.querySelector('[data-cancel-add-provider="openrouter"]')!;
+    assert.equal(cancelOpenRouterBtn.hidden, false);
+    cancelOpenRouterBtn.click();
+    assert.equal(openRouterCard.hidden, true);
+    assert.equal(openRouterPill.hidden, false);
 
     // 2. Custom model ID input exists on Gemini & Ollama, NOT on Codex
     const active = loadActiveSnapshot();
@@ -1015,6 +1043,10 @@ describe("createSettingsView API key lifecycle, enabled_models, Advanced plan & 
     );
     const configuredCard = root.querySelector('[data-custom-provider="my-local-gateway"]')!;
     assert.ok(configuredCard !== null);
+    assert.ok(configuredCard.textContent.includes("Configured"));
+    assert.ok(configuredCard.textContent.includes("1 enabled model"));
+    assert.equal(configuredCard.textContent.includes("llama-3.3-70b"), false);
+    assert.equal(configuredCard.querySelector(".custom-prov-grid"), null, "saved provider is collapsed");
     const testBtn = configuredCard
       .querySelectorAll("button")
       .find((b) => b.textContent === "Test connection")!;
@@ -1022,10 +1054,20 @@ describe("createSettingsView API key lifecycle, enabled_models, Advanced plan & 
     await new Promise((r) => setTimeout(r, 0));
     assert.ok(calls.includes("testCustom:my-local-gateway"));
 
-    const removeBtn = configuredCard
+    const removeBtn = root.querySelector('[data-custom-provider="my-local-gateway"]')!
       .querySelectorAll("button")
       .find((b) => b.textContent === "Remove")!;
     removeBtn.click();
+    const confirmRemove = root.querySelector("[data-confirm-custom-remove]") as unknown as HTMLElement;
+    assert.ok(confirmRemove, "configured provider removal asks for confirmation");
+    const cancelRemove = root.querySelector("[data-cancel-custom-remove]") as unknown as HTMLButtonElement;
+    cancelRemove.click();
+    assert.equal(calls.filter((c) => c.startsWith("saveCustom:")).length, 1, "cancel keeps provider");
+    const removeAgain = root.querySelector('[data-custom-provider="my-local-gateway"]')!
+      .querySelectorAll("button").find((b) => b.textContent === "Remove")!;
+    removeAgain.click();
+    const confirmRow = root.querySelector("[data-confirm-custom-remove]")!;
+    confirmRow.querySelectorAll("button")[0].click();
     await new Promise((r) => setTimeout(r, 0));
     const saveCalls2 = calls
       .filter((c) => c.startsWith("saveCustom:"))

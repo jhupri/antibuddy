@@ -167,6 +167,7 @@ pub fn build_custom_models_config_with_all_providers_and_local(
                 &CanonicalModelRef {
                     provider,
                     upstream_model,
+                    account_id: None,
                 },
                 None,
             );

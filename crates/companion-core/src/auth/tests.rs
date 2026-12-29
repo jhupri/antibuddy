@@ -1535,6 +1535,46 @@ fn openrouter_auth_path_and_credentials_validation_redaction_and_disk_parsing() 
 }
 
 #[test]
+fn migration_moves_legacy_openrouter_and_preserves_retired_provider_credentials() {
+    let tmp = TempDir::new().unwrap();
+    let store = FileAuthStore::new(tmp.path().join("auth")).unwrap();
+    let legacy = OpenRouterCredentials::parse("sk-or-v1-migrate-key-1234").unwrap();
+    store.save_openrouter(&legacy).unwrap();
+    let gemini =
+        GeminiCredentials::new(ApiKey::parse_strict("AIzaSyMigrateKey1234567890").unwrap());
+    store.save_gemini(&gemini).unwrap();
+    let custom = CustomCredentials::parse("custom-preserve-key-1234").unwrap();
+    let custom_store = CustomAuthStore::new(store.auth_dir().unwrap().to_path_buf()).unwrap();
+    custom_store.save("mine", &custom).unwrap();
+    store.migrate_retired_provider_credentials().unwrap();
+    assert_eq!(store.load_openrouter().unwrap(), None);
+    assert_eq!(store.load_gemini().unwrap(), Some(gemini));
+    assert_eq!(
+        store.load_openrouter_account("openrouter").unwrap(),
+        Some(legacy)
+    );
+    assert_eq!(custom_store.load("mine").unwrap(), Some(custom));
+}
+
+#[test]
+fn migration_preserves_existing_named_openrouter_and_legacy_credentials_on_collision() {
+    let tmp = TempDir::new().unwrap();
+    let store = FileAuthStore::new(tmp.path().join("auth")).unwrap();
+    let legacy = OpenRouterCredentials::parse("sk-or-v1-legacy-collision-key").unwrap();
+    let named = OpenRouterCredentials::parse("sk-or-v1-named-collision-key").unwrap();
+    store.save_openrouter(&legacy).unwrap();
+    store.save_openrouter_account("openrouter", &named).unwrap();
+
+    store.migrate_retired_provider_credentials().unwrap();
+
+    assert_eq!(store.load_openrouter().unwrap(), Some(legacy));
+    assert_eq!(
+        store.load_openrouter_account("openrouter").unwrap(),
+        Some(named)
+    );
+}
+
+#[test]
 fn file_and_memory_auth_store_openrouter_roundtrip_0600_and_symlink_guards() {
     let tmp = TempDir::new().unwrap();
     let cfg_path = tmp.path().join("config.json");
@@ -1615,6 +1655,60 @@ fn file_and_memory_auth_store_openrouter_roundtrip_0600_and_symlink_guards() {
         seeded.load_openrouter().unwrap().unwrap().api_key.expose(),
         "sk-or-v1-seeded-1234"
     );
+}
+
+#[test]
+fn openrouter_account_credentials_are_isolated_by_account_id() {
+    let store = MemoryAuthStore::new();
+    let work = OpenRouterCredentials::parse("sk-or-v1-work-account-key-1234").unwrap();
+    let personal = OpenRouterCredentials::parse("sk-or-v1-personal-account-key-5678").unwrap();
+
+    store.save_openrouter_account("work", &work).unwrap();
+    store
+        .save_openrouter_account("personal", &personal)
+        .unwrap();
+    assert_eq!(store.load_openrouter_account("work").unwrap(), Some(work));
+    assert_eq!(
+        store.load_openrouter_account("personal").unwrap(),
+        Some(personal)
+    );
+    store.clear_openrouter_account("work").unwrap();
+    assert_eq!(store.load_openrouter_account("work").unwrap(), None);
+    assert!(store.load_openrouter_account("personal").unwrap().is_some());
+}
+
+#[test]
+fn provider_account_credentials_are_isolated_and_persisted() {
+    let tmp = TempDir::new().expect("temp dir");
+    let file = FileAuthStore::for_config_path(&tmp.path().join("config.json")).unwrap();
+    let memory = MemoryAuthStore::new();
+    let magpie = CustomCredentials::parse("magpie-account-secret-1234").unwrap();
+    let tokens = CustomCredentials::parse("tokens-account-secret-5678").unwrap();
+
+    file.save_magpie_account("local", &magpie).unwrap();
+    file.save_tokens_bd_account("work", &tokens).unwrap();
+    assert_eq!(
+        file.load_magpie_account("local").unwrap(),
+        Some(magpie.clone())
+    );
+    assert_eq!(
+        file.load_tokens_bd_account("work").unwrap(),
+        Some(tokens.clone())
+    );
+    assert!(file.save_magpie_account("bad_id", &magpie).is_err());
+
+    memory.save_magpie_account("local", &magpie).unwrap();
+    memory.save_tokens_bd_account("work", &tokens).unwrap();
+    memory.clear_magpie_account("local").unwrap();
+    assert_eq!(memory.load_magpie_account("local").unwrap(), None);
+    assert_eq!(
+        memory.load_tokens_bd_account("work").unwrap(),
+        Some(tokens.clone())
+    );
+
+    file.clear_magpie_account("local").unwrap();
+    assert_eq!(file.load_magpie_account("local").unwrap(), None);
+    assert_eq!(file.load_tokens_bd_account("work").unwrap(), Some(tokens));
 }
 
 #[test]

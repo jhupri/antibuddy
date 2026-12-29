@@ -6,11 +6,13 @@ use std::str::FromStr;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+mod accounts;
 mod custom;
 mod ollama_local;
 mod paths;
 mod raw;
 
+pub use accounts::{OpenRouterAccountConfig, ProviderAccountConfig};
 pub use custom::{
     CustomProviderConfig, CustomProviderDialect, MAX_CUSTOM_ENABLED_MODELS, MAX_CUSTOM_MODEL_LEN,
     MAX_CUSTOM_PROVIDER_ID_LEN, MAX_CUSTOM_PROVIDER_NAME_LEN, MAX_CUSTOM_PROVIDERS,
@@ -54,7 +56,8 @@ use crate::models::{
 use crate::redaction::{
     RedactedCodexConfig, RedactedConfig, RedactedCustomProviderConfig, RedactedGeminiConfig,
     RedactedOllamaConfig, RedactedOllamaLocalConfig, RedactedOpenCodeGoConfig,
-    RedactedOpenRouterConfig, RedactedProvidersConfig, api_key_hint,
+    RedactedOpenRouterAccountConfig, RedactedOpenRouterConfig, RedactedProviderAccountConfig,
+    RedactedProvidersConfig, api_key_hint,
 };
 use crate::validation::{validate_trimmed_ascii_field, validate_upstream_url};
 
@@ -67,7 +70,16 @@ pub const DEFAULT_GEMINI_BASE_URL: &str = "https://generativelanguage.googleapis
 pub const DEFAULT_CODEX_BASE_URL: &str = "https://chatgpt.com/backend-api/codex";
 pub const DEFAULT_OLLAMA_BASE_URL: &str = "https://ollama.com";
 pub const DEFAULT_OPENROUTER_BASE_URL: &str = "https://openrouter.ai/api/v1";
+pub const DEFAULT_MAGPIE_BASE_URL: &str = "http://127.0.0.1:3425/v1";
+pub const DEFAULT_TOKENS_BD_BASE_URL: &str = "https://api.tokens.bd/v1";
 pub const MAX_OPENROUTER_ENABLED_MODELS: usize = crate::models::MAX_OPENROUTER_ENABLED_MODELS;
+
+fn legacy_openrouter_is_default(cfg: &raw::RawOpenRouterConfig) -> bool {
+    cfg.base_url == DEFAULT_OPENROUTER_BASE_URL
+        && cfg.enabled_models == default_enabled_openrouter_models()
+        && cfg.timeout_secs == DEFAULT_TIMEOUT_SECS
+        && !cfg.zdr_only
+}
 pub const CLOUDCODE_DAILY_UPSTREAM_URL: &str = "https://daily-cloudcode-pa.googleapis.com";
 pub const CLOUDCODE_PROD_UPSTREAM_URL: &str = "https://cloudcode-pa.googleapis.com";
 pub const DEFAULT_CLOUDCODE_UPSTREAM_URL: &str = "auto";
@@ -294,6 +306,16 @@ pub struct GeminiConfig {
     pub timeout_secs: u64,
 }
 
+fn is_default_gemini_config(config: &GeminiConfig) -> bool {
+    *config == GeminiConfig::default()
+}
+fn is_default_codex_config(config: &CodexConfig) -> bool {
+    *config == CodexConfig::default()
+}
+fn is_default_ollama_config(config: &OllamaConfig) -> bool {
+    *config == OllamaConfig::default()
+}
+
 impl Default for GeminiConfig {
     fn default() -> Self {
         Self {
@@ -441,8 +463,11 @@ impl OpenCodeGoConfig {
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ProvidersConfig {
+    #[serde(skip_serializing_if = "is_default_gemini_config")]
     pub gemini: GeminiConfig,
+    #[serde(skip_serializing_if = "is_default_codex_config")]
     pub codex: CodexConfig,
+    #[serde(skip_serializing_if = "is_default_ollama_config")]
     pub ollama: OllamaConfig,
     #[serde(default, skip_serializing_if = "OllamaLocalConfig::is_default")]
     pub ollama_local: OllamaLocalConfig,
@@ -452,6 +477,12 @@ pub struct ProvidersConfig {
     pub opencode_go: OpenCodeGoConfig,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub custom: Vec<CustomProviderConfig>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub magpie_accounts: Vec<ProviderAccountConfig>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub openrouter_accounts: Vec<OpenRouterAccountConfig>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tokens_bd_accounts: Vec<ProviderAccountConfig>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -553,6 +584,9 @@ pub struct ProvidersConfigPatch {
     pub openrouter: Option<OpenRouterConfigPatch>,
     pub opencode_go: Option<OpenCodeGoConfigPatch>,
     pub custom: Option<Vec<CustomProviderConfig>>,
+    pub magpie_accounts: Option<Vec<ProviderAccountConfig>>,
+    pub openrouter_accounts: Option<Vec<OpenRouterAccountConfig>>,
+    pub tokens_bd_accounts: Option<Vec<ProviderAccountConfig>>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -639,6 +673,39 @@ impl Config {
         }
         validate_upstream_url(&self.providers.opencode_go.base_url)?;
 
+        accounts::validate_accounts(&self.providers.magpie_accounts, |a| {
+            (
+                &a.id,
+                &a.name,
+                &a.base_url,
+                &a.enabled_models,
+                a.timeout_secs,
+            )
+        })?;
+        accounts::validate_accounts(&self.providers.tokens_bd_accounts, |a| {
+            (
+                &a.id,
+                &a.name,
+                &a.base_url,
+                &a.enabled_models,
+                a.timeout_secs,
+            )
+        })?;
+        accounts::validate_accounts(&self.providers.openrouter_accounts, |a| {
+            (
+                &a.id,
+                &a.name,
+                &a.base_url,
+                &a.enabled_models,
+                a.timeout_secs,
+            )
+        })?;
+        for account in &self.providers.openrouter_accounts {
+            for model in &account.enabled_models {
+                validate_openrouter_config_model_id(model)?;
+            }
+        }
+
         if self.providers.custom.len() > MAX_CUSTOM_PROVIDERS {
             return Err(CoreError::InvalidModel {
                 reason: format!(
@@ -695,16 +762,22 @@ impl Config {
         ollama_creds: Option<&OllamaCredentials>,
         openrouter_creds: Option<&OpenRouterCredentials>,
     ) -> RedactedConfig {
-        let empty = std::collections::HashMap::new();
+        let empty_custom = std::collections::HashMap::new();
+        let empty_openrouter = std::collections::HashMap::new();
         self.redacted_with_all_auth_and_custom(
             gemini_creds,
             codex_creds,
             ollama_creds,
             openrouter_creds,
-            &empty,
+            &empty_custom,
+            &empty_custom,
+            &empty_openrouter,
+            &empty_custom,
         )
     }
 
+    // Each auth map represents a separate provider namespace; combining them would blur account ownership.
+    #[allow(clippy::too_many_arguments)]
     pub fn redacted_with_all_auth_and_custom(
         &self,
         gemini_creds: Option<&GeminiCredentials>,
@@ -712,6 +785,9 @@ impl Config {
         ollama_creds: Option<&OllamaCredentials>,
         openrouter_creds: Option<&OpenRouterCredentials>,
         custom_creds: &std::collections::HashMap<String, CustomCredentials>,
+        magpie_creds: &std::collections::HashMap<String, CustomCredentials>,
+        openrouter_account_creds: &std::collections::HashMap<String, OpenRouterCredentials>,
+        tokens_bd_creds: &std::collections::HashMap<String, CustomCredentials>,
     ) -> RedactedConfig {
         let hint = gemini_creds.map(|creds| creds.api_key.hint());
         let ollama_hint = ollama_creds.and_then(OllamaCredentials::api_key_hint);
@@ -777,6 +853,55 @@ impl Config {
                     enabled_models: self.providers.opencode_go.enabled_models.clone(),
                     timeout_secs: self.providers.opencode_go.timeout_secs,
                 },
+                magpie_accounts: self
+                    .providers
+                    .magpie_accounts
+                    .iter()
+                    .map(|account| RedactedProviderAccountConfig {
+                        id: account.id.clone(),
+                        name: account.name.clone(),
+                        base_url: account.base_url.clone(),
+                        enabled_models: account.enabled_models.clone(),
+                        timeout_secs: account.timeout_secs,
+                        api_key_configured: magpie_creds.contains_key(&account.id),
+                        api_key_hint: magpie_creds
+                            .get(&account.id)
+                            .and_then(CustomCredentials::api_key_hint),
+                    })
+                    .collect(),
+                openrouter_accounts: self
+                    .providers
+                    .openrouter_accounts
+                    .iter()
+                    .map(|account| RedactedOpenRouterAccountConfig {
+                        id: account.id.clone(),
+                        name: account.name.clone(),
+                        base_url: account.base_url.clone(),
+                        enabled_models: account.enabled_models.clone(),
+                        timeout_secs: account.timeout_secs,
+                        zdr_only: account.zdr_only,
+                        api_key_configured: openrouter_account_creds.contains_key(&account.id),
+                        api_key_hint: openrouter_account_creds
+                            .get(&account.id)
+                            .and_then(OpenRouterCredentials::api_key_hint),
+                    })
+                    .collect(),
+                tokens_bd_accounts: self
+                    .providers
+                    .tokens_bd_accounts
+                    .iter()
+                    .map(|account| RedactedProviderAccountConfig {
+                        id: account.id.clone(),
+                        name: account.name.clone(),
+                        base_url: account.base_url.clone(),
+                        enabled_models: account.enabled_models.clone(),
+                        timeout_secs: account.timeout_secs,
+                        api_key_configured: tokens_bd_creds.contains_key(&account.id),
+                        api_key_hint: tokens_bd_creds
+                            .get(&account.id)
+                            .and_then(CustomCredentials::api_key_hint),
+                    })
+                    .collect(),
                 custom: self
                     .providers
                     .custom
@@ -839,6 +964,11 @@ impl Config {
         let ollama_enabled_models = normalize_enabled_ollama_models(raw_ollama_enabled.clone())?;
         let ollama_local_enabled_models =
             normalize_enabled_ollama_local_models(raw_cfg.providers.ollama_local.enabled_models)?;
+        let legacy_openrouter = raw_cfg.providers.openrouter.clone();
+        let had_openrouter_accounts = raw_cfg.providers.openrouter_accounts.is_some();
+        let raw_magpie_accounts = raw_cfg.providers.magpie_accounts.unwrap_or_default();
+        let raw_openrouter_accounts = raw_cfg.providers.openrouter_accounts.unwrap_or_default();
+        let raw_tokens_bd_accounts = raw_cfg.providers.tokens_bd_accounts.unwrap_or_default();
         let raw_openrouter_enabled = raw_cfg.providers.openrouter.enabled_models;
         let openrouter_enabled_models =
             normalize_enabled_openrouter_models(raw_openrouter_enabled.clone())?;
@@ -846,10 +976,26 @@ impl Config {
         opencode_go.enabled_models =
             crate::opencode_go::normalize_enabled_opencode_go_models(opencode_go.enabled_models)?;
         let custom = normalize_custom_providers(raw_cfg.providers.custom)?;
+        let mut openrouter_accounts = raw_openrouter_accounts;
+        if !had_openrouter_accounts && !legacy_openrouter_is_default(&legacy_openrouter) {
+            openrouter_accounts.push(OpenRouterAccountConfig {
+                id: "openrouter".to_string(),
+                name: "OpenRouter".to_string(),
+                base_url: legacy_openrouter.base_url.clone(),
+                enabled_models: normalize_enabled_openrouter_models(
+                    legacy_openrouter.enabled_models.clone(),
+                )?,
+                timeout_secs: legacy_openrouter.timeout_secs,
+                zdr_only: legacy_openrouter.zdr_only,
+            });
+        }
+        let magpie_accounts = raw_magpie_accounts;
+        let tokens_bd_accounts = raw_tokens_bd_accounts;
 
         let migrated = raw_ollama_default != ollama_default_model
             || raw_ollama_enabled != ollama_enabled_models
-            || raw_openrouter_enabled != openrouter_enabled_models;
+            || raw_openrouter_enabled != openrouter_enabled_models
+            || (!had_openrouter_accounts && !legacy_openrouter_is_default(&legacy_openrouter));
 
         let config = Config {
             schema_version: raw_cfg.schema_version,
@@ -882,13 +1028,16 @@ impl Config {
                     num_ctx: raw_cfg.providers.ollama_local.num_ctx,
                 },
                 openrouter: OpenRouterConfig {
-                    base_url: raw_cfg.providers.openrouter.base_url,
+                    base_url: legacy_openrouter.base_url,
                     enabled_models: openrouter_enabled_models,
-                    timeout_secs: raw_cfg.providers.openrouter.timeout_secs,
-                    zdr_only: raw_cfg.providers.openrouter.zdr_only,
+                    timeout_secs: legacy_openrouter.timeout_secs,
+                    zdr_only: legacy_openrouter.zdr_only,
                 },
                 opencode_go,
                 custom,
+                magpie_accounts,
+                openrouter_accounts,
+                tokens_bd_accounts,
             },
             usage_dir: raw_cfg.usage_dir,
             launcher_auto_start: raw_cfg.launcher_auto_start,
@@ -1117,6 +1266,15 @@ impl Config {
             }
             if let Some(custom) = providers.custom {
                 next.providers.custom = normalize_custom_providers(custom)?;
+            }
+            if let Some(accounts) = providers.magpie_accounts {
+                next.providers.magpie_accounts = accounts;
+            }
+            if let Some(accounts) = providers.openrouter_accounts {
+                next.providers.openrouter_accounts = accounts;
+            }
+            if let Some(accounts) = providers.tokens_bd_accounts {
+                next.providers.tokens_bd_accounts = accounts;
             }
         }
 

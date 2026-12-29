@@ -32,6 +32,7 @@ import {
   parseSettingsSnapshot,
   parseStartCodexLoginPayload,
   parseTestConnectionPayload,
+  parseTestModelInferencePayload,
   parseUpdateStatusSnapshot,
   validateApiKey,
   validateOllamaLocalBaseUrl,
@@ -49,6 +50,20 @@ function cloneJson<T>(value: T): T {
 }
 
 describe("golden wire fixtures (Rust <-> TS parity)", () => {
+  it("parses model inference results and rejects malformed latency", () => {
+    assert.deepEqual(parseTestModelInferencePayload({ ok: true, latency_ms: 42, message: "Model responded" }), {
+      ok: true,
+      latency_ms: 42,
+      message: "Model responded",
+    });
+    assert.deepEqual(parseTestModelInferencePayload({ ok: false, latency_ms: null, message: "Unavailable" }), {
+      ok: false,
+      latency_ms: null,
+      message: "Unavailable",
+    });
+    assert.equal(parseTestModelInferencePayload({ ok: true, latency_ms: -1, message: "bad" }), null);
+    assert.equal(parseTestModelInferencePayload({ ok: true, latency_ms: "42", message: "bad" }), null);
+  });
   it("parses the authenticated Settings Codex quota projection, including a missing reset", () => {
     const active = loadFixture("settings_snapshot_active.json") as {
       config: { providers: { codex: { authenticated: boolean } } };
