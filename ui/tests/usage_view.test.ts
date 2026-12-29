@@ -1088,3 +1088,96 @@ describe("usage summary metrics strip and breakdown reasoning/cache telemetry", 
     assert.ok(provTelemetry.includes("Cache Write 120"), provTelemetry);
   });
 });
+
+describe("buildUsageView error, disconnected, and stale cache banners", () => {
+  it("surfaces error card with Retry button when stale empty summary exists or proxy disconnects", () => {
+    const events: string[] = [];
+    const actions = {
+      onSelectRange: (r: string) => events.push(`range:${r}`),
+      onSelectUnit: (u: string) => events.push(`unit:${u}`),
+      onSelectGroup: (g: string) => events.push(`group:${g}`),
+      onRetry: () => events.push("retry"),
+    };
+    const emptyCached = {
+      ...loadUsage7d(),
+      totals: {
+        label: "",
+        requests: 0,
+        input_tokens: 0,
+        cached_tokens: 0,
+        output_tokens: 0,
+        reasoning_tokens: 0,
+      },
+    };
+
+    const errWithEmptyHost = env.document.createElement("div");
+    errWithEmptyHost.append(
+      buildUsageView(
+        makeState({ usageError: "HTTP 503", usageSummary: emptyCached }),
+        actions,
+      ) as unknown as FakeElement,
+    );
+    assert.ok(errWithEmptyHost.textContent.includes("Unable to load usage history"));
+    assert.equal(errWithEmptyHost.textContent.includes("No usage recorded yet"), false);
+    const retryBtn = errWithEmptyHost.querySelector('button[data-usage-ctrl="retry"]');
+    assert.ok(retryBtn !== null, "Expected Retry button on error card");
+    retryBtn.click();
+    assert.deepEqual(events, ["retry"]);
+
+    // Falls back to onSelectRange when onRetry is omitted
+    const fallbackEvents: string[] = [];
+    const fallbackHost = env.document.createElement("div");
+    fallbackHost.append(
+      buildUsageView(
+        makeState({ connected: false, standalone: false, usageRange: "30d", usageSummary: null }),
+        {
+          onSelectRange: (r) => fallbackEvents.push(`range:${r}`),
+          onSelectUnit: () => {},
+          onSelectGroup: () => {},
+        },
+      ) as unknown as FakeElement,
+    );
+    assert.ok(fallbackHost.textContent.includes("Disconnected from proxy"));
+    assert.equal(fallbackHost.textContent.includes("No usage recorded yet"), false);
+    fallbackHost.querySelector('button[data-usage-ctrl="retry"]')?.click();
+    assert.deepEqual(fallbackEvents, ["range:30d"]);
+  });
+
+  it("renders stale banner with Retry on populated cache refresh failure or disconnect", () => {
+    const events: string[] = [];
+    const actions = {
+      onSelectRange: (r: string) => events.push(`range:${r}`),
+      onSelectUnit: () => {},
+      onSelectGroup: () => {},
+      onRetry: () => events.push("retry"),
+    };
+
+    const staleErrHost = env.document.createElement("div");
+    staleErrHost.append(
+      buildUsageView(
+        makeState({ usageError: "timeout", usageSummary: loadUsage7d() }),
+        actions,
+      ) as unknown as FakeElement,
+    );
+    const banner = staleErrHost.querySelector(".usage-stale-banner");
+    assert.ok(banner !== null, "Expected .usage-stale-banner when populated summary has error");
+    assert.equal(banner.querySelector(".tag-warn")?.textContent, "Stale");
+    assert.ok(banner.textContent.includes("Refresh failed (timeout). Showing cached usage."));
+    assert.equal(staleErrHost.textContent.includes("Unable to load usage history"), false);
+    assert.ok(staleErrHost.querySelector(".hero-val") !== null);
+    banner.querySelector('button[data-usage-ctrl="retry"]')?.click();
+    assert.deepEqual(events, ["retry"]);
+
+    const staleOfflineHost = env.document.createElement("div");
+    staleOfflineHost.append(
+      buildUsageView(
+        makeState({ connected: false, standalone: false, usageSummary: loadUsage7d() }),
+        actions,
+      ) as unknown as FakeElement,
+    );
+    const offlineBanner = staleOfflineHost.querySelector(".usage-stale-banner");
+    assert.ok(offlineBanner !== null);
+    assert.equal(offlineBanner.querySelector(".tag-err")?.textContent, "Disconnected");
+    assert.ok(offlineBanner.textContent.includes("Proxy disconnected. Showing cached usage."));
+  });
+});

@@ -143,6 +143,7 @@ pub(super) async fn list_models_handler(
                 &CanonicalModelRef {
                     provider: ProviderId::OllamaLocal,
                     upstream_model: trimmed.to_string(),
+                    account_id: None,
                 },
                 None,
             );

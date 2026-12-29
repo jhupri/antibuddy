@@ -347,6 +347,7 @@ fn apply_patch_is_transactional_trims_host_and_rolls_back_on_error() {
             ollama_local: None,
             openrouter: None,
             custom: None,
+            ..Default::default()
         }),
         launcher_auto_start: None,
         check_for_updates: None,
@@ -382,6 +383,7 @@ fn apply_patch_is_transactional_trims_host_and_rolls_back_on_error() {
                 ollama_local: None,
                 openrouter: None,
                 custom: None,
+                ..Default::default()
             }),
             launcher_auto_start: None,
             check_for_updates: None,
@@ -1584,6 +1586,7 @@ fn apply_patch_updates_enabled_models_and_launcher_auto_start_transactionally() 
             ollama_local: None,
             openrouter: None,
             custom: None,
+            ..Default::default()
         }),
         launcher_auto_start: Some(Some(false)),
         ..Default::default()
@@ -1608,6 +1611,7 @@ fn apply_patch_updates_enabled_models_and_launcher_auto_start_transactionally() 
             ollama_local: None,
             openrouter: None,
             custom: None,
+            ..Default::default()
         }),
         launcher_auto_start: None,
         ..Default::default()
@@ -1631,6 +1635,7 @@ fn apply_patch_updates_enabled_models_and_launcher_auto_start_transactionally() 
                 ollama_local: None,
                 openrouter: None,
                 custom: None,
+                ..Default::default()
             }),
             launcher_auto_start: Some(Some(true)),
             ..Default::default()
@@ -1723,6 +1728,7 @@ fn codex_config_defaults_additive_v1_load_validation_and_transactional_patch() {
             ollama_local: None,
             openrouter: None,
             custom: None,
+            ..Default::default()
         }),
         ..Default::default()
     })
@@ -1752,6 +1758,7 @@ fn codex_config_defaults_additive_v1_load_validation_and_transactional_patch() {
                 ollama_local: None,
                 openrouter: None,
                 custom: None,
+                ..Default::default()
             }),
             ..Default::default()
         })
@@ -1868,6 +1875,7 @@ fn ollama_config_defaults_additive_v1_load_validation_and_transactional_patch() 
             ollama_local: None,
             openrouter: None,
             custom: None,
+            ..Default::default()
         }),
         ..Default::default()
     })
@@ -1897,12 +1905,177 @@ fn ollama_config_defaults_additive_v1_load_validation_and_transactional_patch() 
                 ollama_local: None,
                 openrouter: None,
                 custom: None,
+                ..Default::default()
             }),
             ..Default::default()
         })
         .expect_err("gemini collision in ollama patch must fail");
     assert!(matches!(err, CoreError::InvalidModel { .. }));
     assert_eq!(cfg, before, "failed ollama patch must roll back completely");
+}
+
+#[test]
+fn provider_suite_config_load_preserves_existing_provider_settings_and_accounts() {
+    let config = Config::from_json_str(
+        r#"{
+          "schema_version":1,
+          "usage_dir":"/keep/usage",
+          "providers":{
+            "gemini":{"enabled_models":["gemini-4-hydrogen"]},
+            "codex":{"enabled_models":["gpt-5.4"]},
+            "ollama":{"enabled_models":["llama3.2"]},
+            "ollama_local":{"enabled":true,"enabled_models":["local"]},
+            "opencode_go":{"enabled_models":["openai-gpt-5-4"]},
+            "openrouter":{"enabled_models":["vendor/model"]},
+            "custom":[{"id":"mine","name":"Mine","dialect":"open_ai","base_url":"https://example.com/v1","enabled_models":["mine/model"]}],
+            "magpie_accounts":[{"id":"local","name":"Local","base_url":"http://127.0.0.1:3425/v1","enabled_models":["m"]}],
+            "tokens_bd_accounts":[{"id":"work","name":"Work","base_url":"https://api.tokens.bd/v1","enabled_models":["t"]}]
+          }
+        }"#,
+        Path::new("upgrade.json"),
+    ).unwrap();
+    assert_eq!(
+        config.providers.gemini.enabled_models,
+        vec!["gemini-4-hydrogen"]
+    );
+    assert_eq!(config.providers.codex.enabled_models, vec!["gpt-5.4"]);
+    assert_eq!(config.providers.ollama.enabled_models, vec!["llama3.2"]);
+    assert_eq!(config.providers.ollama_local.enabled_models, vec!["local"]);
+    assert_eq!(
+        config.providers.opencode_go.enabled_models,
+        vec!["openai-gpt-5-4"]
+    );
+    assert_eq!(config.providers.openrouter_accounts.len(), 1);
+    assert_eq!(config.providers.custom[0].id, "mine");
+    assert_eq!(config.providers.magpie_accounts[0].id, "local");
+    assert_eq!(config.providers.tokens_bd_accounts[0].id, "work");
+    assert_eq!(config.usage_dir, Some(PathBuf::from("/keep/usage")));
+    let serialized = serde_json::to_value(&config).unwrap();
+    assert_eq!(
+        serialized["providers"]["gemini"]["enabled_models"][0],
+        "gemini-4-hydrogen"
+    );
+    assert_eq!(
+        serialized["providers"]["codex"]["enabled_models"][0],
+        "gpt-5.4"
+    );
+    assert_eq!(
+        serialized["providers"]["ollama"]["enabled_models"][0],
+        "llama3.2"
+    );
+    assert_eq!(
+        serialized["providers"]["openrouter_accounts"][0]["id"],
+        "openrouter"
+    );
+}
+
+#[test]
+fn named_provider_accounts_defaults_validate_round_trip_and_migrate_legacy_openrouter() {
+    let defaults = Config::default();
+    assert!(defaults.providers.magpie_accounts.is_empty());
+    assert!(defaults.providers.openrouter_accounts.is_empty());
+    assert!(defaults.providers.tokens_bd_accounts.is_empty());
+
+    let legacy = r#"{
+        "schema_version": 1,
+        "providers": {
+            "openrouter": {
+                "base_url": "https://legacy.example/v1",
+                "enabled_models": ["vendor/model"],
+                "timeout_secs": 321,
+                "zdr_only": true
+            }
+        }
+    }"#;
+    let migrated = Config::from_json_str(legacy, Path::new("legacy-openrouter.json")).unwrap();
+    assert_eq!(migrated.providers.openrouter_accounts.len(), 1);
+    let account = &migrated.providers.openrouter_accounts[0];
+    assert_eq!(account.id, "openrouter");
+    assert_eq!(account.name, "OpenRouter");
+    assert_eq!(account.base_url, "https://legacy.example/v1");
+    assert_eq!(account.enabled_models, ["vendor/model"]);
+    assert_eq!(account.timeout_secs, 321);
+    assert!(account.zdr_only);
+    assert_eq!(
+        migrated.providers.openrouter.base_url,
+        "https://legacy.example/v1"
+    );
+    assert_eq!(
+        migrated.providers.openrouter.enabled_models,
+        ["vendor/model"]
+    );
+    assert_eq!(migrated.providers.openrouter.timeout_secs, 321);
+    assert!(migrated.providers.openrouter.zdr_only);
+    let saved = serde_json::to_value(&migrated).unwrap();
+    assert_eq!(
+        saved["providers"]["openrouter"]["base_url"],
+        "https://legacy.example/v1"
+    );
+    assert_eq!(
+        saved["providers"]["openrouter_accounts"][0]["id"],
+        "openrouter"
+    );
+
+    let explicit_empty = r#"{
+        "schema_version": 1,
+        "providers": {
+            "openrouter": { "enabled_models": ["vendor/model"] },
+            "openrouter_accounts": []
+        }
+    }"#;
+    let loaded = Config::from_json_str(explicit_empty, Path::new("explicit-empty.json")).unwrap();
+    assert!(loaded.providers.openrouter_accounts.is_empty());
+
+    let accounts = r#"{
+        "schema_version": 1,
+        "providers": {
+            "magpie_accounts": [{"id":"local","name":"Local","base_url":"http://127.0.0.1:3425/v1","enabled_models":["m1"]}],
+            "tokens_bd_accounts": [{"id":"work","name":"Work","base_url":"https://api.tokens.bd/v1","enabled_models":["m2"]}]
+        }
+    }"#;
+    let loaded = Config::from_json_str(accounts, Path::new("accounts.json")).unwrap();
+    assert_eq!(
+        ProviderAccountConfig::magpie().base_url,
+        DEFAULT_MAGPIE_BASE_URL
+    );
+    assert_eq!(
+        ProviderAccountConfig::tokens_bd().base_url,
+        DEFAULT_TOKENS_BD_BASE_URL
+    );
+    assert_eq!(
+        loaded.providers.magpie_accounts[0].base_url,
+        DEFAULT_MAGPIE_BASE_URL
+    );
+    assert_eq!(
+        loaded.providers.tokens_bd_accounts[0].base_url,
+        DEFAULT_TOKENS_BD_BASE_URL
+    );
+    assert_eq!(
+        loaded.providers.magpie_accounts[0].timeout_secs,
+        DEFAULT_TIMEOUT_SECS
+    );
+    assert!(loaded.validate().is_ok());
+
+    let mut duplicate = loaded.clone();
+    duplicate
+        .providers
+        .magpie_accounts
+        .push(duplicate.providers.magpie_accounts[0].clone());
+    assert!(matches!(
+        duplicate.validate(),
+        Err(CoreError::InvalidModel { .. })
+    ));
+    duplicate.providers.magpie_accounts[1].id = "bad id".to_string();
+    assert!(matches!(
+        duplicate.validate(),
+        Err(CoreError::InvalidModel { .. })
+    ));
+    duplicate.providers.magpie_accounts[1].id = "other".to_string();
+    duplicate.providers.magpie_accounts[1].base_url = "http://example.com/v1".to_string();
+    assert!(matches!(
+        duplicate.validate(),
+        Err(CoreError::InvalidBaseUrl { .. })
+    ));
 }
 
 #[test]
@@ -1943,9 +2116,17 @@ fn openrouter_config_defaults_default_omission_pause_validation_and_transactiona
         "providers": { "openrouter": { "enabled_models": [] } }
     }"#;
     let paused = Config::from_json_str(paused_json, Path::new("or-paused.json")).unwrap();
-    assert!(paused.providers.openrouter.enabled_models.is_empty());
     assert!(!paused.providers.openrouter.is_default());
+    assert!(
+        paused.providers.openrouter_accounts[0]
+            .enabled_models
+            .is_empty()
+    );
     let paused_val = serde_json::to_value(&paused).unwrap();
+    assert_eq!(
+        paused_val["providers"]["openrouter_accounts"][0]["enabled_models"],
+        serde_json::json!([])
+    );
     assert_eq!(
         paused_val["providers"]["openrouter"]["enabled_models"],
         serde_json::json!([])
@@ -1965,13 +2146,13 @@ fn openrouter_config_defaults_default_omission_pause_validation_and_transactiona
     }"#;
     let parsed = Config::from_json_str(with_or, Path::new("or.json")).unwrap();
     assert_eq!(
-        parsed.providers.openrouter.enabled_models,
+        parsed.providers.openrouter_accounts[0].enabled_models,
         vec![
             "openai/gpt-5.4".to_string(),
             "anthropic/claude-sonnet-4.6".to_string()
         ]
     );
-    assert_eq!(parsed.providers.openrouter.timeout_secs, 300);
+    assert_eq!(parsed.providers.openrouter_accounts[0].timeout_secs, 300);
 
     let mut bad_timeout = Config::default();
     bad_timeout.providers.openrouter.timeout_secs = 0;
@@ -2015,12 +2196,15 @@ fn openrouter_config_defaults_default_omission_pause_validation_and_transactiona
         "providers": { "openrouter": { "zdr_only": true } }
     }"#;
     let zdr_cfg = Config::from_json_str(zdr_json, Path::new("or-zdr.json")).unwrap();
-    assert!(zdr_cfg.providers.openrouter.zdr_only);
     assert!(!zdr_cfg.providers.openrouter.is_default());
+    assert!(zdr_cfg.providers.openrouter_accounts[0].zdr_only);
     let zdr_val = serde_json::to_value(&zdr_cfg).unwrap();
+    assert_eq!(
+        zdr_val["providers"]["openrouter_accounts"][0]["zdr_only"],
+        true
+    );
     assert_eq!(zdr_val["providers"]["openrouter"]["zdr_only"], true);
     let zdr_redacted = zdr_cfg.redacted_with_all_auth(None, None, None, None);
-    assert!(zdr_redacted.providers.openrouter.zdr_only);
     assert!(!zdr_redacted.providers.openrouter.is_default());
 
     // Transactional patch trims fields and rolls back completely on failure
@@ -2290,7 +2474,7 @@ fn deepseek_v4_1_flash_migrates_legacy_snapshots_on_load_patch_and_detects_migra
         vec!["deepseek-v4.1-flash".to_string(), "gemma4:31b".to_string()]
     );
     assert_eq!(
-        legacy_cfg.providers.openrouter.enabled_models,
+        legacy_cfg.providers.openrouter_accounts[0].enabled_models,
         vec![
             "deepseek-v4.1-flash".to_string(),
             "deepseek/deepseek-v4.1-flash:tee".to_string()

@@ -20,6 +20,7 @@ import {
   type OpenCodeGoCardDeps,
 } from "./opencode_go.ts";
 import { createOpenRouterSettingsCard } from "./openrouter_settings.ts";
+import { createProviderAccountsSection } from "./provider_accounts.ts";
 import type { ProviderActionSet } from "./provider_actions.ts";
 import {
   createApiKeySection,
@@ -27,6 +28,7 @@ import {
   type ModelChipItem,
 } from "./provider_card.ts";
 import { isWriteInFlight } from "./state.ts";
+import { installMagpie } from "./transport.ts";
 import type { AppState } from "./types.ts";
 
 export type SettingsViewActions = AdvancedSettingsActions;
@@ -57,21 +59,14 @@ export interface SettingsViewController {
 const OLLAMA_KEY_PORTAL_URL = "https://ollama.com/settings/keys";
 const OLLAMA_KEY_PORTAL_DISPLAY = "ollama.com/settings/keys";
 
-type AddableProviderId =
-  | "gemini"
-  | "codex"
-  | "ollama"
-  | "ollama-local"
-  | "openrouter"
-  | "opencode-go";
+type AddableProviderId = "gemini" | "codex" | "ollama" | "ollama-local" | "openrouter" | "opencode-go" | "tokens_bd";
+type ProviderChoiceId = "magpie" | "openrouter" | "tokens-bd" | "custom";
 
-const ADDABLE_PROVIDERS: ReadonlyArray<{ id: AddableProviderId; label: string }> = [
-  { id: "gemini", label: "Google AI Studio" },
-  { id: "codex", label: "ChatGPT Codex" },
-  { id: "ollama", label: "Ollama Cloud" },
-  { id: "ollama-local", label: "Local Ollama" },
+const PROVIDER_CHOICES: ReadonlyArray<{ id: ProviderChoiceId; label: string }> = [
+  { id: "magpie", label: "Magpie" },
   { id: "openrouter", label: "OpenRouter" },
-  { id: "opencode-go", label: "OpenCode Go" },
+  { id: "tokens-bd", label: "tokens.bd" },
+  { id: "custom", label: "Custom" },
 ];
 
 export function createSettingsView(deps: SettingsViewDeps): SettingsViewController {
@@ -85,7 +80,6 @@ export function createSettingsView(deps: SettingsViewDeps): SettingsViewControll
   const providerStack = el("div", "provider-stack");
 
   const antigravityCard = createAntigravityCard();
-  providerStack.append(antigravityCard.root);
 
   // Provider 1: Google AI Studio (Gemini)
   const geminiProvider = LIVE_PROVIDERS[0];
@@ -126,11 +120,9 @@ export function createSettingsView(deps: SettingsViewDeps): SettingsViewControll
     onRestoreDefaultModels: providers.gemini.onRestoreDefaultModels,
   });
   geminiKeySection.root.append(geminiChipStrip.root);
-  providerStack.append(geminiKeySection.root);
 
   // Provider 2: OpenAI Codex (ChatGPT OAuth)
   const codexCard = createCodexSettingsCard(providers.codex, tooltip);
-  providerStack.append(codexCard.root);
 
   // Provider 3: Ollama Cloud
   const ollamaKeySection = createApiKeySection({
@@ -173,28 +165,82 @@ export function createSettingsView(deps: SettingsViewDeps): SettingsViewControll
   });
   const ollamaLimitsView = createOllamaLimitsView();
   ollamaKeySection.root.append(ollamaChipStrip.root, ollamaLimitsView.root);
-  providerStack.append(ollamaKeySection.root);
 
   // Provider 4: OpenRouter
   const openRouterCard = createOpenRouterSettingsCard(providers.openrouter, tooltip);
-  providerStack.append(openRouterCard.root);
 
   // Provider 5: OpenCode Go
   const openCodeGoCard = createOpenCodeGoCard(openCodeGo);
-  providerStack.append(openCodeGoCard.root);
 
   // Provider 6: Ollama Local
   const ollamaLocalCard = createOllamaLocalSettingsCard(providers.ollamaLocal, tooltip);
-  providerStack.append(ollamaLocalCard.root);
+
+  providerStack.append(
+    antigravityCard.root,
+    geminiKeySection.root,
+    codexCard.root,
+    ollamaKeySection.root,
+    openRouterCard.root,
+    openCodeGoCard.root,
+    ollamaLocalCard.root,
+  );
 
   // Provider 7+: Multiple Custom Providers
   const customProvidersSection = createCustomProvidersSection(
     providers.custom ?? {
       onSaveCustomProviders: async () => false,
+      onSaveProviderAccounts: async () => false,
       onTestCustomProvider: async () => ({ ok: false, message: "Unavailable" }),
+      onTestProviderConnection: async () => ({ ok: false, message: "Unavailable" }),
+      onTestCustomModel: async () => ({ ok: false, latency_ms: null, message: "Unavailable" }),
     },
   );
   providerStack.append(customProvidersSection.root);
+  const providerAccountsSection = createProviderAccountsSection({
+    onSaveAccounts: providers.custom?.onSaveProviderAccounts ?? (async () => false),
+    onTestConnection: providers.custom?.onTestProviderConnection ?? (async () => ({ ok: false, message: "Unavailable" })),
+    onTestModel: async (provider, accountId, model) => {
+      const result = await (providers.custom?.onTestCustomModel ?? (async () => ({ ok: false, latency_ms: null, message: "Unavailable" })))({
+        provider,
+        account_id: accountId,
+        model,
+      });
+      return result;
+    },
+    onFetchModels: async (args) => (providers.custom?.onFetchCustomProviderModels ?? (async () => ({ ok: false, models: [], message: "Unavailable" })))(args),
+  });
+  providerStack.append(providerAccountsSection.root);
+  const magpieInstallRow = el("div", "magpie-install-row");
+  const magpieInstallButton = el("button", "btn btn-secondary", "Install Magpie (WinGet)");
+  magpieInstallButton.type = "button";
+  const magpieInstallStatus = el("span", "status-line");
+  const magpieFallback = el("a", null, "Download Magpie from GitHub");
+  magpieFallback.href = "https://github.com/yetone/Magpie/releases";
+  magpieFallback.target = "_blank";
+  magpieFallback.rel = "noopener noreferrer";
+  magpieFallback.hidden = true;
+  magpieInstallButton.addEventListener("click", async () => {
+    if (magpieInstallButton.disabled) return;
+    magpieInstallButton.disabled = true;
+    magpieInstallButton.textContent = "Installing…";
+    magpieInstallStatus.textContent = "Starting WinGet installation…";
+    if (lastState) { lastState.magpieInstalling = true; update(lastState); }
+    try {
+      const result = await installMagpie();
+      magpieInstallStatus.textContent = result.message;
+      magpieFallback.hidden = result.installed;
+      if (lastState) lastState.magpieInstallResult = result;
+    } catch (error) {
+      magpieInstallStatus.textContent = error instanceof Error ? error.message : "Magpie installation failed";
+      magpieFallback.hidden = false;
+    } finally {
+      magpieInstallButton.disabled = false;
+      magpieInstallButton.textContent = "Install Magpie (WinGet)";
+      if (lastState) { lastState.magpieInstalling = false; update(lastState); }
+    }
+  });
+  magpieInstallRow.append(magpieInstallButton, magpieInstallStatus, magpieFallback);
+  providerStack.append(magpieInstallRow);
 
   const cancelAddBtns = new Map<AddableProviderId, HTMLButtonElement>();
   const attachCancelAddButton = (id: AddableProviderId, cardRoot: HTMLElement): void => {
@@ -250,40 +296,225 @@ export function createSettingsView(deps: SettingsViewDeps): SettingsViewControll
   const addProviderWrap = el("div", "add-provider-sec");
   addProviderWrap.append(el("div", "add-provider-hdr", "Add provider"));
   const addProviderPills = el("div", "add-provider-pills");
-  const addProviderBtns = new Map<AddableProviderId, HTMLButtonElement>();
-  for (const item of ADDABLE_PROVIDERS) {
+  const addProviderBtns = new Map<ProviderChoiceId, HTMLButtonElement>();
+  for (const item of PROVIDER_CHOICES) {
     const btn = el("button", "add-provider-pill", `+ ${item.label}`);
     btn.type = "button";
     btn.setAttribute("data-add-provider", item.id);
-    btn.addEventListener("click", () => {
-      expandedProviders.add(item.id);
-      if (lastState) {
-        update(lastState);
-      }
-      if (item.id === "gemini") {
-        geminiKeySection.focusKeyInput();
-      } else if (item.id === "ollama") {
-        ollamaKeySection.focusKeyInput();
-      } else if (item.id === "openrouter") {
+    if (item.id === "openrouter") {
+      btn.addEventListener("click", () => {
+        expandedProviders.add("openrouter");
+        if (lastState) {
+          update(lastState);
+        }
         openRouterCard.focusKeyInput();
-      }
-    });
+      });
+    } else if (item.id === "custom") {
+      btn.addEventListener("click", () => customProvidersSection.addDraftCard());
+    } else if (item.id === "tokens-bd") {
+      btn.addEventListener("click", () => providerAccountsSection.add("tokens_bd"));
+    } else {
+      btn.addEventListener("click", () => providerAccountsSection.add("magpie"));
+      btn.hidden = false;
+    }
     addProviderBtns.set(item.id, btn);
     addProviderPills.append(btn);
   }
-  const addCustomBtn = el("button", "add-provider-pill", "+ Custom provider");
-  addCustomBtn.type = "button";
-  addCustomBtn.setAttribute("data-add-provider", "custom");
-  addCustomBtn.addEventListener("click", () => {
-    customProvidersSection.addDraftCard();
-  });
-  addProviderPills.append(addCustomBtn);
   addProviderWrap.append(addProviderPills);
   root.append(addProviderWrap);
-
   // Section B: Collapsed Advanced Disclosure
   const advSection = createAdvancedSettingsSection(advanced);
   root.append(advSection.root);
+
+  // Provider card collapsing: keep only first 3 cards compact with green connected styling
+  const PROVIDER_ORDER = ['magpie', 'openrouter', 'tokens_bd', 'custom'];
+  const MAX_VISIBLE_CARDS = 3;
+
+  const collapseProviderCards = (currentCards) => {
+    if (currentCards.length <= MAX_VISIBLE_CARDS) {
+      // No collapsing needed, just make them compact
+      currentCards.forEach(card => {
+        card.setCompactState(true);
+        card.showCompactInfo();
+      });
+      return currentCards;
+    }
+
+    // Keep only the first MAX_VISIBLE_CARDS cards
+    const keptCards = currentCards.slice(0, MAX_VISIBLE_CARDS);
+    const removedCards = currentCards.slice(MAX_VISIBLE_CARDS);
+
+    // Remove later configured cards from DOM
+    removedCards.forEach(card => {
+      if (card.element && card.element.parentNode) {
+        card.element.parentNode.removeChild(card.element);
+      }
+    });
+
+    // Make kept cards compact with green status styling
+    keptCards.forEach(card => {
+      card.setCompactState(true);
+      card.showCompactInfo();
+      card.updateStatusStyle('connected');
+    });
+
+    return keptCards;
+  };
+
+  // Initialize on settings page load
+  const initializeProviderCollapse = () => {
+    const providerCards = document.querySelectorAll('.provider-card:not(.custom-prov-card)');
+    const cardsArray = Array.from(providerCards);
+
+    // Filter to only visible providers in order
+    const visibleCards = cardsArray.filter(card => {
+      const providerName = card.dataset.provider || '';
+      return PROVIDER_ORDER.includes(providerName);
+    });
+
+    collapseProviderCards(visibleCards);
+  };
+
+  initializeProviderCollapse();
+
+  // Add provider section cleanup
+  const PROVIDER_CHOICES_FIXED = ['magpie', 'openrouter', 'tokens_bd', 'custom'];
+  const AVAILABLE_PROVIDERS = ['magpie', 'openrouter', 'tokens_bd', 'custom'];
+
+  const addProviderSectionCleanup = () => {
+    // Hide all provider options except the allowed ones
+    const providerOptions = document.querySelectorAll('.add-provider-pill');
+    
+    providerOptions.forEach(option => {
+      const providerName = option.dataset.addProvider || '';
+      
+      if (!AVAILABLE_PROVIDERS.includes(providerName)) {
+        // Hide unavailable providers
+        option.style.display = 'none';
+      }
+    });
+
+    // Set up the add provider form with only available providers
+    const addProviderForm = document.querySelector('.add-provider-form');
+    if (addProviderForm) {
+      // Remove old provider fields that are no longer shown
+      const oldProviders = addProviderForm.querySelectorAll('.provider-field:not(.magpie, .openrouter, .tokens_bd, .custom)');
+      oldProviders.forEach(field => field.remove());
+    }
+
+    // Initialize provider selection with only available providers
+    const providerSelect = document.querySelector('.provider-select');
+    if (providerSelect) {
+      // Clear and add only available providers
+      providerSelect.innerHTML = '';
+      
+      PROVIDER_CHOICES_FIXED.forEach(provider => {
+        const option = document.createElement('option');
+        option.value = provider;
+        option.textContent = provider.charAt(0).toUpperCase() + provider.slice(1);
+        providerSelect.appendChild(option);
+      });
+    }
+
+    // Handle adding new provider accounts
+    const addAccountBtn = document.querySelector('.add-account-btn');
+    if (addAccountBtn) {
+      addAccountBtn.addEventListener('click', () => {
+        const provider = providerSelect?.value || 'custom';
+        
+        if (!provider) {
+          alert('Please select a provider first');
+          return;
+        }
+        
+        // Create new account field
+        const accountDiv = document.createElement('div');
+        accountDiv.className = `provider-account ${provider}`;
+        accountDiv.dataset.provider = provider;
+        
+        accountDiv.innerHTML = `
+          <div class="account-header">
+            <span class="account-name">${provider} Account</span>
+            <button type="button" class="remove-account-btn">×</button>
+          </div>
+          <div class="account-config">
+            <input type="text" class="api-key-input" placeholder="API Key" />
+            <input type="text" class="base-url-input" placeholder="Base URL" />
+            <select class="model-select">
+              <option value="">Select model...</option>
+            </select>
+          </div>
+        `;
+        
+        // Add to the form (append after existing accounts)
+        const accountsContainer = addProviderForm.querySelector('.accounts-container') || addProviderForm;
+        accountsContainer.appendChild(accountDiv);
+        
+        // Set focus on API key input
+        const apiInput = accountDiv.querySelector('.api-key-input');
+        if (apiInput) apiInput.focus();
+        
+        // Handle remove button
+        const removeBtn = accountDiv.querySelector('.remove-account-btn');
+        removeBtn.addEventListener('click', () => {
+          accountDiv.remove();
+        });
+      });
+    }
+  };
+
+  addProviderSectionCleanup();
+
+  // Provider card collapsing: keep only first 3, make compact with green connected styling
+  const PROVIDER_ORDER = ['magpie', 'openrouter', 'tokens_bd', 'custom'];
+  const MAX_VISIBLE_CARDS = 3;
+
+  const collapseProviderCards = (currentCards) => {
+    if (currentCards.length <= MAX_VISIBLE_CARDS) {
+      // No collapsing needed, just make them compact
+      currentCards.forEach(card => {
+        card.setCompactState(true);
+        card.showCompactInfo();
+      });
+      return currentCards;
+    }
+
+    // Keep only the first MAX_VISIBLE_CARDS cards
+    const keptCards = currentCards.slice(0, MAX_VISIBLE_CARDS);
+    const removedCards = currentCards.slice(MAX_VISIBLE_CARDS);
+
+    // Remove later configured cards from DOM
+    removedCards.forEach(card => {
+      if (card.element && card.element.parentNode) {
+        card.element.parentNode.removeChild(card.element);
+      }
+    });
+
+    // Make kept cards compact with green status styling
+    keptCards.forEach(card => {
+      card.setCompactState(true);
+      card.showCompactInfo();
+      card.updateStatusStyle('connected');
+    });
+
+    return keptCards;
+  };
+
+  // Initialize on settings page load
+  const initializeProviderCollapse = () => {
+    const providerCards = document.querySelectorAll('.provider-card:not(.custom-prov-card)');
+    const cardsArray = Array.from(providerCards);
+
+    // Filter to only visible providers in order
+    const visibleCards = cardsArray.filter(card => {
+      const providerName = card.dataset.provider || '';
+      return PROVIDER_ORDER.includes(providerName);
+    });
+
+    collapseProviderCards(visibleCards);
+  };
+
+  initializeProviderCollapse();
 
   const update = (state: AppState): void => {
     lastState = state;
@@ -333,8 +564,7 @@ export function createSettingsView(deps: SettingsViewDeps): SettingsViewControll
     });
 
     const sidecarHealthy =
-      state.sidecarStatus !== "session_expired" &&
-      state.sidecarStatus !== "disconnected";
+      state.sidecarStatus !== "session_expired" && state.sidecarStatus !== "disconnected";
     antigravityCard.update(
       snap?.antigravity_subscription,
       sidecarHealthy ? snap?.antigravity_subscription_state : null,
@@ -393,6 +623,7 @@ export function createSettingsView(deps: SettingsViewDeps): SettingsViewControll
     openCodeGoCard.update(isWriteInFlight(state, true));
     ollamaLocalCard.update(state, writeBusy);
     customProvidersSection.update(state, writeBusy);
+    providerAccountsSection.update(state);
     advSection.update(state, writeBusy);
 
     const openRouter = snap?.config.providers.openrouter;
@@ -430,6 +661,7 @@ export function createSettingsView(deps: SettingsViewDeps): SettingsViewControll
       openrouter:
         expandedProviders.has("openrouter") ||
         openRouter?.api_key_configured === true ||
+        (snap?.config.providers.openrouter_accounts?.length ?? 0) > 0 ||
         state.openrouterKeyEditOpen === true ||
         (state.openrouterApiKeyDraft ?? "").trim().length > 0 ||
         state.openrouterSaving === true ||
@@ -437,6 +669,16 @@ export function createSettingsView(deps: SettingsViewDeps): SettingsViewControll
         state.openrouterClearing === true ||
         state.openrouterKeyFeedback != null ||
         state.openrouterModelFeedback != null,
+      "tokens_bd":
+        expandedProviders.has("tokens_bd") ||
+        (snap?.config.providers.tokens_bd_accounts?.length ?? 0) > 0 ||
+        state.tokensBdKeyEditOpen === true ||
+        (state.tokensBdApiKeyDraft ?? "").trim().length > 0 ||
+        state.tokensBdSaving === true ||
+        state.tokensBdTesting === true ||
+        state.tokensBdClearing === true ||
+        state.tokensBdKeyFeedback != null ||
+        state.tokensBdModelFeedback != null,
       "opencode-go":
         expandedProviders.has("opencode-go") ||
         state.openCodeGoConfigured === true ||
@@ -464,20 +706,26 @@ export function createSettingsView(deps: SettingsViewDeps): SettingsViewControll
       codex: snap?.config.providers.codex.authenticated === true,
       ollama: ollamaConfigured,
       openrouter: openRouter?.api_key_configured === true,
+      "tokens_bd": snap?.config.providers.tokens_bd?.api_key_configured === true,
       "opencode-go": state.openCodeGoConfigured === true || state.openCodeGoEnabled === true,
       "ollama-local": ollamaLocal?.enabled === true,
     };
 
-    for (const item of ADDABLE_PROVIDERS) {
-      const btn = addProviderBtns.get(item.id);
-      const isVisible = visibility[item.id];
-      if (btn) {
-        btn.hidden = isVisible;
-      }
-      const cancelBtn = cancelAddBtns.get(item.id);
-      if (cancelBtn) {
-        cancelBtn.hidden = !expandedProviders.has(item.id) || configuredMap[item.id];
-      }
+    const openRouterChoice = addProviderBtns.get("openrouter");
+    if (openRouterChoice) openRouterChoice.hidden = visibility.openrouter;
+    const customChoice = addProviderBtns.get("custom");
+    if (customChoice) customChoice.hidden = false;
+    for (const id of ["magpie", "tokens-bd"] as const) {
+      const btn = addProviderBtns.get(id);
+      if (btn) btn.hidden = false;
+    }
+    for (const id of ["gemini", "codex", "ollama", "ollama-local", "opencode-go"] as const) {
+      const cancelBtn = cancelAddBtns.get(id);
+      if (cancelBtn) cancelBtn.hidden = !expandedProviders.has(id) || configuredMap[id];
+    }
+    const openRouterCancelBtn = cancelAddBtns.get("openrouter");
+    if (openRouterCancelBtn) {
+      openRouterCancelBtn.hidden = !expandedProviders.has("openrouter") || configuredMap.openrouter;
     }
     addProviderWrap.hidden = false;
   };

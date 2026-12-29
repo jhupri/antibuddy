@@ -6,6 +6,7 @@ pub mod codex;
 pub mod custom;
 #[cfg(feature = "dev-debug")]
 pub mod dev_debug;
+pub mod discovery;
 pub mod gemini;
 pub mod http_client;
 pub mod ls_client;
@@ -74,6 +75,10 @@ pub use codex::translate::{
     translate_gemini_to_codex_request_with_cache_key,
 };
 pub use custom::{CustomAnthropicProvider, CustomOpenAiProvider, probe_custom_provider_connection};
+pub use discovery::{
+    CUSTOM_MODEL_DISCOVERY_TIMEOUT, CustomModelDiscoveryRequest, CustomModelDiscoveryResult,
+    MAX_CUSTOM_MODELS_BODY_BYTES, discover_custom_models,
+};
 pub use gemini::{
     AISTUDIO_THOUGHT_SIGNATURE_PREFIX, AiStudioDialect, GEMINI_API_KEY_ENV_VAR, GeminiAdapter,
     GeminiDialect, GeminiProvider, ResolvedGeminiModel,

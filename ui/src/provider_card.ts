@@ -476,7 +476,13 @@ export function createModelChipStrip(config: ModelChipStripConfig): ModelChipStr
     const chipDisabled = !next.canCall || next.writeBusy;
     const nodes: HTMLButtonElement[] = [];
 
-    for (const item of next.items) {
+    const seenIds = new Set<string>();
+    const uniqueItems = next.items.filter((item) => {
+      if (seenIds.has(item.id)) return false;
+      seenIds.add(item.id);
+      return true;
+    });
+    for (const item of uniqueItems) {
       const checked = next.enabledIds.has(item.id);
       const cls = item.extraClass ? `m-chip ${item.extraClass}` : "m-chip";
       const chip = el("button", cls);

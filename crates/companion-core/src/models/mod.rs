@@ -846,6 +846,8 @@ pub fn resolve_upstream_model<'a>(provider: ProviderId, model_id: &'a str) -> Co
         | ProviderId::OpenAiCodex
         | ProviderId::OllamaLocal
         | ProviderId::OpenCodeGo
+        | ProviderId::Magpie
+        | ProviderId::TokensBd
         | ProviderId::Custom => Cow::Borrowed(model_id),
     }
 }
@@ -1353,6 +1355,8 @@ fn canonicalize_model_id_step(raw: &str) -> Option<String> {
                 | ProviderId::OllamaLocal
                 | ProviderId::OpenRouter
                 | ProviderId::OpenCodeGo
+                | ProviderId::Magpie
+                | ProviderId::TokensBd
                 | ProviderId::Custom => Some(truncate_model_id(&routed.target.upstream_model)),
             };
         }

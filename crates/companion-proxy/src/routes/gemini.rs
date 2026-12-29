@@ -197,7 +197,17 @@ pub(super) async fn proxy_gemini_handler(
             )
         }
         ProviderId::OpenRouter => {
-            let Some(openrouter) = active.openrouter_provider.as_ref() else {
+            let account_provider = routed
+                .target
+                .account_id
+                .as_ref()
+                .and_then(|id| active.openrouter_accounts.get(id));
+            let selected_provider = if routed.target.account_id.is_some() {
+                account_provider
+            } else {
+                active.openrouter_provider.as_ref()
+            };
+            let Some(openrouter) = selected_provider else {
                 let msg = "OpenRouter API key is not configured — add it in AntiBuddy settings";
                 #[cfg(feature = "dev-debug")]
                 if let Some(mut session) = debug_session {
@@ -214,6 +224,34 @@ pub(super) async fn proxy_gemini_handler(
             (
                 Arc::clone(openrouter),
                 UsageOrigin::OpenRouterProxy,
+                None,
+                path_and_query.to_string(),
+            )
+        }
+        ProviderId::Magpie | ProviderId::TokensBd => {
+            let (accounts, origin, label) = if routed.target.provider == ProviderId::Magpie {
+                (&active.magpie_accounts, UsageOrigin::MagpieProxy, "Magpie")
+            } else {
+                (
+                    &active.tokens_bd_accounts,
+                    UsageOrigin::TokensBdProxy,
+                    "tokens.bd",
+                )
+            };
+            let Some(account_id) = routed.target.account_id.as_ref() else {
+                return json_error_response(
+                    StatusCode::BAD_REQUEST,
+                    "Account ID is required for this provider",
+                );
+            };
+            let Some(provider) = accounts.get(account_id) else {
+                let msg =
+                    format!("{label} account '{account_id}' is not configured or authenticated");
+                return json_error_response(StatusCode::UNAUTHORIZED, &msg);
+            };
+            (
+                Arc::clone(provider),
+                origin,
                 None,
                 path_and_query.to_string(),
             )
@@ -279,6 +317,8 @@ pub(super) async fn proxy_gemini_handler(
         }
         ProviderId::OllamaLocal
         | ProviderId::OpenRouter
+        | ProviderId::Magpie
+        | ProviderId::TokensBd
         | ProviderId::OpenCodeGo
         | ProviderId::Custom => concrete_upstream.into_owned(),
     };

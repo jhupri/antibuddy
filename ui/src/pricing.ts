@@ -784,6 +784,12 @@ function findKnownModelDisplayName(
   return EXTRA_MODEL_DISPLAY_NAMES[candidate] ?? null;
 }
 
+function cleanProviderModelDisplay(raw: string): string {
+  return stripPickerProviderSuffix(raw)
+    .replace(/\s+\((?:magpie|tokens[.-]bd|custom)\)$/i, "")
+    .trim();
+}
+
 export function formatModelLabel(
   modelId: string,
   presets: ReadonlyArray<ModelPreset>,
@@ -795,9 +801,9 @@ export function formatModelLabel(
     provider,
   );
   if (isOllamaLocal) {
-    const cleanDisplay = stripPickerProviderSuffix(displayName ?? "");
+    const cleanDisplay = cleanProviderModelDisplay(displayName ?? "");
     if (cleanDisplay) return cleanDisplay;
-    const liveDisplay = stripPickerProviderSuffix(
+    const liveDisplay = cleanProviderModelDisplay(
       liveOllamaLocalMetadata.get(upstream)?.displayName ??
         liveOllamaLocalMetadata.get(canonicalizeForPricing(upstream, true))?.displayName ??
         "",
@@ -806,17 +812,17 @@ export function formatModelLabel(
     return upstream || modelId.trim() || "Unknown model";
   }
   if (isOpenCodeGo) {
-    const cleanDisplay = stripPickerProviderSuffix(displayName ?? "");
+    const cleanDisplay = cleanProviderModelDisplay(displayName ?? "");
     const rawLabel =
       CURATED_OPENCODE_GO_MODELS[upstream]?.displayName ??
       CURATED_OPENCODE_GO_MODELS[canonicalizeForPricing(upstream, true)]?.displayName ??
       (cleanDisplay || upstream || "Unknown model");
-    return stripPickerProviderSuffix(rawLabel) || "Unknown model";
+    return cleanProviderModelDisplay(rawLabel) || "Unknown model";
   }
   const norm = upstream;
   const exactKnown = findKnownModelDisplayName(norm, presets);
   if (exactKnown) {
-    const clean = stripPickerProviderSuffix(exactKnown);
+    const clean = cleanProviderModelDisplay(exactKnown);
     if (clean) return clean;
   }
 
@@ -826,23 +832,23 @@ export function formatModelLabel(
   if (canonical !== norm) {
     const canonicalKnown = findKnownModelDisplayName(canonical, presets);
     if (canonicalKnown) {
-      const clean = stripPickerProviderSuffix(canonicalKnown);
+      const clean = cleanProviderModelDisplay(canonicalKnown);
       if (clean) return clean;
     }
   }
 
   const staticEntry = lookupStaticPlaceholder(norm);
   if (staticEntry) {
-    const clean = stripPickerProviderSuffix(
+    const clean = cleanProviderModelDisplay(
       findKnownModelDisplayName(staticEntry.id, presets) ?? staticEntry.displayName,
     );
     if (clean) return clean;
   }
 
-  const trimmedDisplay = stripPickerProviderSuffix(displayName ?? "");
+  const trimmedDisplay = cleanProviderModelDisplay(displayName ?? "");
   if (trimmedDisplay) return trimmedDisplay;
 
-  return stripPickerProviderSuffix(modelId) || "Unknown model";
+  return cleanProviderModelDisplay(modelId) || "Unknown model";
 }
 
 export function formatProviderBadge(provider: string, source: string | null): string {
@@ -856,6 +862,9 @@ export function formatProviderBadge(provider: string, source: string | null): st
   if (p === "ollama-local") return "Ollama Local";
   if (p === "openrouter") return "OpenRouter";
   if (p === "opencode-go") return "OpenCode Go";
+  if (p === "magpie") return "Magpie";
+  if (p === "tokens-bd" || p === "tokens_bd" || p === "tokens.bd") return "tokens.bd";
+  if (p === "custom") return "Custom";
   if (!p) return "Antigravity";
   return p.charAt(0).toUpperCase() + p.slice(1);
 }
@@ -882,6 +891,9 @@ export function formatProviderFullName(provider: string, source?: string | null)
   if (p === "ollama-local") return "Ollama Local";
   if (p === "openrouter") return "OpenRouter";
   if (p === "opencode-go") return "OpenCode Go";
+  if (p === "magpie") return "Magpie";
+  if (p === "tokens-bd" || p === "tokens_bd" || p === "tokens.bd") return "tokens.bd";
+  if (p === "custom") return "Custom";
   if (!p) return "Antigravity";
   return p.charAt(0).toUpperCase() + p.slice(1);
 }

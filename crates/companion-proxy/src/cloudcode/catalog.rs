@@ -207,15 +207,17 @@ fn pretty_codex_model_name(model_id: &str) -> String {
         .join(" ")
 }
 
-fn canonical_model_url(
+pub(super) fn canonical_model_url(
     provider: ProviderId,
     upstream_model: &str,
+    account_id: Option<&str>,
     effort: Option<RoutingEffort>,
 ) -> String {
     let slug = encode_routing_slug(
         &CanonicalModelRef {
             provider,
             upstream_model: upstream_model.to_string(),
+            account_id: account_id.map(str::to_owned),
         },
         effort,
     );
@@ -248,6 +250,7 @@ fn build_injected_codex_variant_details(
         json!(canonical_model_url(
             ProviderId::OpenAiCodex,
             raw_id,
+            None,
             RoutingEffort::parse_wire(variant.suffix)
         )),
     );
@@ -360,6 +363,7 @@ fn build_injected_ollama_variant_details(
         json!(canonical_model_url(
             ProviderId::Ollama,
             raw_id,
+            None,
             variant.and_then(|v| RoutingEffort::parse_wire(v.suffix))
         )),
     );
@@ -452,6 +456,7 @@ fn build_injected_opencode_go_details(
         json!(canonical_model_url(
             ProviderId::OpenCodeGo,
             base_upstream,
+            None,
             effort
         )),
     );
@@ -624,6 +629,7 @@ fn build_injected_variant_details(
         json!(canonical_model_url(
             ProviderId::Gemini,
             raw_id,
+            None,
             RoutingEffort::parse_wire(variant.suffix)
         )),
     );
@@ -808,6 +814,11 @@ fn append_injected_model_ids_to_sorts(
     root_obj: &mut Map<String, Value>,
     injected_model_ids: Vec<String>,
 ) {
+    let mut seen_input = std::collections::HashSet::with_capacity(injected_model_ids.len());
+    let deduped_ids: Vec<String> = injected_model_ids
+        .into_iter()
+        .filter(|id| seen_input.insert(id.clone()))
+        .collect();
     let sorts = root_obj
         .entry("agentModelSorts".to_string())
         .or_insert_with(|| Value::Array(Vec::new()));
@@ -820,7 +831,7 @@ fn append_injected_model_ids_to_sorts(
                 "displayName": "Recommended",
                 "groups": [{
                     "displayName": "Models",
-                    "modelIds": injected_model_ids
+                    "modelIds": deduped_ids
                 }]
             }));
         } else {
@@ -845,7 +856,7 @@ fn append_injected_model_ids_to_sorts(
                     if groups_arr.is_empty() {
                         groups_arr.push(json!({
                             "displayName": "Models",
-                            "modelIds": injected_model_ids
+                            "modelIds": deduped_ids
                         }));
                     } else if let Some(first_group) = groups_arr[0].as_object_mut() {
                         let model_ids = first_group
@@ -855,8 +866,14 @@ fn append_injected_model_ids_to_sorts(
                             *model_ids = Value::Array(Vec::new());
                         }
                         if let Some(ids_arr) = model_ids.as_array_mut() {
-                            for id in injected_model_ids {
-                                ids_arr.push(Value::String(id));
+                            let mut existing: std::collections::HashSet<String> = ids_arr
+                                .iter()
+                                .filter_map(|v| v.as_str().map(str::to_string))
+                                .collect();
+                            for id in deduped_ids {
+                                if existing.insert(id.clone()) {
+                                    ids_arr.push(Value::String(id));
+                                }
                             }
                         }
                     }
@@ -1083,10 +1100,13 @@ pub fn merge_available_models_with_ollama_local(
         ollama_default_model,
         openrouter_models,
         openrouter_metadata,
+        &[],
         opencode_go_models,
         ollama_local_models,
         ollama_local_metadata,
         ollama_local_num_ctx,
+        &[],
+        &[],
         &[],
     )
 }
@@ -1104,11 +1124,14 @@ pub fn merge_available_models_with_custom(
     ollama_default_model: &str,
     openrouter_models: &[String],
     openrouter_metadata: &HashMap<String, OpenRouterModelPriceRecord>,
+    openrouter_account_configs: &[companion_core::config::OpenRouterAccountConfig],
     opencode_go_models: &[String],
     ollama_local_models: &[String],
     ollama_local_metadata: &HashMap<String, LocalOllamaModelInfo>,
     ollama_local_num_ctx: Option<u64>,
     custom_providers: &[companion_core::CustomProviderConfig],
+    magpie_accounts: &[companion_core::config::ProviderAccountConfig],
+    tokens_bd_accounts: &[companion_core::config::ProviderAccountConfig],
 ) -> Result<Vec<u8>, serde_json::Error> {
     let mut root: Value = serde_json::from_slice(upstream_body)?;
     let Some(root_obj) = root.as_object_mut() else {
@@ -1147,18 +1170,100 @@ pub fn merge_available_models_with_custom(
     let selected_openrouter = select_openrouter_models(openrouter_models);
     let selected_opencode_go = select_opencode_go_models(opencode_go_models);
     let selected_ollama_local = select_ollama_local_models(ollama_local_models);
-    let mut custom_entries: Vec<(String, String, String)> = Vec::new();
+    struct CustomPickerEntry {
+        provider: ProviderId,
+        account_id: String,
+        slug: String,
+        display_name: String,
+        upstream: String,
+    }
+    let mut custom_entries: Vec<CustomPickerEntry> = Vec::new();
+    let mut seen_custom_slugs = std::collections::HashSet::new();
     for cp in custom_providers {
+        let mut seen_models = std::collections::HashSet::new();
         for model_id in &cp.enabled_models {
+            if !seen_models.insert(model_id.as_str()) {
+                continue;
+            }
             let upstream = format!("{}/{model_id}", cp.id);
             let slug = companion_core::encode_routing_slug(
                 &companion_core::CanonicalModelRef {
                     provider: ProviderId::Custom,
                     upstream_model: upstream.clone(),
+                    account_id: Some(cp.id.clone()),
                 },
                 None,
             );
-            custom_entries.push((slug, format!("{model_id} ({})", cp.name), upstream));
+            if seen_custom_slugs.insert(slug.clone()) {
+                custom_entries.push(CustomPickerEntry {
+                    provider: ProviderId::Custom,
+                    account_id: cp.id.clone(),
+                    slug,
+                    display_name: format!("{model_id} ({})", cp.name),
+                    upstream,
+                });
+            }
+        }
+    }
+
+    let mut openrouter_account_entries = Vec::new();
+    let mut seen_openrouter_slugs = std::collections::HashSet::new();
+    for account in openrouter_account_configs {
+        let mut seen_models = std::collections::HashSet::new();
+        for model_id in &account.enabled_models {
+            if !seen_models.insert(model_id.as_str()) {
+                continue;
+            }
+            let slug = encode_routing_slug(
+                &CanonicalModelRef {
+                    provider: ProviderId::OpenRouter,
+                    upstream_model: model_id.clone(),
+                    account_id: Some(account.id.clone()),
+                },
+                None,
+            );
+            if seen_openrouter_slugs.insert(slug.clone()) {
+                openrouter_account_entries.push((
+                    slug,
+                    model_id.clone(),
+                    account.id.as_str(),
+                    account.name.as_str(),
+                ));
+            }
+        }
+    }
+    let openrouter_account_slugs: Vec<String> = openrouter_account_entries
+        .iter()
+        .map(|(slug, _, _, _)| slug.clone())
+        .collect();
+    for (provider, accounts) in [
+        (ProviderId::Magpie, magpie_accounts),
+        (ProviderId::TokensBd, tokens_bd_accounts),
+    ] {
+        for account in accounts {
+            let mut seen_models = std::collections::HashSet::new();
+            for model_id in &account.enabled_models {
+                if !seen_models.insert(model_id.as_str()) {
+                    continue;
+                }
+                let slug = companion_core::encode_routing_slug(
+                    &companion_core::CanonicalModelRef {
+                        provider,
+                        upstream_model: model_id.clone(),
+                        account_id: Some(account.id.clone()),
+                    },
+                    None,
+                );
+                if seen_custom_slugs.insert(slug.clone()) {
+                    custom_entries.push(CustomPickerEntry {
+                        provider,
+                        account_id: account.id.clone(),
+                        slug,
+                        display_name: format!("{model_id} ({})", account.name),
+                        upstream: model_id.clone(),
+                    });
+                }
+            }
         }
     }
 
@@ -1169,6 +1274,7 @@ pub fn merge_available_models_with_custom(
         && selected_opencode_go.is_empty()
         && selected_ollama_local.is_empty()
         && custom_entries.is_empty()
+        && openrouter_account_entries.is_empty()
     {
         return serde_json::to_vec(&root);
     }
@@ -1211,10 +1317,11 @@ pub fn merge_available_models_with_custom(
             &used_enums,
         )
     };
-    let custom_slugs: Vec<String> = custom_entries
+    let mut custom_slugs: Vec<String> = custom_entries
         .iter()
-        .map(|(slug, _, _)| slug.clone())
+        .map(|entry| entry.slug.clone())
         .collect();
+    custom_slugs.extend(openrouter_account_slugs.iter().cloned());
     let custom_slot_map = if custom_slugs.is_empty() {
         std::collections::HashMap::new()
     } else {
@@ -1376,6 +1483,8 @@ pub fn merge_available_models_with_custom(
                 enum_name,
                 None,
                 openrouter_metadata,
+                None,
+                None,
             );
             injected_model_ids.push(base_id.clone());
             injected_details.push((base_id, details));
@@ -1399,6 +1508,8 @@ pub fn merge_available_models_with_custom(
                 enum_name,
                 Some(variant),
                 openrouter_metadata,
+                None,
+                None,
             );
 
             injected_model_ids.push(variant_id.clone());
@@ -1425,37 +1536,6 @@ pub fn merge_available_models_with_custom(
             );
             injected_groups.push((base_id, Value::Object(group_obj)));
         }
-    }
-
-    for (slug, display_name, upstream) in &custom_entries {
-        let Some(enum_name) = custom_slot_map.get(slug) else {
-            continue;
-        };
-        let variant_id = format!("companion/{slug}");
-        let mut details_map = Map::new();
-        details_map.insert("model".to_string(), json!(enum_name));
-        details_map.insert("displayName".to_string(), json!(display_name));
-        details_map.insert(
-            "modelUrl".to_string(),
-            json!(canonical_model_url(ProviderId::Custom, upstream, None)),
-        );
-        details_map.insert("maxTokens".to_string(), json!(128_000_u64));
-        details_map.insert("maxOutputTokens".to_string(), json!(32_768_u64));
-        details_map.insert("supportsThinking".to_string(), json!(false));
-        details_map.insert("supportsImages".to_string(), json!(true));
-        details_map.insert("supportsVideo".to_string(), json!(false));
-        details_map.insert("supportsPdf".to_string(), json!(false));
-        details_map.insert(
-            "apiProvider".to_string(),
-            json!("API_PROVIDER_GOOGLE_GEMINI"),
-        );
-        details_map.insert("modelProvider".to_string(), json!("MODEL_PROVIDER_GOOGLE"));
-        details_map.insert(
-            "toolFormatterType".to_string(),
-            json!("TOOL_FORMATTER_TYPE_GEMINI"),
-        );
-        injected_model_ids.push(variant_id.clone());
-        injected_details.push((variant_id, Value::Object(details_map)));
     }
 
     for picker_id in &selected_opencode_go {
@@ -1508,35 +1588,26 @@ pub fn merge_available_models_with_custom(
         }
     }
 
-    for (slug, display_name, upstream) in &custom_entries {
+    let mut seen_injected_ids: std::collections::HashSet<String> =
+        injected_model_ids.iter().cloned().collect();
+    for (slug, canonical_id, account_id, account_name) in &openrouter_account_entries {
         let Some(enum_name) = custom_slot_map.get(slug) else {
             continue;
         };
-        let variant_id = format!("companion/{slug}");
-        let mut details_map = Map::new();
-        details_map.insert("model".to_string(), json!(enum_name));
-        details_map.insert("displayName".to_string(), json!(display_name));
-        details_map.insert(
-            "modelUrl".to_string(),
-            json!(canonical_model_url(ProviderId::Custom, upstream, None)),
+        let model_id = format!("companion/{slug}");
+        if !seen_injected_ids.insert(model_id.clone()) {
+            continue;
+        }
+        let details = build_injected_openrouter_variant_details(
+            canonical_id,
+            enum_name,
+            None,
+            openrouter_metadata,
+            Some(*account_id),
+            Some(*account_name),
         );
-        details_map.insert("maxTokens".to_string(), json!(128_000_u64));
-        details_map.insert("maxOutputTokens".to_string(), json!(32_768_u64));
-        details_map.insert("supportsThinking".to_string(), json!(false));
-        details_map.insert("supportsImages".to_string(), json!(true));
-        details_map.insert("supportsVideo".to_string(), json!(false));
-        details_map.insert("supportsPdf".to_string(), json!(false));
-        details_map.insert(
-            "apiProvider".to_string(),
-            json!("API_PROVIDER_GOOGLE_GEMINI"),
-        );
-        details_map.insert("modelProvider".to_string(), json!("MODEL_PROVIDER_GOOGLE"));
-        details_map.insert(
-            "toolFormatterType".to_string(),
-            json!("TOOL_FORMATTER_TYPE_GEMINI"),
-        );
-        injected_model_ids.push(variant_id.clone());
-        injected_details.push((variant_id, Value::Object(details_map)));
+        injected_model_ids.push(model_id.clone());
+        injected_details.push((model_id, details));
     }
 
     for model_id in &selected_ollama_local {
@@ -1601,17 +1672,25 @@ pub fn merge_available_models_with_custom(
         }
     }
 
-    for (slug, display_name, upstream) in &custom_entries {
-        let Some(enum_name) = custom_slot_map.get(slug) else {
+    for entry in &custom_entries {
+        let Some(enum_name) = custom_slot_map.get(&entry.slug) else {
             continue;
         };
-        let variant_id = format!("companion/{slug}");
+        let variant_id = format!("companion/{}", entry.slug);
+        if !seen_injected_ids.insert(variant_id.clone()) {
+            continue;
+        }
         let mut details_map = Map::new();
         details_map.insert("model".to_string(), json!(enum_name));
-        details_map.insert("displayName".to_string(), json!(display_name));
+        details_map.insert("displayName".to_string(), json!(entry.display_name));
         details_map.insert(
             "modelUrl".to_string(),
-            json!(canonical_model_url(ProviderId::Custom, upstream, None)),
+            json!(canonical_model_url(
+                entry.provider,
+                &entry.upstream,
+                Some(entry.account_id.as_str()),
+                None,
+            )),
         );
         details_map.insert("maxTokens".to_string(), json!(128_000_u64));
         details_map.insert("maxOutputTokens".to_string(), json!(32_768_u64));

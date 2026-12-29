@@ -4,11 +4,12 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 #[cfg(feature = "sqlite")]
-use companion_core::openrouter_quota::OpenRouterQuotaStore;
+use companion_core::OpenRouterKeyStatusRecord;
 #[cfg(feature = "sqlite")]
-use companion_core::{AuthStore, CoreError, OpenRouterCredentials, OpenRouterKeyStatusRecord};
+use companion_core::openrouter_quota::OpenRouterQuotaStore;
 use companion_core::{
-    Config, OpenRouterModelPriceRecord, SecretString, curated_openrouter_model_presets,
+    AuthStore, Config, CoreError, OpenRouterCredentials, OpenRouterModelPriceRecord, SecretString,
+    curated_openrouter_model_presets,
 };
 use companion_providers::{
     DEFAULT_OPENROUTER_CATALOG_TTL, DEFAULT_OPENROUTER_METADATA_TIMEOUT, OpenRouterCatalogSnapshot,
@@ -29,6 +30,80 @@ pub const DEFAULT_OPENROUTER_KEY_POLL_MIN_INTERVAL_MS: u64 = 60_000;
 const MAX_OPENROUTER_KEY_BACKOFF_MS: u64 = 960_000;
 #[cfg(feature = "sqlite")]
 const OPENROUTER_HARD_BACKOFF_MIN_STREAK: u32 = 2;
+
+pub(crate) fn resolve_default_openrouter_auth<'a>(
+    cfg: &'a Config,
+    auth_store: &dyn AuthStore,
+) -> Result<(Option<OpenRouterCredentials>, &'a str), CoreError> {
+    let legacy = auth_store.load_openrouter()?;
+    if let Some(account) = cfg
+        .providers
+        .openrouter_accounts
+        .iter()
+        .find(|account| account.id == "openrouter")
+    {
+        let creds = match auth_store.load_openrouter_account("openrouter")? {
+            Some(creds) => Some(creds),
+            None => legacy,
+        };
+        Ok((creds, account.base_url.as_str()))
+    } else {
+        Ok((legacy, cfg.providers.openrouter.base_url.as_str()))
+    }
+}
+
+async fn load_openrouter_account_config_and_auth_blocking(
+    server: &CompanionUiServer,
+    account_id: Option<String>,
+) -> Result<(Config, Option<OpenRouterCredentials>), String> {
+    let config_path = server.config_path.clone();
+    let auth_store = std::sync::Arc::clone(&server.auth_store);
+    tokio::task::spawn_blocking(move || {
+        let mut cfg = Config::load_or_default(&config_path).map_err(|err| err.to_string())?;
+        let credentials = if let Some(id) = account_id {
+            let account = cfg
+                .providers
+                .openrouter_accounts
+                .iter()
+                .find(|account| account.id == id)
+                .ok_or_else(|| "OpenRouter account not found".to_string())?
+                .clone();
+            cfg.providers.openrouter.base_url = account.base_url;
+            cfg.providers.openrouter.enabled_models = account.enabled_models;
+            cfg.providers.openrouter.timeout_secs = account.timeout_secs;
+            cfg.providers.openrouter.zdr_only = account.zdr_only;
+            let loaded = auth_store
+                .load_openrouter_account(&id)
+                .map_err(|err| err.to_string())?;
+            if loaded.is_some() || id != "openrouter" {
+                loaded
+            } else {
+                auth_store
+                    .load_openrouter()
+                    .map_err(|err| err.to_string())?
+            }
+        } else {
+            let (creds, _) = resolve_default_openrouter_auth(&cfg, auth_store.as_ref())
+                .map_err(|err| err.to_string())?;
+            if let Some(account) = cfg
+                .providers
+                .openrouter_accounts
+                .iter()
+                .find(|account| account.id == "openrouter")
+                .cloned()
+            {
+                cfg.providers.openrouter.base_url = account.base_url;
+                cfg.providers.openrouter.enabled_models = account.enabled_models;
+                cfg.providers.openrouter.timeout_secs = account.timeout_secs;
+                cfg.providers.openrouter.zdr_only = account.zdr_only;
+            }
+            creds
+        };
+        Ok::<_, String>((cfg, credentials))
+    })
+    .await
+    .map_err(|err| format!("OpenRouter account load task failed: {err}"))?
+}
 
 fn same_optional_secret(a: Option<&SecretString>, b: Option<&SecretString>) -> bool {
     match (a, b) {
@@ -96,11 +171,13 @@ fn persist_openrouter_key_outcome(
     outcome: Result<&OpenRouterKeyInfo, &str>,
 ) -> Result<(), CoreError> {
     let current_cfg = Config::load_or_default(config_path)?;
-    let Some(current_creds) = auth_store.load_openrouter()? else {
+    let (Some(current_creds), current_base_url) =
+        resolve_default_openrouter_auth(&current_cfg, auth_store)?
+    else {
         return Ok(());
     };
     if current_creds.api_key.expose() != tested_key
-        || current_cfg.providers.openrouter.base_url != tested_base_url
+        || current_base_url != tested_base_url
         || current_creds.validate().is_err()
     {
         return Ok(());
@@ -117,6 +194,7 @@ fn persist_openrouter_key_outcome(
 fn persist_openrouter_model_prices(
     config_path: &std::path::Path,
     auth_store: &dyn AuthStore,
+    account_id: Option<&str>,
     expected_key: &str,
     expected_base_url: &str,
     records: &[OpenRouterModelPriceRecord],
@@ -125,11 +203,38 @@ fn persist_openrouter_model_prices(
         return Ok(());
     }
     let current_cfg = Config::load_or_default(config_path)?;
-    let Some(current_creds) = auth_store.load_openrouter()? else {
+    let account = account_id.and_then(|id| {
+        current_cfg
+            .providers
+            .openrouter_accounts
+            .iter()
+            .find(|account| account.id == id)
+    });
+    let creds = match account_id {
+        Some(id) if account.is_some() => auth_store.load_openrouter_account(id)?,
+        Some(_) => return Ok(()),
+        None => match auth_store.load_openrouter()? {
+            Some(credentials) => Some(credentials),
+            None if current_cfg
+                .providers
+                .openrouter_accounts
+                .iter()
+                .any(|account| account.id == "openrouter") =>
+            {
+                auth_store.load_openrouter_account("openrouter")?
+            }
+            None => None,
+        },
+    };
+    let Some(current_creds) = creds else {
         return Ok(());
     };
+    let current_base_url = account.map_or(
+        current_cfg.providers.openrouter.base_url.as_str(),
+        |account| account.base_url.as_str(),
+    );
     if current_creds.api_key.expose() != expected_key
-        || current_cfg.providers.openrouter.base_url != expected_base_url
+        || current_base_url != expected_base_url
         || current_creds.validate().is_err()
     {
         return Ok(());
@@ -217,7 +322,8 @@ impl CompanionUiServer {
         &self,
         args: GetOpenRouterModelsArgs,
     ) -> Result<GetOpenRouterModelsResult, String> {
-        let (cfg, openrouter_creds) = self.load_openrouter_config_and_auth_blocking().await?;
+        let (cfg, openrouter_creds) =
+            load_openrouter_account_config_and_auth_blocking(self, args.account_id.clone()).await?;
         let force_refresh = args.force_refresh.unwrap_or(false);
         let timeout = self
             .options
@@ -329,10 +435,12 @@ impl CompanionUiServer {
                     let expected_base_url = base_url.clone();
                     let config_path = self.config_path.clone();
                     let auth_store = Arc::clone(&self.auth_store);
+                    let account_id = args.account_id.clone();
                     let persist_res = tokio::task::spawn_blocking(move || {
                         persist_openrouter_model_prices(
                             &config_path,
                             auth_store.as_ref(),
+                            account_id.as_deref(),
                             &expected_key,
                             &expected_base_url,
                             &records,
@@ -377,7 +485,12 @@ impl CompanionUiServer {
         &self,
         args: GetOpenRouterKeyArgs,
     ) -> Result<GetOpenRouterKeyResult, String> {
-        let (cfg, openrouter_creds) = self.load_openrouter_config_and_auth_blocking().await?;
+        let use_quota_store = args
+            .account_id
+            .as_deref()
+            .is_none_or(|id| id == "openrouter");
+        let (cfg, openrouter_creds) =
+            load_openrouter_account_config_and_auth_blocking(self, args.account_id.clone()).await?;
         let Some(creds) = openrouter_creds else {
             return Ok(GetOpenRouterKeyResult {
                 configured: false,
@@ -399,7 +512,7 @@ impl CompanionUiServer {
         let now_ms = current_epoch_ms();
 
         #[cfg(feature = "sqlite")]
-        let existing: Option<OpenRouterKeyStatusRecord> = {
+        let existing: Option<OpenRouterKeyStatusRecord> = if use_quota_store {
             let cfg_for_read = cfg.clone();
             tokio::task::spawn_blocking(
                 move || -> Result<Option<OpenRouterKeyStatusRecord>, CoreError> {
@@ -411,12 +524,14 @@ impl CompanionUiServer {
             .ok()
             .and_then(Result::ok)
             .flatten()
+        } else {
+            None
         };
         #[cfg(not(feature = "sqlite"))]
         let existing: Option<OpenRouterKeyStatusSnapshot> = None;
 
         #[cfg(feature = "sqlite")]
-        if let Some(ref record) = existing {
+        if use_quota_store && let Some(ref record) = existing {
             let cooldown_active = now_ms < record.next_allowed_poll_at_ms;
             let in_hard_backoff = cooldown_active
                 && record.last_error.is_some()
@@ -440,7 +555,7 @@ impl CompanionUiServer {
             }
         }
         #[cfg(not(feature = "sqlite"))]
-        let _ = force_refresh;
+        let _ = (force_refresh, use_quota_store);
 
         let timeout = self.openrouter_probe_timeout(&cfg);
         let provider = OpenRouterProvider::from_config_with_timeout(
@@ -455,20 +570,27 @@ impl CompanionUiServer {
 
         match key_result {
             Ok(info) => {
-                self.openrouter_key_error_streak.store(0, Ordering::Relaxed);
-                let next_allowed =
-                    finish_ms.saturating_add(DEFAULT_OPENROUTER_KEY_POLL_MIN_INTERVAL_MS);
+                if use_quota_store {
+                    self.openrouter_key_error_streak.store(0, Ordering::Relaxed);
+                }
+                let next_allowed = if use_quota_store {
+                    finish_ms.saturating_add(DEFAULT_OPENROUTER_KEY_POLL_MIN_INTERVAL_MS)
+                } else {
+                    0
+                };
                 let snapshot = OpenRouterKeyStatusSnapshot::from_key_info(&info, next_allowed);
 
                 #[cfg(feature = "sqlite")]
-                self.persist_openrouter_key_result(
-                    &creds,
-                    &cfg.providers.openrouter.base_url,
-                    next_allowed,
-                    Ok(info),
-                    "get_openrouter_key",
-                )
-                .await;
+                if use_quota_store {
+                    self.persist_openrouter_key_result(
+                        &creds,
+                        &cfg.providers.openrouter.base_url,
+                        next_allowed,
+                        Ok(info),
+                        "get_openrouter_key",
+                    )
+                    .await;
+                }
 
                 Ok(GetOpenRouterKeyResult {
                     configured: true,
@@ -479,43 +601,52 @@ impl CompanionUiServer {
             }
             Err(err) => {
                 let err_msg = err.to_string();
-                let streak = self
-                    .openrouter_key_error_streak
-                    .fetch_add(1, Ordering::Relaxed)
-                    .saturating_add(1)
-                    .min(5);
+                if use_quota_store {
+                    let streak = self
+                        .openrouter_key_error_streak
+                        .fetch_add(1, Ordering::Relaxed)
+                        .saturating_add(1)
+                        .min(5);
 
-                #[cfg(feature = "sqlite")]
-                let next_allowed =
-                    finish_ms.saturating_add(compute_openrouter_key_backoff_ms(streak, &err));
-                #[cfg(not(feature = "sqlite"))]
-                let _ = streak;
+                    #[cfg(feature = "sqlite")]
+                    let next_allowed =
+                        finish_ms.saturating_add(compute_openrouter_key_backoff_ms(streak, &err));
+                    #[cfg(not(feature = "sqlite"))]
+                    let _ = streak;
 
-                #[cfg(feature = "sqlite")]
-                self.persist_openrouter_key_result(
-                    &creds,
-                    &cfg.providers.openrouter.base_url,
-                    next_allowed,
-                    Err(err_msg.clone()),
-                    "get_openrouter_key",
-                )
-                .await;
+                    #[cfg(feature = "sqlite")]
+                    self.persist_openrouter_key_result(
+                        &creds,
+                        &cfg.providers.openrouter.base_url,
+                        next_allowed,
+                        Err(err_msg.clone()),
+                        "get_openrouter_key",
+                    )
+                    .await;
 
-                #[cfg(feature = "sqlite")]
-                let stale_snapshot = existing.filter(|r| r.fetched_at_ms > 0).map(|mut r| {
-                    r.next_allowed_poll_at_ms = r.next_allowed_poll_at_ms.max(next_allowed);
-                    r.last_error = Some(err_msg.clone());
-                    OpenRouterKeyStatusSnapshot::from(r)
-                });
-                #[cfg(not(feature = "sqlite"))]
-                let stale_snapshot = existing;
+                    #[cfg(feature = "sqlite")]
+                    let stale_snapshot = existing.filter(|r| r.fetched_at_ms > 0).map(|mut r| {
+                        r.next_allowed_poll_at_ms = r.next_allowed_poll_at_ms.max(next_allowed);
+                        r.last_error = Some(err_msg.clone());
+                        OpenRouterKeyStatusSnapshot::from(r)
+                    });
+                    #[cfg(not(feature = "sqlite"))]
+                    let stale_snapshot = existing;
 
-                Ok(GetOpenRouterKeyResult {
-                    configured: true,
-                    key_status: stale_snapshot,
-                    stale: true,
-                    last_error: Some(err_msg),
-                })
+                    Ok(GetOpenRouterKeyResult {
+                        configured: true,
+                        key_status: stale_snapshot,
+                        stale: true,
+                        last_error: Some(err_msg),
+                    })
+                } else {
+                    Ok(GetOpenRouterKeyResult {
+                        configured: true,
+                        key_status: None,
+                        stale: true,
+                        last_error: Some(err_msg),
+                    })
+                }
             }
         }
     }

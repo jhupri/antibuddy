@@ -317,8 +317,21 @@ function modelPresets(snap: AppState["snapshot"]): ModelPreset[] {
   ];
 }
 
-function statusCard(title: string, body: string, extraClass: string): HTMLElement {
+function statusCard(
+  title: string,
+  body: string,
+  extraClass: string,
+  pillTone: "ok" | "warn" | "neutral" = "neutral",
+  pillText = "",
+): HTMLElement {
   const card = el("section", `card empty-card${extraClass ? ` ${extraClass}` : ""}`);
+  if (pillText) {
+    const pill = el("div", `mon-status-pill ${pillTone}`);
+    const dot = el("span", pillTone === "neutral" ? "sdot" : `sdot ${pillTone}`);
+    dot.setAttribute("aria-hidden", "true");
+    pill.append(dot, el("span", null, pillText));
+    card.append(pill);
+  }
   card.append(el("h2", "empty-title", title));
   if (body) card.append(el("div", "empty-sub", body));
   return card;
@@ -334,10 +347,14 @@ export function buildLiveCard(
 ): DocumentFragment {
   const frag = document.createDocumentFragment();
   const usage = stats?.usage ?? null;
-  if (!usage || safeNonNeg(usage.requests) <= 0) return frag;
-
   const recentCalls = stats?.recent_calls ?? [];
   const byModel = stats?.by_model ?? [];
+  if (
+    !usage ||
+    (safeNonNeg(usage.requests) <= 0 && recentCalls.length === 0 && byModel.length === 0)
+  ) {
+    return frag;
+  }
   const latest = recentCalls.length > 0 ? recentCalls[recentCalls.length - 1] : null;
   const topModel = byModel[0] ?? null;
 
@@ -374,6 +391,43 @@ export function buildLiveCard(
   );
   mHdr.append(hdrScope, hdrModel);
   frag.append(mHdr);
+
+  // Live session flow & cache health strip (prioritized above prompt & quota details;
+  // never render stats.usage.requests here since buildLiveCard must not emit a fold session total).
+  const breakCount = recentCalls.filter((c) => c.cache_break).length;
+  const flowInput = latest ? Math.max(0, latest.input_tokens) : Math.max(0, usage.prompt_tokens);
+  const flowCached = latest
+    ? Math.min(flowInput, Math.max(0, latest.cached_tokens))
+    : Math.min(flowInput, Math.max(0, usage.cached_tokens));
+  const flowHitPct = flowInput > 0 ? Math.round((flowCached / flowInput) * 100) : 0;
+  const healthTone = breakCount > 0 ? "warn" : flowHitPct >= 50 ? "ok" : "neutral";
+  const healthLabel =
+    breakCount > 0
+      ? breakCount === 1
+        ? "1 cache break"
+        : `${breakCount} cache breaks`
+      : flowHitPct >= 50
+        ? "Cache healthy"
+        : "Warming cache";
+
+  const flowBar = el("div", "mon-flow-bar");
+  const healthChip = el("span", `mon-health-chip ${healthTone}`);
+  const hDot = el("span", healthTone === "neutral" ? "sdot" : `sdot ${healthTone}`);
+  hDot.setAttribute("aria-hidden", "true");
+  healthChip.append(hDot, el("span", null, healthLabel));
+  flowBar.append(healthChip);
+
+  const flowStats = el("div", "mon-flow-stats num");
+  if (flowInput > 0) {
+    flowStats.append(el("span", "mon-flow-stat", `${flowHitPct}% hit`));
+  }
+  if (latest && Number.isFinite(latest.latency_ms) && latest.latency_ms > 0) {
+    flowStats.append(el("span", "mon-flow-stat", formatLatencyMs(latest.latency_ms)));
+  }
+  if (flowStats.childNodes.length > 0) {
+    flowBar.append(flowStats);
+  }
+  frag.append(flowBar);
 
   // Latest prompt context & cache breakdown bar
   const latestInput = latest ? Math.max(0, latest.input_tokens) : Math.max(0, usage.prompt_tokens);
@@ -515,7 +569,12 @@ function buildActiveModelDonut(
     badgeTone ? `mon-cache-badge ${badgeTone} num` : "mon-cache-badge num",
     `Cache Hit ${cacheHitPct}%`,
   );
-  hdr.append(titleWrap, hitBadge);
+  const hdrBadges = el("div", "mon-donut-badges");
+  if (latest && Number.isFinite(latest.latency_ms) && latest.latency_ms > 0) {
+    hdrBadges.append(el("span", "mon-chip mon-latency-chip num", formatLatencyMs(latest.latency_ms)));
+  }
+  hdrBadges.append(hitBadge);
+  hdr.append(titleWrap, hdrBadges);
   card.append(hdr);
 
   const body = el("div", "mon-donut-body");
@@ -1185,6 +1244,8 @@ export function buildMonitorView(
         "Waiting for Antigravity to connect",
         `${quitReopenCapitalized(platform)} so requests route through the local proxy. Live monitoring works for built-in Antigravity models even without an API key.`,
         "",
+        "warn",
+        "Waiting for proxy traffic",
       );
       const live = buildLiveCard(stats, modelPresets(snap), false, tooltip);
       if (live.childNodes.length > 0) card.append(live);
@@ -1192,14 +1253,19 @@ export function buildMonitorView(
       return appendLimits(frag);
     }
     if (!scoped) {
-      const card = statusCard(NO_CALLS_COPY, "", "");
+      const card = statusCard(NO_CALLS_COPY, "", "", "ok", "Proxy connected");
       const live = buildLiveCard(stats, modelPresets(snap), false, tooltip);
       if (live.childNodes.length > 0) card.append(live);
       frag.append(card);
       return appendLimits(frag);
     }
-    frag.append(statusCard(UNAVAILABLE_COPY, "", "is-partial"));
-    if (stats && safeNonNeg(stats.usage?.requests ?? 0) > 0) {
+    frag.append(statusCard(UNAVAILABLE_COPY, "", "is-partial", "neutral", "Log unavailable"));
+    if (
+      stats &&
+      (safeNonNeg(stats.usage?.requests ?? 0) > 0 ||
+        (stats.recent_calls?.length ?? 0) > 0 ||
+        (stats.by_model?.length ?? 0) > 0)
+    ) {
       const card = el("section", "card");
       card.append(buildLiveCard(stats, modelPresets(snap), false, tooltip));
       frag.append(card);
@@ -1212,7 +1278,13 @@ export function buildMonitorView(
     const body = telemetryConnected
       ? "Send a message in Antigravity to see live context usage, cache hit health, and cost estimates \u2014 works for built-in models as well as your own API keys."
       : `${quitReopenCapitalized(platform)} so requests route through the local proxy. Live monitoring works for built-in Antigravity models even without an API key.`;
-    const card = statusCard(title, body, "");
+    const card = statusCard(
+      title,
+      body,
+      "",
+      telemetryConnected ? "ok" : "warn",
+      telemetryConnected ? "Proxy connected" : "Waiting for proxy traffic",
+    );
     if (telemetryConnected) {
       const live = buildLiveCard(stats, modelPresets(snap), false, tooltip);
       if (live.childNodes.length > 0) card.append(live);
@@ -1222,7 +1294,7 @@ export function buildMonitorView(
   }
 
   const presets = modelPresets(snap);
-  const card = el("section", "card");
+  const card = el("section", "card monitor-active-session");
   card.append(buildLiveCard(stats, presets, session.scope?.is_subagent === true, tooltip));
   card.append(buildConversationCard(session, latestCallCachePct(stats), tooltip));
   frag.append(card);

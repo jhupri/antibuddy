@@ -142,29 +142,37 @@ pub fn precheck_existing_auth_dir(config_path: &Path) -> Result<(), CliError> {
         companion_core::CODEX_AUTH_FILENAME,
         companion_core::CODEX_REFRESH_LOCK_FILENAME,
         companion_core::OLLAMA_AUTH_FILENAME,
+        companion_core::OPENROUTER_AUTH_FILENAME,
+        companion_core::OPENCODE_GO_AUTH_FILENAME,
     ] {
-        let candidate = auth_dir.join(filename);
-        match fs_safe::inspect_regular_file_if_exists(
-            &candidate,
-            Some(companion_core::MAX_AUTH_FILE_BYTES),
-        ) {
-            Ok(None) | Ok(Some(_)) => {}
+        inspect_auth_file_entry(&auth_dir.join(filename))?;
+    }
+
+    for dirname in [
+        companion_core::CUSTOM_AUTH_DIR_NAME,
+        "openrouter_accounts",
+        "magpie_accounts",
+        "tokens_bd_accounts",
+    ] {
+        let subdir = auth_dir.join(dirname);
+        match fs_safe::inspect_existing_dir(&subdir) {
+            Ok(None) => continue,
+            Ok(Some(_)) => {
+                for entry in std::fs::read_dir(&subdir)? {
+                    let entry = entry?;
+                    inspect_auth_file_entry(&entry.path())?;
+                }
+            }
             Err(FsError::SymlinkRejected { .. }) => {
                 return Err(CliError::InvalidAuthPath {
-                    path: candidate,
-                    reason: "symbolic links are not allowed for auth files".to_string(),
+                    path: subdir,
+                    reason: "symbolic links are not allowed for auth directories".to_string(),
                 });
             }
-            Err(FsError::NotRegularFile { .. }) => {
+            Err(FsError::NotDirectory { .. }) => {
                 return Err(CliError::InvalidAuthPath {
-                    path: candidate,
-                    reason: "auth file path must be a regular file".to_string(),
-                });
-            }
-            Err(FsError::SizeLimitExceeded { max_bytes, .. }) => {
-                return Err(CliError::InvalidAuthPath {
-                    path: candidate,
-                    reason: format!("auth file exceeds maximum allowed size of {max_bytes} bytes"),
+                    path: subdir,
+                    reason: "auth account directory path must be a directory".to_string(),
                 });
             }
             Err(FsError::Io { source, .. }) => return Err(CliError::Io(source)),
@@ -172,6 +180,29 @@ pub fn precheck_existing_auth_dir(config_path: &Path) -> Result<(), CliError> {
         }
     }
     Ok(())
+}
+
+fn inspect_auth_file_entry(candidate: &Path) -> Result<(), CliError> {
+    match fs_safe::inspect_regular_file_if_exists(
+        candidate,
+        Some(companion_core::MAX_AUTH_FILE_BYTES),
+    ) {
+        Ok(None) | Ok(Some(_)) => Ok(()),
+        Err(FsError::SymlinkRejected { .. }) => Err(CliError::InvalidAuthPath {
+            path: candidate.to_path_buf(),
+            reason: "symbolic links are not allowed for auth files".to_string(),
+        }),
+        Err(FsError::NotRegularFile { .. }) => Err(CliError::InvalidAuthPath {
+            path: candidate.to_path_buf(),
+            reason: "auth file path must be a regular file".to_string(),
+        }),
+        Err(FsError::SizeLimitExceeded { max_bytes, .. }) => Err(CliError::InvalidAuthPath {
+            path: candidate.to_path_buf(),
+            reason: format!("auth file exceeds maximum allowed size of {max_bytes} bytes"),
+        }),
+        Err(FsError::Io { source, .. }) => Err(CliError::Io(source)),
+        Err(err) => Err(CliError::from(err)),
+    }
 }
 
 pub fn load_config_checked(path: &Path) -> Result<Config, CliError> {

@@ -213,11 +213,25 @@ export function createSettingsHarness(env: FakeDomEnv) {
           onToggleModel: (id) => calls.push(`toggleOpenRouterModel:${id}`),
           onRestoreDefaultModels: () => calls.push("restoreOpenRouterDefaults"),
           onRefreshCatalog: () => calls.push("refreshOpenRouterCatalog"),
+          onSaveOpenRouterAccounts: async (accounts) => { calls.push(`saveOpenRouterAccounts:${JSON.stringify(accounts)}`); return true; },
+          onTestOpenRouterModel: async (accountId, model) => { calls.push(`testOpenRouterModel:${accountId}:${model}`); return { ok: true, message: "Model responded" }; },
         },
         custom: {
+          onSaveProviderAccounts: async (provider, accounts) => {
+            calls.push(`saveAccounts:${provider}:${JSON.stringify(accounts)}`);
+            return true;
+          },
           onSaveCustomProviders: async (list) => {
             calls.push(`saveCustom:${JSON.stringify(list)}`);
             return true;
+          },
+          onTestCustomModel: async (args) => {
+            calls.push(`testCustomModel:${args.account_id}:${args.model}`);
+            return { ok: true, latency_ms: 42, message: "Model responded" };
+          },
+          onFetchCustomProviderModels: async (args) => {
+            calls.push(`fetchProviderModels:${args.base_url}:${args.api_key ?? ""}`);
+            return { ok: true, models: ["discovered-model"] };
           },
           onTestCustomProvider: async (id) => {
             calls.push(`testCustom:${id}`);

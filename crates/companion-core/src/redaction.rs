@@ -173,6 +173,31 @@ pub struct RedactedCustomProviderConfig {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RedactedProviderAccountConfig {
+    pub id: String,
+    pub name: String,
+    pub base_url: String,
+    pub enabled_models: Vec<String>,
+    pub timeout_secs: u64,
+    pub api_key_configured: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub api_key_hint: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RedactedOpenRouterAccountConfig {
+    pub id: String,
+    pub name: String,
+    pub base_url: String,
+    pub enabled_models: Vec<String>,
+    pub timeout_secs: u64,
+    pub zdr_only: bool,
+    pub api_key_configured: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub api_key_hint: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RedactedProvidersConfig {
     pub gemini: RedactedGeminiConfig,
     #[serde(default)]
@@ -187,6 +212,12 @@ pub struct RedactedProvidersConfig {
     pub opencode_go: RedactedOpenCodeGoConfig,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub custom: Vec<RedactedCustomProviderConfig>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub magpie_accounts: Vec<RedactedProviderAccountConfig>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub openrouter_accounts: Vec<RedactedOpenRouterAccountConfig>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tokens_bd_accounts: Vec<RedactedProviderAccountConfig>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

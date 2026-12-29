@@ -11,8 +11,8 @@ use axum::routing::{get, post};
 use companion_core::{AuthStore, CheckTrigger, Config, HostPlatform, InstallChannel, UsageRange};
 use companion_providers::{CodexAuthManager, LocalOllamaCatalogCache};
 use companion_ui::types::{
-    GetOllamaLocalModelsArgs, GetOpenRouterKeyArgs, GetOpenRouterModelsArgs,
-    OpenRouterMetadataCache,
+    DiscoverCustomProviderModelsArgs, GetOllamaLocalModelsArgs, GetOpenRouterKeyArgs,
+    GetOpenRouterModelsArgs, ModelInferenceTestArgs, OpenRouterMetadataCache,
 };
 use companion_ui::{
     CompanionUiServer, GetUsageArgs, SaveSettingsArgs, SettingsSnapshot, TestConnectionArgs,
@@ -31,6 +31,7 @@ use crate::update_manager::{UpdateManager, UpdateManagerOptions};
 mod caches;
 #[cfg(feature = "dev-debug")]
 mod dev_debug;
+mod magpie_install;
 use caches::{AntigravitySubscriptionCache, OllamaBalanceCache, SessionUsageCache};
 
 pub const SIDECAR_WEB_PORT_ENV: &str = "ANTIGRAVITY_SIDECAR_WEB_PORT";
@@ -155,6 +156,10 @@ fn save_settings_affects_catalog(settings: &SaveSettingsArgs) -> bool {
                 || p.openrouter.as_ref().is_some_and(|o| {
                     o.api_key.is_some() || o.base_url.is_some() || o.enabled_models.is_some()
                 })
+                || p.openrouter_accounts.is_some()
+                || p.magpie_accounts.is_some()
+                || p.tokens_bd_accounts.is_some()
+                || p.custom.is_some()
         })
 }
 
@@ -518,6 +523,26 @@ async fn get_openrouter_models_handler(
     }
 }
 
+async fn get_custom_provider_models_handler(
+    State(state): State<SidecarUiState>,
+    headers: HeaderMap,
+    body: axum::body::Bytes,
+) -> Response {
+    if let Some(resp) = reject_invalid_api_request(&state, &headers) {
+        return resp;
+    }
+    let args: DiscoverCustomProviderModelsArgs = match serde_json::from_slice(&body) {
+        Ok(parsed) => parsed,
+        Err(err) => {
+            return api_error(StatusCode::BAD_REQUEST, format!("invalid request: {err}"));
+        }
+    };
+    match state.ui.discover_custom_provider_models(args).await {
+        Ok(result) => api_ok(&result),
+        Err(msg) => api_error(StatusCode::BAD_REQUEST, msg),
+    }
+}
+
 async fn get_openrouter_key_handler(
     State(state): State<SidecarUiState>,
     headers: HeaderMap,
@@ -538,6 +563,24 @@ async fn get_openrouter_key_handler(
     };
     match state.ui.get_openrouter_key(args).await {
         Ok(result) => api_ok(&result),
+        Err(msg) => api_error(StatusCode::BAD_REQUEST, msg),
+    }
+}
+
+async fn test_model_inference_handler(
+    State(state): State<SidecarUiState>,
+    headers: HeaderMap,
+    body: axum::body::Bytes,
+) -> Response {
+    if let Some(resp) = reject_invalid_api_request(&state, &headers) {
+        return resp;
+    }
+    let args: ModelInferenceTestArgs = match serde_json::from_slice(&body) {
+        Ok(parsed) => parsed,
+        Err(err) => return api_error(StatusCode::BAD_REQUEST, format!("invalid request: {err}")),
+    };
+    match state.ui.test_model_inference(args).await {
+        Ok(payload) => api_ok(&payload),
         Err(msg) => api_error(StatusCode::BAD_REQUEST, msg),
     }
 }
@@ -832,6 +875,22 @@ async fn get_update_status_handler(
     api_ok(&snapshot)
 }
 
+async fn install_magpie_handler(
+    State(state): State<SidecarUiState>,
+    headers: HeaderMap,
+    body: axum::body::Bytes,
+) -> Response {
+    if let Some(resp) = reject_invalid_api_request(&state, &headers) {
+        return resp;
+    }
+    if !body.is_empty()
+        && let Err(err) = serde_json::from_slice::<EmptyHttpArgs>(&body)
+    {
+        return api_error(StatusCode::BAD_REQUEST, format!("invalid request: {err}"));
+    }
+    api_ok(&magpie_install::install().await)
+}
+
 async fn check_update_handler(
     State(state): State<SidecarUiState>,
     headers: HeaderMap,
@@ -1015,12 +1074,20 @@ fn build_sidecar_ui_router_inner(
         .route("/_api/save_settings", post(save_settings_handler))
         .route("/_api/test_connection", post(test_connection_handler))
         .route(
+            "/_api/test_model_inference",
+            post(test_model_inference_handler),
+        )
+        .route(
             "/_api/get_ollama_local_models",
             post(get_ollama_local_models_handler),
         )
         .route(
             "/_api/get_openrouter_models",
             post(get_openrouter_models_handler),
+        )
+        .route(
+            "/_api/get_custom_provider_models",
+            post(get_custom_provider_models_handler),
         )
         .route("/_api/get_openrouter_key", post(get_openrouter_key_handler))
         .route(
@@ -1040,6 +1107,7 @@ fn build_sidecar_ui_router_inner(
         .route("/_api/get_update_status", post(get_update_status_handler))
         .route("/_api/check_update", post(check_update_handler))
         .route("/_api/start_upgrade", post(start_upgrade_handler))
+        .route("/_api/install_magpie", post(install_magpie_handler))
         .route(
             "/_api/reopen_with_companion",
             post(reopen_with_companion_handler),

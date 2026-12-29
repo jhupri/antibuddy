@@ -168,6 +168,7 @@ fn roundtrip_bijectivity_across_all_providers_and_efforts() {
         let target = CanonicalModelRef {
             provider,
             upstream_model: upstream.to_string(),
+            account_id: None,
         };
         for effort in efforts {
             let encoded = encode_routing_slug(&target, effort);
@@ -253,11 +254,53 @@ fn roundtrip_bijectivity_across_all_providers_and_efforts() {
         let target = CanonicalModelRef {
             provider,
             upstream_model: upstream.to_string(),
+            account_id: None,
         };
         assert_eq!(encode_routing_slug(&target, effort), expected_slug);
         let parsed = parse_routing_slug(expected_slug).expect("golden slug should parse");
         assert_eq!(parsed, RoutedModel { target, effort });
     }
+}
+
+#[test]
+fn account_id_is_part_of_canonical_route_identity_and_legacy_slugs_remain_unscoped() {
+    let target = CanonicalModelRef {
+        provider: ProviderId::Custom,
+        upstream_model: "openai/gpt-6.2-sol".to_string(),
+        account_id: Some("work".to_string()),
+    };
+    let encoded = encode_routing_slug(&target, Some(RoutingEffort::High));
+    assert_eq!(encoded, "custom--openai~sgpt-6.2-sol~awork~ehigh");
+    let other_account = CanonicalModelRef {
+        account_id: Some("personal".to_string()),
+        ..target.clone()
+    };
+    assert_ne!(
+        encode_routing_slug(&target, None),
+        encode_routing_slug(&other_account, None),
+        "same provider and model under different accounts need distinct routes"
+    );
+    assert!(matches!(
+        try_encode_routing_slug(
+            &CanonicalModelRef {
+                account_id: Some("bad/id?".to_string()),
+                ..target.clone()
+            },
+            None
+        ),
+        Err(RoutingSlugError::InvalidChar)
+    ));
+    assert_eq!(
+        parse_routing_slug(&encoded).expect("scoped route should parse"),
+        RoutedModel {
+            target,
+            effort: Some(RoutingEffort::High)
+        }
+    );
+
+    let legacy =
+        parse_routing_slug("gemini--gemini-helium~ehigh").expect("legacy route should parse");
+    assert_eq!(legacy.target.account_id, None);
 }
 
 #[test]
@@ -270,6 +313,7 @@ fn shared_domain_parity_and_max_slug_len_boundary() {
         let with_slash = CanonicalModelRef {
             provider,
             upstream_model: "org/model".to_string(),
+            account_id: None,
         };
         assert!(matches!(
             try_encode_routing_slug(&with_slash, None),
@@ -286,6 +330,7 @@ fn shared_domain_parity_and_max_slug_len_boundary() {
         let target = CanonicalModelRef {
             provider: ProviderId::OpenRouter,
             upstream_model: bad_or.to_string(),
+            account_id: None,
         };
         assert!(try_encode_routing_slug(&target, None).is_err());
         let escaped = format!("or--{}", bad_or.replace('/', "~s").replace(':', "~c"));
@@ -297,6 +342,7 @@ fn shared_domain_parity_and_max_slug_len_boundary() {
         let target = CanonicalModelRef {
             provider: ProviderId::OpenCodeGo,
             upstream_model: bad_ocgo.to_string(),
+            account_id: None,
         };
         assert!(try_encode_routing_slug(&target, None).is_err());
         let wire = format!("ocgo--{bad_ocgo}");
@@ -319,6 +365,7 @@ fn shared_domain_parity_and_max_slug_len_boundary() {
         let target = CanonicalModelRef {
             provider: ProviderId::Gemini,
             upstream_model: bad_upstream.to_string(),
+            account_id: None,
         };
         assert!(
             try_encode_routing_slug(&target, None).is_err(),
@@ -331,6 +378,7 @@ fn shared_domain_parity_and_max_slug_len_boundary() {
     let target_256 = CanonicalModelRef {
         provider: ProviderId::Gemini,
         upstream_model: ok_128,
+        account_id: None,
     };
     let slug_256 = try_encode_routing_slug(&target_256, None).expect("256-byte slug must succeed");
     assert_eq!(slug_256.len(), MAX_ROUTING_SLUG_LEN);
@@ -347,6 +395,7 @@ fn shared_domain_parity_and_max_slug_len_boundary() {
     let target_257 = CanonicalModelRef {
         provider: ProviderId::Gemini,
         upstream_model: over_128,
+        account_id: None,
     };
     assert_eq!(
         try_encode_routing_slug(&target_257, None),
@@ -368,6 +417,7 @@ fn shared_domain_parity_and_max_slug_len_boundary() {
     let target_129 = CanonicalModelRef {
         provider: ProviderId::Gemini,
         upstream_model: "a".repeat(129),
+        account_id: None,
     };
     assert!(matches!(
         try_encode_routing_slug(&target_129, None),
@@ -505,6 +555,7 @@ fn parse_routing_slug_fail_closed_and_cross_provider_acceptance() {
                 target: CanonicalModelRef {
                     provider,
                     upstream_model: upstream.to_string(),
+                    account_id: None,
                 },
                 effort,
             }
@@ -558,6 +609,7 @@ fn parse_legacy_slug_compatibility_and_error_trait() {
             target: CanonicalModelRef {
                 provider,
                 upstream_model: upstream.to_string(),
+                account_id: None,
             },
             effort,
         };
@@ -587,6 +639,7 @@ fn max_slug_len_boundary_with_effort_and_multi_char_escapes() {
     let at_256 = CanonicalModelRef {
         provider: ProviderId::Gemini,
         upstream_model: "~".repeat(121),
+        account_id: None,
     };
     let encoded_256 = try_encode_routing_slug(&at_256, Some(RoutingEffort::High))
         .expect("256-byte slug with escapes and effort must succeed");
@@ -603,6 +656,7 @@ fn max_slug_len_boundary_with_effort_and_multi_char_escapes() {
     let over_257 = CanonicalModelRef {
         provider: ProviderId::Gemini,
         upstream_model: format!("{}a", "~".repeat(121)),
+        account_id: None,
     };
     assert_eq!(
         try_encode_routing_slug(&over_257, Some(RoutingEffort::High)),
@@ -650,6 +704,7 @@ fn challenger_edge_cases_openrouter_parity_prefixes_and_domain_agreement() {
         let target = CanonicalModelRef {
             provider: ProviderId::OpenRouter,
             upstream_model: id.to_string(),
+            account_id: None,
         };
         let canonical_slug =
             try_encode_routing_slug(&target, or_effort.map(Into::into)).expect("valid OR");
@@ -672,6 +727,7 @@ fn challenger_edge_cases_openrouter_parity_prefixes_and_domain_agreement() {
     let tilde_or = CanonicalModelRef {
         provider: ProviderId::OpenRouter,
         upstream_model: "vendor/model~1".to_string(),
+        account_id: None,
     };
     assert!(matches!(
         try_encode_routing_slug(&tilde_or, None),
@@ -773,6 +829,7 @@ fn challenger_edge_cases_openrouter_parity_prefixes_and_domain_agreement() {
         let target = CanonicalModelRef {
             provider: ProviderId::Gemini,
             upstream_model: dash_upstream.to_string(),
+            account_id: None,
         };
         let encoded = try_encode_routing_slug(&target, None).expect("gemini dash slug");
         assert_eq!(
@@ -791,6 +848,7 @@ fn challenger_edge_cases_openrouter_parity_prefixes_and_domain_agreement() {
         let bad_target = CanonicalModelRef {
             provider: bad_provider,
             upstream_model: "-".to_string(),
+            account_id: None,
         };
         assert!(matches!(
             try_encode_routing_slug(&bad_target, None),
@@ -808,6 +866,7 @@ fn challenger_edge_cases_openrouter_parity_prefixes_and_domain_agreement() {
             target: CanonicalModelRef {
                 provider: ProviderId::OpenCodeGo,
                 upstream_model: "foo-max".to_string(),
+                account_id: None,
             },
             effort: None,
         })
@@ -818,6 +877,7 @@ fn challenger_edge_cases_openrouter_parity_prefixes_and_domain_agreement() {
             target: CanonicalModelRef {
                 provider: ProviderId::OpenCodeGo,
                 upstream_model: "foo-max".to_string(),
+                account_id: None,
             },
             effort: None,
         })
@@ -848,6 +908,7 @@ fn challenger_edge_cases_openrouter_parity_prefixes_and_domain_agreement() {
             target: CanonicalModelRef {
                 provider: ProviderId::OpenCodeGo,
                 upstream_model: expected_upstream.to_string(),
+                account_id: None,
             },
             effort: expected_effort,
         };
@@ -866,6 +927,7 @@ fn challenger_edge_cases_openrouter_parity_prefixes_and_domain_agreement() {
         let target = CanonicalModelRef {
             provider: ProviderId::Gemini,
             upstream_model: upstream.to_string(),
+            account_id: None,
         };
         let encoded_res = try_encode_routing_slug(&target, None);
         let parsed_res = parse_routing_slug(&encode_routing_slug(&target, None));
@@ -889,6 +951,7 @@ fn challenger_edge_cases_openrouter_parity_prefixes_and_domain_agreement() {
             target: CanonicalModelRef {
                 provider: ProviderId::OpenRouter,
                 upstream_model: "deepseek-v4.1-flash".to_string(),
+                account_id: None,
             },
             effort: Some(RoutingEffort::Medium),
         })
@@ -899,6 +962,7 @@ fn challenger_edge_cases_openrouter_parity_prefixes_and_domain_agreement() {
             target: CanonicalModelRef {
                 provider: ProviderId::OpenRouter,
                 upstream_model: "deepseek/deepseek-v4.1-flash-1214".to_string(),
+                account_id: None,
             },
             effort: Some(RoutingEffort::High),
         })
@@ -909,6 +973,7 @@ fn challenger_edge_cases_openrouter_parity_prefixes_and_domain_agreement() {
             target: CanonicalModelRef {
                 provider: ProviderId::Ollama,
                 upstream_model: "deepseek-v4.1-flash".to_string(),
+                account_id: None,
             },
             effort: Some(RoutingEffort::High),
         })
@@ -935,6 +1000,7 @@ fn custom_provider_routing_slug_roundtrip_and_validation() {
     let target = CanonicalModelRef {
         provider: ProviderId::Custom,
         upstream_model: "my-vllm/meta-llama/Llama-3.3-70B:free".to_string(),
+        account_id: None,
     };
     let slug = encode_routing_slug(&target, None);
     assert_eq!(slug, "custom--my-vllm~smeta-llama~sLlama-3.3-70B~cfree");
@@ -954,4 +1020,29 @@ fn custom_provider_routing_slug_roundtrip_and_validation() {
         parse_routing_slug("custom--Bad_Id~smodel"),
         Err(RoutingSlugError::InvalidUpstreamModel(_))
     ));
+}
+
+#[test]
+fn magpie_and_tokens_bd_have_distinct_routing_provider_ids() {
+    for (provider, wire, db) in [
+        (ProviderId::Magpie, "magpie", "magpie"),
+        (ProviderId::TokensBd, "tokensbd", "tokens-bd"),
+    ] {
+        assert_eq!(provider.wire_prefix(), wire);
+        assert_eq!(ProviderId::from_wire_prefix(wire), Some(provider));
+        assert_eq!(provider.db_provider(), db);
+        assert_eq!(ProviderId::from_db_provider(db), Some(provider));
+
+        let target = CanonicalModelRef {
+            provider,
+            upstream_model: "shared-model".to_string(),
+            account_id: Some("same-id".to_string()),
+        };
+        assert_eq!(
+            parse_routing_slug(&encode_routing_slug(&target, None))
+                .unwrap()
+                .target,
+            target
+        );
+    }
 }

@@ -213,8 +213,8 @@ async fn openrouter_save_settings_dark_when_unconfigured_validates_keys_and_paus
     assert!(!raw_cfg.contains(secret));
     assert_eq!(
         auth_store
-            .load_openrouter()
-            .expect("load auth")
+            .load_openrouter_account("openrouter")
+            .expect("load migrated account auth")
             .expect("saved creds")
             .api_key
             .expose(),
@@ -485,6 +485,7 @@ async fn openrouter_test_connection_and_get_models_and_key_lifecycle() {
         *key_mode.lock().unwrap() = "ok_updated";
         let forced_key = server
             .get_openrouter_key(GetOpenRouterKeyArgs {
+                account_id: None,
                 force_refresh: Some(true),
             })
             .await
@@ -511,6 +512,7 @@ async fn openrouter_test_connection_and_get_models_and_key_lifecycle() {
         *key_mode.lock().unwrap() = "429";
         let rate_limited = server
             .get_openrouter_key(GetOpenRouterKeyArgs {
+                account_id: None,
                 force_refresh: Some(true),
             })
             .await
@@ -531,6 +533,7 @@ async fn openrouter_test_connection_and_get_models_and_key_lifecycle() {
 
         let blocked_force = server
             .get_openrouter_key(GetOpenRouterKeyArgs {
+                account_id: None,
                 force_refresh: Some(true),
             })
             .await
@@ -625,6 +628,7 @@ async fn openrouter_key_persisted_rate_limit_blocks_force_refresh_after_restart_
     let fresh_server = isolated_ui_server(&tmp, cfg_path);
     let result = fresh_server
         .get_openrouter_key(GetOpenRouterKeyArgs {
+            account_id: None,
             force_refresh: Some(true),
         })
         .await

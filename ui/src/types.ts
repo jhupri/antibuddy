@@ -1,4 +1,4 @@
-export type HostPlatform = "macos" | "linux" | "windows";
+﻿export type HostPlatform = "macos" | "linux" | "windows";
 export type ActiveTab = "monitor" | "usage" | "settings";
 export type UsageRange = "1d" | "7d" | "30d";
 export type UsageUnit = "usd" | "tok";
@@ -92,6 +92,12 @@ export interface RedactedOpenRouterConfig {
   zdr_only: boolean;
 }
 
+export interface RedactedTokensBdConfig {
+  base_url: string;
+  api_key_configured: boolean;
+  api_key_hint: string | null;
+}
+
 export interface RedactedOpenCodeGoConfig {
   base_url: string;
   enabled_models: string[];
@@ -142,6 +148,20 @@ export interface RedactedCustomProviderConfig {
   timeout_secs: number;
 }
 
+export interface RedactedProviderAccountConfig {
+  id: string;
+  name: string;
+  base_url: string;
+  timeout_secs: number;
+  api_key_configured: boolean;
+  api_key_hint: string | null;
+  enabled_models: string[];
+}
+
+export interface RedactedOpenRouterAccountConfig extends RedactedProviderAccountConfig {
+  zdr_only: boolean;
+}
+
 export interface RedactedConfig {
   schema_version: number;
   proxy: ProxyConfig;
@@ -151,8 +171,12 @@ export interface RedactedConfig {
     ollama: RedactedOllamaConfig;
     ollama_local?: RedactedOllamaLocalConfig;
     openrouter: RedactedOpenRouterConfig;
+    tokens_bd?: RedactedTokensBdConfig;
     opencode_go?: RedactedOpenCodeGoConfig;
     custom?: RedactedCustomProviderConfig[];
+    openrouter_accounts?: RedactedOpenRouterAccountConfig[];
+    magpie_accounts?: RedactedProviderAccountConfig[];
+    tokens_bd_accounts?: RedactedProviderAccountConfig[];
   };
   launcher_auto_start: boolean | null;
   check_for_updates?: boolean | null;
@@ -518,7 +542,43 @@ export type TestConnectionProvider =
   | "ollama"
   | "ollama_local"
   | "openrouter"
-  | "custom";
+  | "custom"
+  | "magpie"
+  | "tokens_bd";
+
+export interface TestConnectionArgs {
+  provider?: TestConnectionProvider;
+  account_id?: string;
+  custom_id?: string;
+  base_url?: string;
+  api_key?: string;
+}
+
+export interface ModelInferenceTestArgs {
+  provider: "custom" | "magpie" | "openrouter" | "tokens_bd";
+  account_id: string;
+  model: string;
+}
+
+export interface ModelTestResult {
+  ok: boolean;
+  latency_ms: number | null;
+  message: string;
+  error?: string;
+}
+
+export type InstallMagpieState = "installed" | "unavailable" | "failed" | "timed_out";
+
+export interface InstallMagpieResult {
+  state: InstallMagpieState;
+  ok: boolean;
+  installed: boolean;
+  available: boolean;
+  winget_available: boolean;
+  message: string;
+  fallback_url: string;
+  download_url: string;
+}
 
 export interface CustomProviderPatch {
   id: string;
@@ -549,6 +609,19 @@ export interface OllamaLocalSettingsPatch {
   num_ctx?: number | null;
 }
 
+export interface ProviderAccountSettingsPatch {
+  id: string;
+  name: string;
+  base_url: string;
+  api_key?: ApiKeyPatch;
+  enabled_models: string[];
+  timeout_secs: number;
+}
+
+export interface OpenRouterAccountPatch extends ProviderAccountSettingsPatch {
+  zdr_only: boolean;
+}
+
 export interface OpenRouterSettingsPatch {
   api_key?: ApiKeyPatch;
   base_url?: string;
@@ -567,6 +640,9 @@ export interface SaveSettingsArgs {
     ollama?: OllamaSettingsPatch;
     ollama_local?: OllamaLocalSettingsPatch;
     openrouter?: OpenRouterSettingsPatch;
+    openrouter_accounts?: OpenRouterAccountPatch[];
+    magpie_accounts?: ProviderAccountSettingsPatch[];
+    tokens_bd_accounts?: ProviderAccountSettingsPatch[];
     custom?: CustomProviderPatch[];
   };
   account_plan?: AccountPlanChoice;
@@ -612,6 +688,11 @@ export interface ProviderDescriptor {
   keyPortalUrl: string;
   keyPortalDisplay: string;
   models: ReadonlyArray<CuratedModelInfo>;
+}
+
+export interface AccountConnectionResult {
+  ok: boolean;
+  message: string;
 }
 
 export interface AppState {
@@ -682,6 +763,13 @@ export interface AppState {
   openrouterZdrFetched?: boolean;
   openrouterZdrError?: string | null;
   openrouterZdrSaving?: boolean;
+  tokensBdKeyEditOpen?: boolean;
+  tokensBdApiKeyDraft?: string;
+  tokensBdSaving?: boolean;
+  tokensBdTesting?: boolean;
+  tokensBdClearing?: boolean;
+  tokensBdKeyFeedback?: InlineFeedback | null;
+  tokensBdModelFeedback?: InlineFeedback | null;
 
   opencodeGoBusy?: boolean;
   openCodeGoConfigured?: boolean;
@@ -699,6 +787,14 @@ export interface AppState {
   ollamaLocalCatalogError?: string | null;
   ollamaLocalFeedback?: InlineFeedback | null;
   ollamaLocalModelFeedback?: InlineFeedback | null;
+
+  collapsedAccounts?: Record<string, boolean>;
+  accountConnectionResults?: Record<string, AccountConnectionResult>;
+  modelTestResults?: Record<string, ModelTestResult>;
+  magpieInstalling?: boolean;
+  magpieInstallResult?: InstallMagpieResult | null;
+  accountSaving?: boolean;
+  customSaving?: boolean;
 
   usageRange: UsageRange;
   usageUnit: UsageUnit;

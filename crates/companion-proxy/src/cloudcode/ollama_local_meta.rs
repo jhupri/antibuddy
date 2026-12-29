@@ -35,6 +35,7 @@ pub(super) fn ollama_local_base_id(model_id: &str) -> String {
         &CanonicalModelRef {
             provider: ProviderId::OllamaLocal,
             upstream_model: model_id.to_string(),
+            account_id: None,
         },
         None,
     );
@@ -87,6 +88,7 @@ pub(super) fn build_injected_ollama_local_details(
         &CanonicalModelRef {
             provider: ProviderId::OllamaLocal,
             upstream_model: model_id.to_string(),
+            account_id: None,
         },
         effort,
     );

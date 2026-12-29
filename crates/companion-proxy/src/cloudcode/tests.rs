@@ -6994,18 +6994,65 @@ fn custom_providers_and_custom_ollama_cloud_models_inject_into_disjoint_slots() 
         "llama3.3:70b",
         &[],
         &HashMap::new(),
+        &[companion_core::config::OpenRouterAccountConfig {
+            id: "or-work".into(),
+            name: "Work OpenRouter".into(),
+            enabled_models: vec!["anthropic/claude-3.7-sonnet".into()],
+            ..Default::default()
+        }],
         &[],
         &[],
         &HashMap::new(),
         None,
         &custom_providers,
+        &[companion_core::config::ProviderAccountConfig {
+            id: "mag-local".into(),
+            name: "Magpie Local".into(),
+            base_url: "http://127.0.0.1:3425/v1".into(),
+            enabled_models: vec!["shared-model".into()],
+            timeout_secs: 120,
+        }],
+        &[companion_core::config::ProviderAccountConfig {
+            id: "tokens-work".into(),
+            name: "Tokens Work".into(),
+            base_url: "https://api.tokens.bd/v1".into(),
+            enabled_models: vec!["shared-model".into()],
+            timeout_secs: 120,
+        }],
     )
     .expect("merge custom + custom ollama");
     let parsed: Value = serde_json::from_slice(&merged).unwrap();
+    let account_entry = parsed["models"]
+        .as_object()
+        .expect("picker models")
+        .iter()
+        .find(|(_, details)| {
+            details["displayName"]
+                .as_str()
+                .is_some_and(|name| name.contains("Work OpenRouter"))
+        })
+        .expect("named OpenRouter account model is injected");
+    assert!(account_entry.0.contains("~aor-work"));
+    assert!(
+        account_entry.1["modelUrl"]
+            .as_str()
+            .expect("model URL")
+            .contains("~aor-work")
+    );
 
-    // Custom provider model injected with custom--<id>~s<model> and M1200..=M1299 enum.
-    let custom_key = "companion/custom--my-vllm~smeta-llama~sLlama-3.3-70B~cfree";
+    // The provider account is encoded separately so equal upstream model IDs stay distinct.
+    let custom_key = "companion/custom--my-vllm~smeta-llama~sLlama-3.3-70B~cfree~amy-vllm";
     let custom_details = &parsed["models"][custom_key];
+    let custom_model_count = parsed["agentModelSorts"][0]["groups"][0]["modelIds"]
+        .as_array()
+        .expect("picker model IDs")
+        .iter()
+        .filter(|id| id.as_str() == Some(custom_key))
+        .count();
+    assert_eq!(
+        custom_model_count, 1,
+        "one configured model must inject one picker entry"
+    );
     assert!(
         custom_details["model"]
             .as_str()
@@ -7018,10 +7065,161 @@ fn custom_providers_and_custom_ollama_cloud_models_inject_into_disjoint_slots() 
         "meta-llama/Llama-3.3-70B:free (Local vLLM)"
     );
 
+    assert!(
+        parsed["models"]["companion/magpie--shared-model~amag-local"]["model"]
+            .as_str()
+            .is_some()
+    );
+    assert!(
+        parsed["models"]["companion/tokensbd--shared-model~atokens-work"]["model"]
+            .as_str()
+            .is_some()
+    );
+
     // Custom Ollama Cloud model (not in curated list) injected into Ollama slot.
     let ollama_details = &parsed["models"]["companion/llama3.3:70b"];
     assert!(
         ollama_details["model"].as_str().is_some(),
         "expected custom Ollama Cloud model to be injected"
     );
+}
+
+#[test]
+fn magpie_and_tokens_bd_preserve_true_provider_urls_and_dedupe_accounts() {
+    let upstream = br#"{
+        "models": {
+            "gemini-2.5-pro": { "model": "MODEL_PLACEHOLDER_M37", "displayName": "Gemini 2.5 Pro" }
+        },
+        "agentModelSorts": [{
+            "displayName": "Recommended",
+            "groups": [{
+                "displayName": "Models",
+                "modelIds": [
+                    "gemini-2.5-pro",
+                    "companion/magpie--openai~sgpt-4o~amag-a"
+                ]
+            }]
+        }]
+    }"#;
+
+    let openrouter_accounts = vec![
+        companion_core::config::OpenRouterAccountConfig {
+            id: "or-a".to_string(),
+            name: "OR A".to_string(),
+            base_url: companion_core::DEFAULT_OPENROUTER_BASE_URL.to_string(),
+            enabled_models: vec!["openai/gpt-4o".to_string(), "openai/gpt-4o".to_string()],
+            timeout_secs: 60,
+            zdr_only: false,
+        },
+        companion_core::config::OpenRouterAccountConfig {
+            id: "or-b".to_string(),
+            name: "OR B".to_string(),
+            base_url: companion_core::DEFAULT_OPENROUTER_BASE_URL.to_string(),
+            enabled_models: vec!["openai/gpt-4o".to_string()],
+            timeout_secs: 60,
+            zdr_only: false,
+        },
+    ];
+    let magpie_accounts = vec![
+        companion_core::config::ProviderAccountConfig {
+            id: "mag-a".to_string(),
+            name: "Magpie A".to_string(),
+            base_url: companion_core::config::DEFAULT_MAGPIE_BASE_URL.to_string(),
+            enabled_models: vec!["openai/gpt-4o".to_string(), "openai/gpt-4o".to_string()],
+            timeout_secs: 60,
+        },
+        companion_core::config::ProviderAccountConfig {
+            id: "mag-b".to_string(),
+            name: "Magpie B".to_string(),
+            base_url: companion_core::config::DEFAULT_MAGPIE_BASE_URL.to_string(),
+            enabled_models: vec!["openai/gpt-4o".to_string()],
+            timeout_secs: 60,
+        },
+    ];
+    let tokens_bd_accounts = vec![companion_core::config::ProviderAccountConfig {
+        id: "tokens-work".to_string(),
+        name: "Tokens Work".to_string(),
+        base_url: companion_core::config::DEFAULT_TOKENS_BD_BASE_URL.to_string(),
+        enabled_models: vec!["claude-sonnet".to_string()],
+        timeout_secs: 60,
+    }];
+    let custom_providers = vec![companion_core::CustomProviderConfig {
+        id: "vllm".to_string(),
+        name: "vLLM".to_string(),
+        dialect: companion_core::CustomProviderDialect::OpenAi,
+        base_url: "http://127.0.0.1:8000/v1".to_string(),
+        enabled_models: vec!["qwen3:32b".to_string(), "qwen3:32b".to_string()],
+        timeout_secs: 60,
+    }];
+
+    let merged = super::catalog::merge_available_models_with_custom(
+        upstream,
+        &[],
+        "",
+        &[],
+        "",
+        &[],
+        "",
+        &[],
+        &std::collections::HashMap::new(),
+        &openrouter_accounts,
+        &[],
+        &[],
+        &std::collections::HashMap::new(),
+        None,
+        &custom_providers,
+        &magpie_accounts,
+        &tokens_bd_accounts,
+    )
+    .expect("merge multi-account providers");
+    let parsed: Value = serde_json::from_slice(&merged).expect("json");
+    let models = parsed["models"].as_object().expect("models");
+    let sort_ids = parsed["agentModelSorts"][0]["groups"][0]["modelIds"]
+        .as_array()
+        .expect("modelIds");
+
+    let mag_a_id = "companion/magpie--openai~sgpt-4o~amag-a";
+    let mag_b_id = "companion/magpie--openai~sgpt-4o~amag-b";
+    let tokens_id = "companion/tokensbd--claude-sonnet~atokens-work";
+    let or_a_id = "companion/or--openai~sgpt-4o~aor-a";
+    let or_b_id = "companion/or--openai~sgpt-4o~aor-b";
+    let custom_id = "companion/custom--vllm~sqwen3~c32b~avllm";
+
+    assert_eq!(
+        models[mag_a_id]["modelUrl"],
+        super::catalog::canonical_model_url(
+            companion_core::ProviderId::Magpie,
+            "openai/gpt-4o",
+            Some("mag-a"),
+            None,
+        )
+    );
+    assert_eq!(
+        models[tokens_id]["modelUrl"],
+        super::catalog::canonical_model_url(
+            companion_core::ProviderId::TokensBd,
+            "claude-sonnet",
+            Some("tokens-work"),
+            None,
+        )
+    );
+    assert_eq!(
+        models[custom_id]["modelUrl"],
+        super::catalog::canonical_model_url(
+            companion_core::ProviderId::Custom,
+            "vllm/qwen3:32b",
+            Some("vllm"),
+            None,
+        )
+    );
+
+    // Equal upstream models across different accounts get distinct placeholder enum slots.
+    assert_ne!(models[mag_a_id]["model"], models[mag_b_id]["model"]);
+    assert_ne!(models[or_a_id]["model"], models[or_b_id]["model"]);
+
+    // Deduplicated across per-account enabled_models AND pre-existing groups[0].modelIds.
+    for key in [mag_a_id, mag_b_id, tokens_id, or_a_id, or_b_id, custom_id] {
+        let count = sort_ids.iter().filter(|v| v.as_str() == Some(key)).count();
+        assert_eq!(count, 1, "expected exactly 1 entry for {key}, got {count}");
+    }
 }

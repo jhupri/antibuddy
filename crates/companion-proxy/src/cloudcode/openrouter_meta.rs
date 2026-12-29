@@ -40,6 +40,8 @@ pub(super) fn build_injected_openrouter_variant_details(
     enum_name: &str,
     variant: Option<&ThinkingVariant>,
     openrouter_metadata: &HashMap<String, OpenRouterModelPriceRecord>,
+    account_id: Option<&str>,
+    account_name: Option<&str>,
 ) -> Value {
     let (max_tokens, max_output_tokens, compaction_window, supports_images, supports_thinking) =
         if let Some(curated) = find_curated_openrouter_model(canonical_id) {
@@ -100,12 +102,25 @@ pub(super) fn build_injected_openrouter_variant_details(
         };
 
     let display_base = openrouter_display_name(canonical_id);
-    let display_name = match variant {
-        Some(v) => format!("{display_base} ({})", v.label_effort),
-        None => display_base,
+    let display_name = match (variant, account_name) {
+        (Some(v), Some(name)) => format!("{display_base} ({}) ({name})", v.label_effort),
+        (Some(v), None) => format!("{display_base} ({})", v.label_effort),
+        (None, Some(name)) => format!("{display_base} ({name})"),
+        (None, None) => display_base,
     };
     let effort = variant.and_then(|v| openrouter_effort_for_suffix(v.suffix));
-    let url_slug = openrouter_to_proxy_slug(canonical_id, effort);
+    let url_slug = if let Some(account_id) = account_id {
+        companion_core::encode_routing_slug(
+            &companion_core::CanonicalModelRef {
+                provider: companion_core::ProviderId::OpenRouter,
+                upstream_model: canonical_id.to_string(),
+                account_id: Some(account_id.to_string()),
+            },
+            effort.map(Into::into),
+        )
+    } else {
+        openrouter_to_proxy_slug(canonical_id, effort)
+    };
 
     let mut details_map = Map::new();
     details_map.insert("model".to_string(), json!(enum_name));

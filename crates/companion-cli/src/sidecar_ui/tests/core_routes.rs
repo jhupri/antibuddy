@@ -2,6 +2,160 @@ use super::*;
 use std::time::Duration;
 
 #[tokio::test]
+async fn custom_provider_models_route_enforces_sidecar_guards() {
+    let tmp = TempDir::new().expect("tmp");
+    let ui = isolated_ui_server(&tmp);
+    let router = build_sidecar_ui_router(ui, Some("secret-token-123".to_string()));
+    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+    let addr = listener.local_addr().expect("addr");
+    let server = tokio::spawn(async move {
+        let _ = axum::serve(listener, router).await;
+    });
+    let client = reqwest::Client::builder()
+        .no_proxy()
+        .build()
+        .expect("client");
+    let url = format!("http://{addr}/_api/get_custom_provider_models");
+
+    let unauth = client
+        .post(&url)
+        .header(header::CONTENT_TYPE, "application/json")
+        .body("{}")
+        .send()
+        .await
+        .expect("unauth");
+    assert_eq!(unauth.status(), StatusCode::UNAUTHORIZED);
+
+    let wrong_ct = client
+        .post(&url)
+        .header(SIDECAR_TOKEN_HEADER, "secret-token-123")
+        .header(header::CONTENT_TYPE, "text/plain")
+        .body("{}")
+        .send()
+        .await
+        .expect("wrong content type");
+    assert_eq!(wrong_ct.status(), StatusCode::UNSUPPORTED_MEDIA_TYPE);
+
+    server.abort();
+}
+
+#[tokio::test]
+async fn magpie_install_route_requires_sidecar_auth_and_empty_args() {
+    let tmp = TempDir::new().expect("tmp");
+    let ui = isolated_ui_server(&tmp);
+    let router = build_sidecar_ui_router(ui, Some("secret-token-123".to_string()));
+    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+    let addr = listener.local_addr().expect("addr");
+    let server = tokio::spawn(async move {
+        let _ = axum::serve(listener, router).await;
+    });
+    let client = reqwest::Client::builder()
+        .no_proxy()
+        .build()
+        .expect("client");
+    let url = format!("http://{addr}/_api/install_magpie");
+
+    let unauth = client
+        .post(&url)
+        .header(header::CONTENT_TYPE, "application/json")
+        .body("{}")
+        .send()
+        .await
+        .expect("unauth request");
+    assert_eq!(unauth.status(), StatusCode::UNAUTHORIZED);
+
+    let invalid = client
+        .post(&url)
+        .header(SIDECAR_TOKEN_HEADER, "secret-token-123")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(r#"{"package":"other"}"#)
+        .send()
+        .await
+        .expect("invalid request");
+    assert_eq!(invalid.status(), StatusCode::BAD_REQUEST);
+
+    let wrong_ct = client
+        .post(&url)
+        .header(SIDECAR_TOKEN_HEADER, "secret-token-123")
+        .header(header::CONTENT_TYPE, "text/plain")
+        .body("{}")
+        .send()
+        .await
+        .expect("wrong content type");
+    assert_eq!(wrong_ct.status(), StatusCode::UNSUPPORTED_MEDIA_TYPE);
+
+    server.abort();
+}
+
+#[test]
+fn save_settings_affects_catalog_triggers_for_provider_accounts_and_custom() {
+    for payload in [
+        serde_json::json!({"providers": {"openrouter_accounts": []}}),
+        serde_json::json!({"providers": {"magpie_accounts": []}}),
+        serde_json::json!({"providers": {"tokens_bd_accounts": []}}),
+        serde_json::json!({"providers": {"custom": []}}),
+    ] {
+        let args: SaveSettingsArgs = serde_json::from_value(payload).expect("parse args");
+        assert!(save_settings_affects_catalog(&args));
+    }
+
+    let non_catalog: SaveSettingsArgs =
+        serde_json::from_value(serde_json::json!({"proxy": {"port": 24142}}))
+            .expect("parse non-catalog args");
+    assert!(!save_settings_affects_catalog(&non_catalog));
+}
+
+#[tokio::test]
+async fn custom_provider_models_route_returns_synthetic_models() {
+    let upstream_router = Router::new().route(
+        "/v1/models",
+        get(|| async { axum::Json(serde_json::json!({"data":[{"id":"synthetic-model"}]})) }),
+    );
+    let upstream = TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("upstream bind");
+    let upstream_addr = upstream.local_addr().expect("upstream addr");
+    let upstream_task = tokio::spawn(async move {
+        let _ = axum::serve(upstream, upstream_router).await;
+    });
+    let tmp = TempDir::new().expect("tmp");
+    let ui = isolated_ui_server(&tmp);
+    let router = build_sidecar_ui_router(ui, Some("secret-token-123".to_string()));
+    let listener = TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("sidecar bind");
+    let addr = listener.local_addr().expect("sidecar addr");
+    let server = tokio::spawn(async move {
+        let _ = axum::serve(listener, router).await;
+    });
+    let client = reqwest::Client::builder()
+        .no_proxy()
+        .timeout(Duration::from_secs(15))
+        .build()
+        .expect("client");
+    let response = client
+        .post(format!("http://{addr}/_api/get_custom_provider_models"))
+        .header(SIDECAR_TOKEN_HEADER, "secret-token-123")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(format!(
+            r#"{{"dialect":"openai","base_url":"http://{upstream_addr}","api_key":null}}"#
+        ))
+        .send()
+        .await
+        .expect("discover request");
+
+    let status = response.status();
+    let body = response.text().await.expect("response body");
+    assert_eq!(status, StatusCode::OK, "model discovery response: {body}");
+    let json: serde_json::Value = serde_json::from_str(&body).expect("response json");
+    assert_eq!(json["models"], serde_json::json!(["synthetic-model"]));
+
+    server.abort();
+    upstream_task.abort();
+    let _ = upstream_task.await;
+}
+
+#[tokio::test]
 async fn sidecar_ui_serves_html_and_enforces_token_on_api() {
     let tmp = TempDir::new().expect("tmp");
     let ui = isolated_ui_server(&tmp);
@@ -1827,7 +1981,11 @@ async fn sidecar_ui_openrouter_routes_enforce_s2_guards_and_serve_catalog_and_ke
         .expect("get_openrouter_key");
     assert_eq!(key_resp.status(), StatusCode::OK);
     let key_json: serde_json::Value = key_resp.json().await.expect("key json");
-    assert_eq!(key_json["configured"].as_bool(), Some(true));
+    assert_eq!(
+        key_json["configured"].as_bool(),
+        Some(true),
+        "key response: {key_json}"
+    );
     assert_eq!(key_json["stale"].as_bool(), Some(false));
     assert_eq!(key_json["key_status"]["limit_usd"].as_f64(), Some(50.0));
     assert_eq!(

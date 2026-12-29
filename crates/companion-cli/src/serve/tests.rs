@@ -384,3 +384,140 @@ async fn probe_stale_companion_health_retries_only_transient_timeout_or_connect(
     let _ = trigger.await;
     assert!(matches!(outcome, ReplaceStaleHealthProbe::Shutdown));
 }
+
+#[test]
+fn migrate_startup_provider_suite_exposes_legacy_openrouter_auth_with_default_config() {
+    let tmp = tempfile::TempDir::new().expect("tempdir");
+    let config_path = tmp.path().join("config.json");
+    let auth_dir = tmp.path().join("auth");
+    std::fs::create_dir_all(&auth_dir).expect("auth dir");
+    std::fs::write(
+        auth_dir.join(companion_core::OPENROUTER_AUTH_FILENAME),
+        r#"{"schema_version":1,"api_key":"sk-or-v1-legacy-only-1234"}"#,
+    )
+    .expect("legacy OpenRouter auth");
+    let mut config = companion_core::Config::default();
+    config
+        .save_secure(&config_path)
+        .expect("save default config");
+
+    migrate_startup_provider_suite(&config_path, &mut config).expect("migrate startup");
+
+    assert_eq!(config.providers.openrouter_accounts.len(), 1);
+    assert_eq!(config.providers.openrouter_accounts[0].id, "openrouter");
+    let store = FileAuthStore::for_config_path(&config_path).expect("auth store");
+    assert_eq!(
+        store
+            .load_openrouter_account("openrouter")
+            .expect("load account")
+            .expect("migrated key")
+            .api_key
+            .expose(),
+        "sk-or-v1-legacy-only-1234"
+    );
+}
+
+#[test]
+fn migrate_startup_provider_suite_preserves_existing_auth_and_usage_db() {
+    let tmp = tempfile::TempDir::new().expect("tempdir");
+    let config_path = tmp.path().join("config.json");
+    let auth_dir = tmp.path().join("auth");
+    let custom_dir = auth_dir.join(companion_core::CUSTOM_AUTH_DIR_NAME);
+    std::fs::create_dir_all(&custom_dir).expect("custom dir");
+
+    std::fs::write(
+        auth_dir.join(companion_core::OPENROUTER_AUTH_FILENAME),
+        r#"{"schema_version":1,"api_key":"sk-or-v1-legacy-startup-1234"}"#,
+    )
+    .expect("legacy openrouter auth");
+    for retired in [
+        companion_core::GEMINI_AUTH_FILENAME,
+        companion_core::CODEX_AUTH_FILENAME,
+        companion_core::OLLAMA_AUTH_FILENAME,
+        companion_core::OPENCODE_GO_AUTH_FILENAME,
+    ] {
+        std::fs::write(auth_dir.join(retired), "{}").expect("retired auth");
+    }
+    let custom_file = custom_dir.join("vllm.json");
+    std::fs::write(
+        &custom_file,
+        r#"{"schema_version":1,"api_key":"sk-custom-keep"}"#,
+    )
+    .expect("custom auth");
+    let usage_db = auth_dir.join(companion_core::USAGE_DB_FILENAME);
+    std::fs::write(&usage_db, b"sqlite-placeholder").expect("usage db");
+
+    let mut cfg = companion_core::Config::default();
+    cfg.providers.openrouter.enabled_models = vec!["openai/gpt-4o".to_string()];
+    cfg.save_secure(&config_path).expect("save legacy config");
+    let mut cfg = crate::load_config_checked(&config_path).expect("load legacy config");
+
+    crate::precheck_existing_auth_dir(&config_path).expect("precheck legacy auth dir");
+    migrate_startup_provider_suite(&config_path, &mut cfg).expect("first migration");
+    assert_eq!(cfg.providers.openrouter_accounts.len(), 1);
+    assert_eq!(cfg.providers.openrouter_accounts[0].id, "openrouter");
+
+    let reloaded =
+        companion_core::Config::load_or_default(&config_path).expect("reload migrated config");
+    assert_eq!(reloaded.providers.openrouter_accounts.len(), 1);
+
+    let store = FileAuthStore::for_config_path(&config_path).expect("auth store");
+    let migrated_or = store
+        .load_openrouter_account("openrouter")
+        .expect("load migrated openrouter account")
+        .expect("migrated credentials exist");
+    assert_eq!(migrated_or.api_key.expose(), "sk-or-v1-legacy-startup-1234");
+    assert!(
+        !auth_dir
+            .join(companion_core::OPENROUTER_AUTH_FILENAME)
+            .exists()
+    );
+    for retired in [
+        companion_core::GEMINI_AUTH_FILENAME,
+        companion_core::CODEX_AUTH_FILENAME,
+        companion_core::OLLAMA_AUTH_FILENAME,
+        companion_core::OPENCODE_GO_AUTH_FILENAME,
+    ] {
+        assert!(
+            auth_dir.join(retired).exists(),
+            "{retired} must be preserved"
+        );
+    }
+    assert!(
+        custom_file.exists(),
+        "custom credentials must remain intact"
+    );
+    assert!(usage_db.exists(), "usage.db must remain intact");
+
+    // Second run is a no-op and precheck handles the new account directory layout cleanly.
+    let mtime_before = std::fs::metadata(&config_path)
+        .expect("meta before")
+        .modified()
+        .ok();
+    crate::precheck_existing_auth_dir(&config_path).expect("precheck migrated auth dir");
+    migrate_startup_provider_suite(&config_path, &mut cfg).expect("second migration");
+    let mtime_after = std::fs::metadata(&config_path)
+        .expect("meta after")
+        .modified()
+        .ok();
+    assert_eq!(
+        mtime_before, mtime_after,
+        "second startup must not rewrite config"
+    );
+}
+
+#[test]
+fn precheck_existing_auth_dir_rejects_non_regular_account_entries() {
+    let tmp = tempfile::TempDir::new().expect("tempdir");
+    let config_path = tmp.path().join("config.json");
+    let bad_entry = tmp
+        .path()
+        .join("auth")
+        .join("magpie_accounts")
+        .join("nested-dir");
+    std::fs::create_dir_all(&bad_entry).expect("create nested dir");
+
+    let err = crate::precheck_existing_auth_dir(&config_path)
+        .expect_err("non-regular entry inside magpie_accounts must be rejected");
+    assert!(matches!(err, CliError::InvalidAuthPath { .. }));
+}

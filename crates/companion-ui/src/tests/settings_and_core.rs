@@ -1,5 +1,54 @@
 use super::*;
 
+#[test]
+fn supported_models_keep_provider_and_account_routes_and_dedupe_exact_routes() {
+    let mut cfg = Config::default();
+    cfg.providers.openrouter_accounts = vec![
+        companion_core::OpenRouterAccountConfig {
+            id: "or-a".to_string(),
+            name: "Router A".to_string(),
+            enabled_models: vec!["openai/gpt-4o".to_string(), "openai/gpt-4o".to_string()],
+            ..Default::default()
+        },
+        companion_core::OpenRouterAccountConfig {
+            id: "or-b".to_string(),
+            name: "Router B".to_string(),
+            enabled_models: vec!["openai/gpt-4o".to_string()],
+            ..Default::default()
+        },
+    ];
+    cfg.providers.magpie_accounts = vec![companion_core::ProviderAccountConfig {
+        id: "mag-a".to_string(),
+        name: "Magpie A".to_string(),
+        enabled_models: vec!["openai/gpt-4o".to_string(), "openai/gpt-4o".to_string()],
+        ..Default::default()
+    }];
+    cfg.providers.tokens_bd_accounts = vec![companion_core::ProviderAccountConfig {
+        id: "tokens-a".to_string(),
+        name: "Tokens A".to_string(),
+        enabled_models: vec!["openai/gpt-4o".to_string()],
+        ..Default::default()
+    }];
+
+    let models = CompanionUiServer::build_deduplicated_models(&cfg);
+    let route_ids: Vec<&str> = models.iter().map(|model| model.id.as_str()).collect();
+    for expected in [
+        "or--openai~sgpt-4o~aor-a",
+        "or--openai~sgpt-4o~aor-b",
+        "magpie--openai~sgpt-4o~amag-a",
+        "tokensbd--openai~sgpt-4o~atokens-a",
+    ] {
+        assert_eq!(route_ids.iter().filter(|id| **id == expected).count(), 1);
+    }
+    assert_eq!(
+        route_ids
+            .iter()
+            .filter(|id| **id == "openai/gpt-4o")
+            .count(),
+        0
+    );
+}
+
 #[tokio::test]
 async fn get_settings_never_returns_plaintext_api_key() {
     let tmp = TempDir::new().expect("tmp");
@@ -670,6 +719,9 @@ fn golden_wire_fixtures_match_rust_serialization_verbatim() {
                 ollama: RedactedOllamaConfig::default(),
                 ollama_local: companion_core::RedactedOllamaLocalConfig::default(),
                 openrouter: companion_core::RedactedOpenRouterConfig::default(),
+                openrouter_accounts: Vec::new(),
+                magpie_accounts: Vec::new(),
+                tokens_bd_accounts: Vec::new(),
                 custom: Vec::new(),
             },
             launcher_auto_start: Some(true),
@@ -1606,6 +1658,43 @@ async fn save_settings_rolls_back_gemini_auth_when_config_save_fails_on_read_onl
     );
     assert!(!auth_store.gemini_path().exists());
 
+    let account_patch: SaveSettingsArgs = serde_json::from_value(json!({
+        "providers": {
+            "magpie_accounts": [{"id":"magpie-rollback","name":"Magpie","base_url":"https://magpie.example/v1","enabled_models":["m"],"api_key":{"set":"magpie-key-to-rollback-1234"}}],
+            "openrouter_accounts": [{"id":"router-rollback","name":"Router","base_url":"https://openrouter.ai/api/v1","enabled_models":["vendor/model"],"api_key":{"set":"sk-or-v1-rollback-1234"}}],
+            "tokens_bd_accounts": [{"id":"tokens-rollback","name":"Tokens","base_url":"https://tokens.example/v1","enabled_models":["m"],"api_key":{"set":"tokens-key-rollback-1234"}}]
+        }
+    })).expect("parse account rollback patch");
+    assert!(
+        server
+            .save_settings_snapshot(account_patch, None)
+            .await
+            .is_err()
+    );
+    assert!(
+        auth_store
+            .load_magpie_account("magpie-rollback")
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        auth_store
+            .load_openrouter_account("router-rollback")
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        auth_store
+            .load_tokens_bd_account("tokens-rollback")
+            .unwrap()
+            .is_none()
+    );
+    let persisted =
+        Config::load_or_default(&cfg_path).expect("reload config after account rollback");
+    assert!(persisted.providers.magpie_accounts.is_empty());
+    assert!(persisted.providers.openrouter_accounts.is_empty());
+    assert!(persisted.providers.tokens_bd_accounts.is_empty());
+
     // Explicitly restore 0700 before TempDir drops (RestoreDirMode also handles panics).
     drop(_restore_guard);
 }
@@ -2260,6 +2349,13 @@ async fn save_settings_migrates_existing_legacy_deepseek_config_on_key_only_save
     }"#;
     write_raw_secure(&cfg_path, legacy_json);
 
+    let auth_store = FileAuthStore::for_config_path(&cfg_path).expect("auth store");
+    let legacy_openrouter =
+        companion_core::auth::OpenRouterCredentials::parse("sk-or-v1-migrate-legacy-1234").unwrap();
+    auth_store
+        .save_openrouter(&legacy_openrouter)
+        .expect("seed legacy OpenRouter auth");
+
     let server = isolated_ui_server(&tmp, cfg_path.clone());
     let snap = server
         .save_settings_snapshot(
@@ -2310,6 +2406,11 @@ async fn save_settings_migrates_existing_legacy_deepseek_config_on_key_only_save
     assert_eq!(
         persisted["providers"]["openrouter"]["enabled_models"],
         serde_json::json!(["deepseek-v4.1-flash", "deepseek/deepseek-v4.1-flash:tee"])
+    );
+    assert_eq!(auth_store.load_openrouter().unwrap(), None);
+    assert_eq!(
+        auth_store.load_openrouter_account("openrouter").unwrap(),
+        Some(legacy_openrouter)
     );
 }
 
@@ -2421,6 +2522,12 @@ async fn custom_providers_save_preserve_clear_cleanup_and_test_connection() {
 
     let app = Router::new()
         .route(
+            "/v1/chat/completions",
+            axum::routing::post(|| async {
+                axum::Json(serde_json::json!({"choices":[{"message":{"content":"synthetic private completion"}}]}))
+            }),
+        )
+        .route(
             "/v1/models",
             get(|| async { axum::Json(serde_json::json!({"data": []})) }),
         )
@@ -2456,6 +2563,14 @@ async fn custom_providers_save_preserve_clear_cleanup_and_test_connection() {
                 "enabled_models": ["qwen3:32b"],
                 "timeout_secs": 90,
                 "api_key": { "set": "sk-custom-test-123456" }
+            }],
+            "magpie_accounts": [{
+                "id": "magpie-test",
+                "name": "Magpie Test",
+                "base_url": base_url,
+                "enabled_models": ["qwen3:32b"],
+                "timeout_secs": 5,
+                "api_key": { "set": "magpie-test-key-1234" }
             }]
         }
     }))
@@ -2505,6 +2620,40 @@ async fn custom_providers_save_preserve_clear_cleanup_and_test_connection() {
         .unwrap();
     assert!(tc_ok.ok, "expected ok, got: {}", tc_ok.message);
 
+    // 3a. Model inference is transient and returns latency without echoing the response.
+    let model_check = server
+        .test_model_inference(ModelInferenceTestArgs {
+            provider: TestConnectionProvider::Custom,
+            account_id: "my-vllm".to_string(),
+            model: "qwen3:32b".to_string(),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    assert!(
+        model_check.ok,
+        "expected inference success: {}",
+        model_check.message
+    );
+    assert!(model_check.latency_ms.is_some());
+    assert!(!model_check.message.contains("synthetic private completion"));
+
+    let account_model_check = server
+        .test_model_inference(ModelInferenceTestArgs {
+            provider: TestConnectionProvider::Magpie,
+            account_id: "magpie-test".to_string(),
+            model: "qwen3:32b".to_string(),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    assert!(
+        account_model_check.ok,
+        "expected account inference success: {}",
+        account_model_check.message
+    );
+    assert!(account_model_check.latency_ms.is_some());
+
     // 4. test_connection with inline dialect/base_url override succeeds.
     let tc_override = server
         .test_connection_with_args(TestConnectionArgs {
@@ -2528,4 +2677,355 @@ async fn custom_providers_save_preserve_clear_cleanup_and_test_connection() {
     assert!(custom_store.list_ids().unwrap().is_empty());
 
     mock_handle.abort();
+}
+
+#[tokio::test]
+async fn account_provider_connection_checks_use_the_selected_account_credentials() {
+    use axum::{Router, http::HeaderMap, routing::get};
+    use tokio::net::TcpListener;
+
+    async fn authenticated(headers: HeaderMap) -> axum::http::StatusCode {
+        if headers
+            .get(axum::http::header::AUTHORIZATION)
+            .and_then(|value| value.to_str().ok())
+            .is_some_and(|value| value.starts_with("Bearer "))
+        {
+            axum::http::StatusCode::OK
+        } else {
+            axum::http::StatusCode::UNAUTHORIZED
+        }
+    }
+
+    let app = Router::new().route("/v1/models", get(authenticated)).route(
+        "/api/v1/key",
+        get(|| async { axum::Json(serde_json::json!({"data": {}})) }),
+    );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let mock_handle = tokio::spawn(async move {
+        let _ = axum::serve(listener, app).await;
+    });
+    let tmp = TempDir::new().expect("tmp");
+    let cfg_path = tmp.path().join("config.json");
+    config_with_port(free_closed_port().await)
+        .save_secure(&cfg_path)
+        .expect("save initial");
+    let server = isolated_ui_server(&tmp, cfg_path);
+    let save: SaveSettingsArgs = serde_json::from_value(serde_json::json!({
+        "providers": {
+            "magpie_accounts": [{"id":"magpie-check","name":"Magpie","base_url":format!("http://127.0.0.1:{}/v1", addr.port()),"api_key":{"set":"magpie-account-key-1234"}}],
+            "tokens_bd_accounts": [{"id":"tokens-check","name":"Tokens","base_url":format!("http://127.0.0.1:{}/v1", addr.port()),"api_key":{"set":"tokens-account-key-1234"}}],
+            "openrouter_accounts": [{"id":"router-check","name":"Router","base_url":format!("http://127.0.0.1:{}/api/v1", addr.port()),"api_key":{"set":"sk-or-v1-account-check-1234"}}]
+        }
+    }))
+    .unwrap();
+    server.save_settings_snapshot(save, None).await.unwrap();
+
+    for (provider, account_id) in [
+        (TestConnectionProvider::Magpie, "magpie-check"),
+        (TestConnectionProvider::TokensBd, "tokens-check"),
+        (TestConnectionProvider::OpenRouter, "router-check"),
+    ] {
+        let result = server
+            .test_connection_with_args(TestConnectionArgs {
+                provider,
+                account_id: Some(account_id.to_string()),
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        assert!(result.ok, "{provider:?}: {}", result.message);
+    }
+
+    mock_handle.abort();
+}
+
+#[tokio::test]
+async fn settings_snapshot_saves_and_redacts_provider_accounts() {
+    let tmp = TempDir::new().expect("tmp");
+    let cfg_path = tmp.path().join("config.json");
+    config_with_port(free_closed_port().await)
+        .save_secure(&cfg_path)
+        .expect("save initial");
+    let auth_store = FileAuthStore::for_config_path(&cfg_path).expect("auth store");
+    let server = isolated_ui_server(&tmp, cfg_path.clone());
+    let args: SaveSettingsArgs = serde_json::from_value(json!({
+        "providers": {
+            "magpie_accounts": [{"id":"magpie-one","name":"Magpie One","base_url":"https://magpie.example/v1","enabled_models":["model-a"],"timeout_secs":33,"api_key":{"set":"magpie-secret-value-1234"}}],
+            "openrouter_accounts": [{"id":"or-one","name":"Router One","base_url":"https://openrouter.ai/api/v1","enabled_models":["vendor/model"],"timeout_secs":44,"zdr_only":true,"api_key":{"set":"sk-or-v1-account-secret-1234"}}],
+            "tokens_bd_accounts": [{"id":"tokens-one","name":"Tokens One","base_url":"https://tokens.example/v1","enabled_models":["model-b"],"timeout_secs":55,"api_key":{"set":"tokens-secret-value-1234"}}]
+        }
+    })).expect("parse account settings");
+    let snap = server
+        .save_settings_snapshot(args, None)
+        .await
+        .expect("save accounts");
+    let raw = serde_json::to_string(&snap).expect("serialize snapshot");
+    assert!(!raw.contains("magpie-secret-value-1234"));
+    assert!(!raw.contains("sk-or-v1-account-secret-1234"));
+    assert!(!raw.contains("tokens-secret-value-1234"));
+    assert_eq!(snap.config.providers.magpie_accounts[0].name, "Magpie One");
+    assert!(snap.config.providers.magpie_accounts[0].api_key_configured);
+    assert!(snap.config.providers.openrouter_accounts[0].zdr_only);
+    assert!(snap.config.providers.openrouter_accounts[0].api_key_configured);
+    assert!(snap.config.providers.tokens_bd_accounts[0].api_key_configured);
+
+    let fetched = server
+        .get_settings_snapshot(None)
+        .await
+        .expect("fetch accounts");
+    assert_eq!(
+        fetched.config.providers.magpie_accounts[0]
+            .api_key_hint
+            .as_deref(),
+        Some("magp...1234")
+    );
+    assert_eq!(
+        fetched.config.providers.openrouter_accounts[0]
+            .api_key_hint
+            .as_deref(),
+        Some("sk-o...1234")
+    );
+    assert_eq!(
+        fetched.config.providers.tokens_bd_accounts[0]
+            .api_key_hint
+            .as_deref(),
+        Some("toke...1234")
+    );
+
+    let clear: SaveSettingsArgs = serde_json::from_value(json!({
+        "providers": {
+            "magpie_accounts": [{"id":"magpie-one","name":"Magpie One","base_url":"https://magpie.example/v1","enabled_models":["model-a"],"api_key":"clear"}],
+            "openrouter_accounts": [{"id":"or-one","name":"Router One","base_url":"https://openrouter.ai/api/v1","enabled_models":["vendor/model"],"zdr_only":true,"api_key":"clear"}],
+            "tokens_bd_accounts": [{"id":"tokens-one","name":"Tokens One","base_url":"https://tokens.example/v1","enabled_models":["model-b"],"api_key":"clear"}]
+        }
+    })).expect("parse clear settings");
+    let cleared = server
+        .save_settings_snapshot(clear, None)
+        .await
+        .expect("clear accounts");
+    assert!(!cleared.config.providers.magpie_accounts[0].api_key_configured);
+    assert!(!cleared.config.providers.openrouter_accounts[0].api_key_configured);
+    assert!(!cleared.config.providers.tokens_bd_accounts[0].api_key_configured);
+    assert!(
+        auth_store
+            .load_magpie_account("magpie-one")
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        auth_store
+            .load_openrouter_account("or-one")
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        auth_store
+            .load_tokens_bd_account("tokens-one")
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[tokio::test]
+async fn draft_provider_connection_and_inference_work_before_save_without_secret_leak() {
+    use axum::{
+        Router,
+        extract::State,
+        http::StatusCode,
+        routing::{get, post},
+    };
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+
+    let tmp = TempDir::new().expect("tmp");
+    let cfg_path = tmp.path().join("config.json");
+    let cfg = config_with_port(free_closed_port().await);
+    cfg.save_secure(&cfg_path).expect("save config");
+    let server = isolated_ui_server(&tmp, cfg_path);
+
+    let key_hits = Arc::new(AtomicUsize::new(0));
+    let models_hits = Arc::new(AtomicUsize::new(0));
+    let chat_hits = Arc::new(AtomicUsize::new(0));
+    let kh = Arc::clone(&key_hits);
+    let mh = Arc::clone(&models_hits);
+    let ch = Arc::clone(&chat_hits);
+
+    let app = Router::new()
+        .route(
+            "/v1/key",
+            get(|State((kh, _, _)): State<(Arc<AtomicUsize>, Arc<AtomicUsize>, Arc<AtomicUsize>)>| async move {
+                kh.fetch_add(1, Ordering::Relaxed);
+                (StatusCode::OK, axum::Json(json!({"data": {"label": "draft-or"}})))
+            }),
+        )
+        .route(
+            "/v1/models",
+            get(|State((_, mh, _)): State<(Arc<AtomicUsize>, Arc<AtomicUsize>, Arc<AtomicUsize>)>| async move {
+                mh.fetch_add(1, Ordering::Relaxed);
+                (StatusCode::OK, axum::Json(json!({"data": [{"id": "anthropic/claude-3.7-sonnet"}]})))
+            }),
+        )
+        .route(
+            "/v1/chat/completions",
+            post(|State((_, _, ch)): State<(Arc<AtomicUsize>, Arc<AtomicUsize>, Arc<AtomicUsize>)>| async move {
+                ch.fetch_add(1, Ordering::Relaxed);
+                (
+                    StatusCode::OK,
+                    axum::Json(json!({
+                        "id": "chatcmpl-draft",
+                        "choices": [{"index": 0, "message": {"role": "assistant", "content": "OK"}, "finish_reason": "stop"}],
+                        "usage": {"prompt_tokens": 2, "completion_tokens": 1, "total_tokens": 3}
+                    })),
+                )
+            }),
+        )
+        .with_state((kh, mh, ch));
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let handle = tokio::spawn(async move {
+        let _ = axum::serve(listener, app).await;
+    });
+    let base_url = format!("http://127.0.0.1:{}/v1", addr.port());
+
+    let magpie_res = server
+        .test_connection_with_args(TestConnectionArgs {
+            provider: TestConnectionProvider::Magpie,
+            base_url: Some(base_url.clone()),
+            api_key: Some("sk-magpie-draft-secret-9999".to_string()),
+            ..Default::default()
+        })
+        .await
+        .expect("magpie draft probe");
+    assert!(magpie_res.ok, "expected magpie ok: {}", magpie_res.message);
+
+    let tokens_res = server
+        .test_connection_with_args(TestConnectionArgs {
+            provider: TestConnectionProvider::TokensBd,
+            account_id: Some("unsaved-tokens".to_string()),
+            base_url: Some(base_url.clone()),
+            api_key: Some("sk-tokens-draft-secret-9999".to_string()),
+            ..Default::default()
+        })
+        .await
+        .expect("tokens.bd draft probe");
+    assert!(
+        tokens_res.ok,
+        "expected tokens.bd ok: {}",
+        tokens_res.message
+    );
+
+    let or_res = server
+        .test_connection_with_args(TestConnectionArgs {
+            provider: TestConnectionProvider::OpenRouter,
+            account_id: Some("unsaved-or".to_string()),
+            base_url: Some(base_url.clone()),
+            api_key: Some("sk-or-v1-draft-secret-9999".to_string()),
+            ..Default::default()
+        })
+        .await
+        .expect("openrouter draft probe");
+    assert!(or_res.ok, "expected openrouter ok: {}", or_res.message);
+    assert_eq!(models_hits.load(Ordering::Relaxed), 2);
+    assert_eq!(key_hits.load(Ordering::Relaxed), 1);
+
+    for (provider, account_id) in [
+        (TestConnectionProvider::Magpie, "draft-magpie"),
+        (TestConnectionProvider::TokensBd, "draft-tokens"),
+        (TestConnectionProvider::OpenRouter, "draft-or"),
+        (TestConnectionProvider::Custom, "draft-custom"),
+    ] {
+        let secret = "sk-draft-infer-secret-7777";
+        let res = server
+            .test_model_inference(ModelInferenceTestArgs {
+                provider,
+                account_id: account_id.to_string(),
+                model: "anthropic/claude-3.7-sonnet".to_string(),
+                dialect: None,
+                base_url: Some(base_url.clone()),
+                api_key: Some(secret.to_string()),
+            })
+            .await
+            .expect("draft inference");
+        assert!(res.ok, "expected draft inference ok: {}", res.message);
+        assert!(res.latency_ms.is_some());
+        assert!(!res.message.contains(secret));
+    }
+    assert_eq!(chat_hits.load(Ordering::Relaxed), 4);
+
+    // Closed-port probe must fail without leaking raw draft API key (C3).
+    let closed_port = free_closed_port().await;
+    let raw_secret = "sk-or-v1-never-leak-this-token-1234";
+    let failed = server
+        .test_connection_with_args(TestConnectionArgs {
+            provider: TestConnectionProvider::OpenRouter,
+            base_url: Some(format!("http://127.0.0.1:{closed_port}/v1")),
+            api_key: Some(raw_secret.to_string()),
+            ..Default::default()
+        })
+        .await
+        .expect("closed port returns payload");
+    assert!(!failed.ok);
+    assert!(!failed.message.contains(raw_secret));
+
+    handle.abort();
+}
+
+#[cfg(feature = "sqlite")]
+#[tokio::test]
+async fn get_usage_summary_surfaces_magpie_tokens_bd_openrouter_and_custom_providers() {
+    use companion_core::usage::{GeminiUsageMetadata, SqliteUsageSink, UsageEvent, UsageSink};
+
+    let tmp = TempDir::new().expect("tmp");
+    let cfg_path = tmp.path().join("config.json");
+    let usage_dir = tmp.path().join("usage");
+    let mut cfg = config_with_port(free_closed_port().await);
+    cfg.usage_dir = Some(usage_dir.clone());
+    cfg.save_secure(&cfg_path).expect("save config");
+    let server = isolated_ui_server(&tmp, cfg_path);
+
+    let sink = SqliteUsageSink::new(&usage_dir).expect("open sink");
+    let usage = GeminiUsageMetadata {
+        prompt_token_count: 100,
+        candidates_token_count: 25,
+        cached_content_token_count: 10,
+        thoughts_token_count: 5,
+    };
+    for (provider, model) in [
+        ("magpie", "magpie-model"),
+        ("tokens-bd", "tokens-model"),
+        ("openrouter", "openai/gpt-4o"),
+        ("custom", "local-vllm/qwen3"),
+    ] {
+        let mut ev = UsageEvent::from_custom(model, &usage, 42);
+        ev.provider = provider.to_string();
+        sink.record(ev);
+    }
+    drop(sink);
+
+    let summary = server
+        .get_usage_summary(companion_core::UsageRange::Days7)
+        .await
+        .expect("usage summary");
+    assert_eq!(summary.totals.requests, 4);
+    assert_eq!(summary.totals.input_tokens, 400);
+    assert_eq!(summary.totals.output_tokens, 100);
+    assert!(!summary.buckets.is_empty());
+    let bucket_requests: u64 = summary.buckets.iter().map(|b| b.requests).sum();
+    assert_eq!(bucket_requests, 4);
+
+    let providers: Vec<&str> = summary
+        .by_provider
+        .iter()
+        .map(|row| row.key.as_str())
+        .collect();
+    for expected in ["magpie", "tokens-bd", "openrouter", "custom"] {
+        assert!(
+            providers.contains(&expected),
+            "missing provider {expected} in {providers:?}"
+        );
+    }
 }

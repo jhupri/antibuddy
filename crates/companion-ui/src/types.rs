@@ -6,7 +6,8 @@ use std::time::Duration;
 
 use companion_core::config::{
     CloudCodeConfigPatch, CodexConfigPatch, ConfigPatch, GeminiConfigPatch, OllamaConfigPatch,
-    OllamaLocalConfigPatch, OpenRouterConfigPatch, ProvidersConfigPatch, ProxyConfigPatch,
+    OllamaLocalConfigPatch, OpenRouterAccountConfig, OpenRouterConfigPatch, ProviderAccountConfig,
+    ProvidersConfigPatch, ProxyConfigPatch,
 };
 use companion_core::integration::{IntegrationOptions, IntegrationStatus};
 use companion_core::{
@@ -728,6 +729,60 @@ pub struct ProvidersSettingsPatch {
     pub ollama_local: Option<OllamaLocalSettingsPatch>,
     pub openrouter: Option<OpenRouterSettingsPatch>,
     pub custom: Option<Vec<CustomProviderSettingsPatch>>,
+    pub magpie_accounts: Option<Vec<ProviderAccountSettingsPatch>>,
+    pub openrouter_accounts: Option<Vec<OpenRouterAccountSettingsPatch>>,
+    pub tokens_bd_accounts: Option<Vec<ProviderAccountSettingsPatch>>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ProviderAccountSettingsPatch {
+    pub id: String,
+    pub name: String,
+    pub base_url: String,
+    #[serde(default)]
+    pub enabled_models: Vec<String>,
+    pub timeout_secs: Option<u64>,
+    pub api_key: Option<ApiKeyPatch>,
+}
+
+impl ProviderAccountSettingsPatch {
+    fn into_config(self) -> ProviderAccountConfig {
+        ProviderAccountConfig {
+            id: self.id,
+            name: self.name,
+            base_url: self.base_url,
+            enabled_models: self.enabled_models,
+            timeout_secs: self.timeout_secs.unwrap_or(DEFAULT_TIMEOUT_SECS),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct OpenRouterAccountSettingsPatch {
+    pub id: String,
+    pub name: String,
+    pub base_url: String,
+    #[serde(default)]
+    pub enabled_models: Vec<String>,
+    pub timeout_secs: Option<u64>,
+    #[serde(default)]
+    pub zdr_only: bool,
+    pub api_key: Option<ApiKeyPatch>,
+}
+
+impl OpenRouterAccountSettingsPatch {
+    fn into_config(self) -> OpenRouterAccountConfig {
+        OpenRouterAccountConfig {
+            id: self.id,
+            name: self.name,
+            base_url: self.base_url,
+            enabled_models: self.enabled_models,
+            timeout_secs: self.timeout_secs.unwrap_or(DEFAULT_TIMEOUT_SECS),
+            zdr_only: self.zdr_only,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
@@ -820,6 +875,9 @@ pub(crate) struct SplitSettingsPatch {
     pub ollama_api_key: Option<ApiKeyPatch>,
     pub openrouter_api_key: Option<ApiKeyPatch>,
     pub custom_api_keys: Option<Vec<(String, Option<ApiKeyPatch>)>>,
+    pub magpie_api_keys: Option<Vec<(String, Option<ApiKeyPatch>)>>,
+    pub openrouter_account_api_keys: Option<Vec<(String, Option<ApiKeyPatch>)>>,
+    pub tokens_bd_api_keys: Option<Vec<(String, Option<ApiKeyPatch>)>>,
     pub has_config_changes: bool,
 }
 
@@ -840,6 +898,36 @@ impl SaveSettingsArgs {
             .as_mut()
             .and_then(|p| p.openrouter.as_mut())
             .and_then(|o| o.api_key.take());
+        let magpie_api_keys = self
+            .providers
+            .as_mut()
+            .and_then(|p| p.magpie_accounts.as_mut())
+            .map(|items| {
+                items
+                    .iter_mut()
+                    .map(|a| (a.id.trim().to_string(), a.api_key.take()))
+                    .collect::<Vec<_>>()
+            });
+        let openrouter_account_api_keys = self
+            .providers
+            .as_mut()
+            .and_then(|p| p.openrouter_accounts.as_mut())
+            .map(|items| {
+                items
+                    .iter_mut()
+                    .map(|a| (a.id.trim().to_string(), a.api_key.take()))
+                    .collect::<Vec<_>>()
+            });
+        let tokens_bd_api_keys = self
+            .providers
+            .as_mut()
+            .and_then(|p| p.tokens_bd_accounts.as_mut())
+            .map(|items| {
+                items
+                    .iter_mut()
+                    .map(|a| (a.id.trim().to_string(), a.api_key.take()))
+                    .collect::<Vec<_>>()
+            });
         let custom_api_keys = self
             .providers
             .as_mut()
@@ -901,7 +989,12 @@ impl SaveSettingsArgs {
                         || o.timeout_secs.is_some()
                         || o.zdr_only.is_some()
                 })
-            || self.providers.as_ref().is_some_and(|p| p.custom.is_some())
+            || self.providers.as_ref().is_some_and(|p| {
+                p.custom.is_some()
+                    || p.magpie_accounts.is_some()
+                    || p.openrouter_accounts.is_some()
+                    || p.tokens_bd_accounts.is_some()
+            })
             || self.check_for_updates.is_some();
 
         let config_patch = ConfigPatch::try_from(self)?;
@@ -911,6 +1004,9 @@ impl SaveSettingsArgs {
             ollama_api_key,
             openrouter_api_key,
             custom_api_keys,
+            magpie_api_keys,
+            openrouter_account_api_keys,
+            tokens_bd_api_keys,
             has_config_changes,
         })
     }
@@ -928,6 +1024,21 @@ impl From<ProvidersSettingsPatch> for ProvidersConfigPatch {
             custom: patch.custom.map(|list| {
                 list.into_iter()
                     .map(CustomProviderSettingsPatch::into_config)
+                    .collect()
+            }),
+            magpie_accounts: patch.magpie_accounts.map(|v| {
+                v.into_iter()
+                    .map(ProviderAccountSettingsPatch::into_config)
+                    .collect()
+            }),
+            openrouter_accounts: patch.openrouter_accounts.map(|v| {
+                v.into_iter()
+                    .map(OpenRouterAccountSettingsPatch::into_config)
+                    .collect()
+            }),
+            tokens_bd_accounts: patch.tokens_bd_accounts.map(|v| {
+                v.into_iter()
+                    .map(ProviderAccountSettingsPatch::into_config)
                     .collect()
             }),
         }
@@ -974,6 +1085,8 @@ pub enum TestConnectionProvider {
     OllamaLocal,
     #[serde(rename = "openrouter")]
     OpenRouter,
+    Magpie,
+    TokensBd,
     Custom,
 }
 
@@ -995,8 +1108,40 @@ pub struct GetOllamaLocalModelsResult {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
+pub struct DiscoverCustomProviderModelsArgs {
+    pub dialect: CustomProviderDialect,
+    pub base_url: String,
+    pub api_key: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DiscoverCustomProviderModelsResult {
+    pub models: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ModelInferenceTestArgs {
+    pub provider: TestConnectionProvider,
+    pub account_id: String,
+    pub model: String,
+    pub dialect: Option<CustomProviderDialect>,
+    pub base_url: Option<String>,
+    pub api_key: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ModelInferenceTestPayload {
+    pub ok: bool,
+    pub latency_ms: Option<u64>,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub struct TestConnectionArgs {
     pub provider: TestConnectionProvider,
+    pub account_id: Option<String>,
     pub custom_id: Option<String>,
     pub dialect: Option<CustomProviderDialect>,
     pub base_url: Option<String>,
@@ -1020,6 +1165,7 @@ pub enum OpenRouterCatalogScope {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct GetOpenRouterModelsArgs {
+    pub account_id: Option<String>,
     pub query: Option<String>,
     pub scope: Option<OpenRouterCatalogScope>,
     pub free_only: Option<bool>,
@@ -1043,6 +1189,7 @@ pub struct GetOpenRouterModelsResult {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct GetOpenRouterKeyArgs {
+    pub account_id: Option<String>,
     pub force_refresh: Option<bool>,
 }
 

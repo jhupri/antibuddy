@@ -39,6 +39,7 @@ export interface UsageViewActions {
   onSelectRange: (range: UsageRange) => void;
   onSelectUnit: (unit: UsageUnit) => void;
   onSelectGroup: (group: UsageGroup) => void;
+  onRetry?: () => void;
 }
 
 export interface UsageController {
@@ -322,6 +323,8 @@ function buildProjectLabelMap(
 
 export function computeUsageSignature(state: AppState): string {
   return JSON.stringify([
+    state.connected,
+    state.standalone,
     state.usageRange,
     state.usageUnit,
     state.usageGroup,
@@ -456,6 +459,23 @@ export function buildUsageView(
   frag.append(filters);
 
   const summary = state.usageSummary;
+  const isDisconnected = !state.connected && !state.standalone;
+  const hasStoredTraffic = summary !== null && summary.totals.requests > 0;
+
+  const buildRetryBtn = (): HTMLButtonElement => {
+    const retryBtn = el("button", "btn btn-sm usage-retry-btn", "Retry") as HTMLButtonElement;
+    retryBtn.type = "button";
+    retryBtn.setAttribute("data-usage-ctrl", "retry");
+    retryBtn.disabled = state.usageLoading;
+    retryBtn.addEventListener("click", () => {
+      if (actions.onRetry) {
+        actions.onRetry();
+      } else {
+        actions.onSelectRange(state.usageRange);
+      }
+    });
+    return retryBtn;
+  };
 
   if (!summary && state.usageLoading) {
     const loadingCard = el("section", "card empty-card");
@@ -467,17 +487,24 @@ export function buildUsageView(
     return frag;
   }
 
-  if (!summary && state.usageError) {
-    const errCard = el("section", "card empty-card");
+  if (!hasStoredTraffic && (state.usageError || isDisconnected)) {
+    const errCard = el("section", "card empty-card usage-error-card");
+    const errTitle = state.usageError ? "Unable to load usage history" : "Disconnected from proxy";
+    const errSub =
+      state.usageError ??
+      "Unable to reach the local proxy. Check Antigravity connection and retry.";
+    const errActions = el("div", "usage-err-actions");
+    errActions.append(buildRetryBtn());
     errCard.append(
-      el("h2", "empty-title", "Unable to load usage history"),
-      el("div", "empty-sub", state.usageError),
+      el("h2", "empty-title", errTitle),
+      el("div", "empty-sub", errSub),
+      errActions,
     );
     frag.append(errCard);
     return frag;
   }
 
-  if (!summary || summary.totals.requests <= 0) {
+  if (!hasStoredTraffic) {
     const emptyCard = el("section", "card empty-card");
     const displayRange = summary?.range ?? state.usageRange;
     const rangeDesc =
@@ -496,6 +523,27 @@ export function buildUsageView(
     );
     frag.append(emptyCard);
     return frag;
+  }
+
+  if (state.usageError || isDisconnected) {
+    const staleBanner = el("section", "usage-stale-banner");
+    staleBanner.setAttribute("role", "status");
+    staleBanner.append(
+      el(
+        "span",
+        isDisconnected ? "tag tag-err" : "tag tag-warn",
+        isDisconnected ? "Disconnected" : "Stale",
+      ),
+      el(
+        "span",
+        "usage-stale-msg",
+        isDisconnected
+          ? "Proxy disconnected. Showing cached usage."
+          : `Refresh failed (${state.usageError}). Showing cached usage.`,
+      ),
+      buildRetryBtn(),
+    );
+    frag.append(staleBanner);
   }
 
   const presets = [

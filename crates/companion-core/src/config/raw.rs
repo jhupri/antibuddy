@@ -8,6 +8,7 @@ use crate::models::{
     default_enabled_openrouter_models,
 };
 
+use super::accounts::{OpenRouterAccountConfig, ProviderAccountConfig};
 use super::ollama_local::RawOllamaLocalConfig;
 use super::{
     CURRENT_SCHEMA_VERSION, CustomProviderConfig, DEFAULT_CLOUDCODE_UPSTREAM_URL,
@@ -105,7 +106,7 @@ impl Default for RawOllamaConfig {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(default)]
 pub(super) struct RawOpenRouterConfig {
     pub(super) base_url: String,
@@ -136,6 +137,9 @@ pub(super) struct RawProvidersConfig {
     pub(super) opencode_go: OpenCodeGoConfig,
     #[serde(default)]
     pub(super) custom: Vec<CustomProviderConfig>,
+    pub(super) magpie_accounts: Option<Vec<ProviderAccountConfig>>,
+    pub(super) openrouter_accounts: Option<Vec<OpenRouterAccountConfig>>,
+    pub(super) tokens_bd_accounts: Option<Vec<ProviderAccountConfig>>,
 }
 
 #[derive(Deserialize)]
